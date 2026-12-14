@@ -1,0 +1,5 @@
+{
+  "_doc": "Web game version used by the client (v0.11.3). Memory addresses (addresses.json) are valid for THIS version. When updating the ref, redo/validate the mapping.",
+  "repo": "https://github.com/johannruiz/scudrace-plus-web.git",
+  "ref": "f93a0eb"
+}

@@ -1,0 +1,288 @@
+/*
+ * main.js — Electron main process (ScudRaceAP).
+ *
+ * What it does:
+ *  1. Starts a local HTTP server (127.0.0.1, FIXED port) that serves:
+ *       /            -> the Scud Race Plus web version ("game/" folder)
+ *       /ap/...      -> the Archipelago layer ("src/overlay/" folder)
+ *       /ap-user/... -> user files (addresses.json) in %APPDATA%
+ *  2. Sends the COOP/COEP headers the game needs (SharedArrayBuffer +
+ *     WebAssembly threads). With them, the game's coi-register.js sees a
+ *     cross-origin isolated page and never installs its service worker.
+ *  3. Injects <script src="/ap/ap-inject.js"> at the top of index.html's
+ *     <head>. Nothing else of the game is modified: the overlay observes the
+ *     engine worker's messages and reads its shared memory from the page.
+ *  4. Opens a Chromium window (BrowserWindow) pointing at that server.
+ *
+ * Why a fixed port? The game stores the ROM in the IndexedDB of the *origin*
+ * (http://127.0.0.1:PORT). If the port changed, the ROM would be requested again.
+ */
+'use strict';
+
+const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+// ----------------------------------------------------------------------------
+// Configuration
+// ----------------------------------------------------------------------------
+const PORT = Number(process.env.SCUDAP_PORT) || 47811;
+const HOST = '127.0.0.1';
+const ORIGIN = `http://${HOST}:${PORT}`;
+
+// Development: client/game ; packaged: resources/game
+const GAME_DIR = app.isPackaged
+  ? path.join(process.resourcesPath, 'game')
+  : path.join(__dirname, '..', 'game');
+const OVERLAY_DIR = path.join(__dirname, 'overlay');
+const USER_DIR = app.getPath('userData');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.wgsl': 'text/plain; charset=utf-8',
+  '.glsl': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
+};
+
+// Chromium command-line switches
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+if (process.env.SCUDAP_UNSAFE_WEBGPU === '1') {
+  // Only for GPUs/drivers outside Chromium's allowlist.
+  app.commandLine.appendSwitch('enable-unsafe-webgpu');
+}
+
+// ----------------------------------------------------------------------------
+// Single instance (prevents two windows fighting over the same port)
+// ----------------------------------------------------------------------------
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+let mainWindow = null;
+
+// ----------------------------------------------------------------------------
+// Local HTTP server
+// ----------------------------------------------------------------------------
+/** Resolves a URL path inside a base folder, blocking "../" traversal. */
+function safeJoin(baseDir, urlPath) {
+  const decoded = decodeURIComponent(urlPath);
+  const full = path.normalize(path.join(baseDir, decoded));
+  if (full !== baseDir && !full.startsWith(baseDir + path.sep)) return null;
+  return full;
+}
+
+function securityHeaders(extra = {}) {
+  return {
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    ...extra,
+  };
+}
+
+function send(res, status, body, type = 'text/plain; charset=utf-8') {
+  res.writeHead(status, securityHeaders({ 'Content-Type': type }));
+  res.end(body);
+}
+
+function serveFile(req, res, filePath) {
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, 'Not found');
+    const ext = path.extname(filePath).toLowerCase();
+    const type = MIME[ext] || 'application/octet-stream';
+
+    // Game index.html: inject the Archipelago layer at the top of <head>.
+    if (filePath.startsWith(GAME_DIR) && ext === '.html') {
+      let html = fs.readFileSync(filePath, 'utf8');
+      const tag = '<script src="/ap/ap-inject.js"></script>';
+      html = /<head[^>]*>/i.test(html)
+        ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
+        : tag + html;
+      return send(res, 200, html, type);
+    }
+
+    res.writeHead(200, securityHeaders({ 'Content-Type': type, 'Content-Length': st.size }));
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(filePath).pipe(res);
+  });
+}
+
+/** /ap-user/ routes: read/write the user's addresses.json. */
+function handleUserRoute(req, res, rel) {
+  if (rel !== 'addresses.json') return send(res, 404, 'Not found');
+  const file = path.join(USER_DIR, 'addresses.json');
+
+  if (req.method === 'GET') {
+    if (!fs.existsSync(file)) return send(res, 404, 'Not found');
+    return serveFile(req, res, file);
+  }
+
+  if (req.method === 'PUT') {
+    // Protection against other websites in the user's browser: requires the
+    // same origin and a custom header (which forces a CORS preflight that we
+    // never approve).
+    if (req.headers.origin !== ORIGIN || req.headers['x-scudap'] !== '1') {
+      return send(res, 403, 'Forbidden');
+    }
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 1_000_000) req.destroy(); // 1 MB limit
+    });
+    req.on('end', () => {
+      try {
+        JSON.parse(body); // validate
+        fs.mkdirSync(USER_DIR, { recursive: true });
+        fs.writeFileSync(file, body, 'utf8');
+        send(res, 200, 'ok');
+      } catch (e) {
+        send(res, 400, `Invalid JSON: ${e.message}`);
+      }
+    });
+    return undefined;
+  }
+  return send(res, 405, 'Method not allowed');
+}
+
+function startServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      try {
+        const url = new URL(req.url, ORIGIN);
+        let p = url.pathname;
+
+        if (p.startsWith('/ap-user/')) return handleUserRoute(req, res, p.slice('/ap-user/'.length));
+        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
+
+        if (p.startsWith('/ap/')) {
+          const f = safeJoin(OVERLAY_DIR, p.slice(4));
+          return f ? serveFile(req, res, f) : send(res, 403, 'Forbidden');
+        }
+
+        if (p.endsWith('/')) p += 'index.html';
+        const f = safeJoin(GAME_DIR, p);
+        return f ? serveFile(req, res, f) : send(res, 403, 'Forbidden');
+      } catch (e) {
+        return send(res, 500, String(e));
+      }
+    });
+    server.on('error', reject);
+    server.listen(PORT, HOST, () => resolve(server));
+  });
+}
+
+// ----------------------------------------------------------------------------
+// Window
+// ----------------------------------------------------------------------------
+function buildMenu() {
+  const template = [
+    {
+      label: 'Game',
+      submenu: [
+        { role: 'reload', label: 'Reload' },
+        { role: 'forceReload', label: 'Force reload' },
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: 'Full screen' },
+        { type: 'separator' },
+        { role: 'quit', label: 'Quit' },
+      ],
+    },
+    {
+      label: 'Archipelago',
+      submenu: [
+        {
+          label: 'Show/hide panel (F9)',
+          click: () => mainWindow?.webContents.executeJavaScript('window.ScudAP && ScudAP.ui && ScudAP.ui.toggle()'),
+        },
+        {
+          label: 'Open user data folder',
+          click: () => shell.openPath(USER_DIR),
+        },
+        { type: 'separator' },
+        { role: 'toggleDevTools', label: 'Developer tools' },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 640,
+    minHeight: 480,
+    title: 'Scud Race Plus — Archipelago',
+    backgroundColor: '#000000',
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false, // the game must not slow down when unfocused
+    },
+  });
+
+  // External links open in the default browser; everything local stays in the window.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url.startsWith(ORIGIN)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(ORIGIN)) {
+      e.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+
+  mainWindow.loadURL(`${ORIGIN}/`);
+  mainWindow.on('closed', () => { mainWindow = null; });
+}
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
+app.whenReady().then(async () => {
+  if (!fs.existsSync(path.join(GAME_DIR, 'index.html'))) {
+    dialog.showErrorBox(
+      'Game not found',
+      `Could not find the game at:\n${GAME_DIR}\n\nRun "npm run fetch-game" in the client/ folder before starting.`,
+    );
+    app.quit();
+    return;
+  }
+  try {
+    await startServer();
+  } catch (e) {
+    dialog.showErrorBox('Failed to start local server',
+      `Port ${PORT} unavailable (${e.code || e.message}).\nSet another one with the SCUDAP_PORT environment variable.`);
+    app.quit();
+    return;
+  }
+  buildMenu();
+  createWindow();
+});
+
+app.on('window-all-closed', () => app.quit());

@@ -1,0 +1,320 @@
+/*
+ * ap-client.js — Minimal Archipelago network protocol client (WebSocket),
+ * dependency-free. Reference: Archipelago's docs/network protocol.md.
+ *
+ * Flow: WebSocket -> RoomInfo -> (GetDataPackage) -> Connect -> Connected
+ *       -> ReceivedItems / PrintJSON / RoomUpdate ...
+ *
+ * Emitted events (client.on(name, fn)):
+ *   status      (text)                         connection state changed
+ *   connected   ({slot, team, slotData, ...})
+ *   refused     (errors[])
+ *   items       ({all, fresh})                 full list + new items
+ *   checked     (Set<id>)                      locations already checked
+ *   print       ({text, parts, type, data})    server message
+ *   disconnected()
+ */
+(function () {
+  'use strict';
+
+  const GAME = window.ScudAPData.GAME_NAME;
+  const LS = window.localStorage;
+  const CLIENT_VERSION = { major: 0, minor: 6, build: 0, class: 'Version' };
+  const ITEMS_HANDLING = 0b111; // items from other worlds + own world + starting inventory
+  const CLIENT_GOAL = 30;
+
+  /** Stable per-install UUID required by the Connect packet. */
+  function uuid() {
+    let id = LS.getItem('scudap.uuid');
+    if (!id) {
+      id = (crypto.randomUUID && crypto.randomUUID()) || String(Math.random()).slice(2);
+      LS.setItem('scudap.uuid', id);
+    }
+    return id;
+  }
+
+  class APClient {
+    constructor() {
+      this.listeners = {};
+      this.ws = null;
+      this.state = 'disconnected';
+      this.roomInfo = null;
+      this.dataPackage = {}; // game -> {item_name_to_id, location_name_to_id}
+      this.idToItem = {};    // game -> {id: name}
+      this.idToLocation = {};
+      this.slot = null;
+      this.team = null;
+      this.players = [];
+      this.slotInfo = {};
+      this.slotData = null;
+      this.items = [];       // full list of received NetworkItems
+      this.checked = new Set();
+      this.missing = new Set();
+      this.manualClose = false;
+      this.reconnectDelay = 2000;
+      this.creds = null;
+    }
+
+    // ---- events -------------------------------------------------------------
+    on(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); return this; }
+    emit(name, ...args) {
+      for (const fn of this.listeners[name] || []) {
+        try { fn(...args); } catch (e) { console.error('[ScudAP] listener', name, e); }
+      }
+    }
+    setState(s) { this.state = s; this.emit('status', s); }
+
+    // ---- connection ---------------------------------------------------------
+    /** Builds the list of URLs to try (wss first, then ws; reversed for LAN). */
+    static candidateUrls(server) {
+      let s = (server || '').trim();
+      if (!s) s = 'localhost:38281';
+      if (/^wss?:\/\//i.test(s)) return [s];
+      if (!/:\d+$/.test(s)) s += ':38281';
+      const local = /^(localhost|127\.|192\.168\.|10\.|\[::1\])/i.test(s);
+      return local ? [`ws://${s}`, `wss://${s}`] : [`wss://${s}`, `ws://${s}`];
+    }
+
+    connect({ server, slot, password }) {
+      this.disconnect();
+      this.manualClose = false;
+      this.creds = { server, slot, password };
+      LS.setItem('scudap.lastConnection', JSON.stringify({ server, slot }));
+      this.tryUrls(APClient.candidateUrls(server), 0);
+    }
+
+    tryUrls(urls, i) {
+      if (i >= urls.length) {
+        this.setState('connection failed');
+        this.scheduleReconnect();
+        return;
+      }
+      const url = urls[i];
+      this.setState(`connecting to ${url}…`);
+      let opened = false;
+      let ws;
+      try { ws = new WebSocket(url); } catch (e) { this.tryUrls(urls, i + 1); return; }
+      this.ws = ws;
+      ws.onopen = () => { opened = true; this.reconnectDelay = 2000; this.setState('waiting for RoomInfo…'); };
+      ws.onmessage = (ev) => this.onRaw(ev.data);
+      ws.onerror = () => { /* handled in onclose */ };
+      ws.onclose = () => {
+        if (this.ws !== ws) return;
+        this.ws = null;
+        if (!opened) { this.tryUrls(urls, i + 1); return; } // try the next URL
+        const wasConnected = this.state === 'connected';
+        this.setState('disconnected');
+        this.emit('disconnected');
+        if (!this.manualClose && wasConnected) this.scheduleReconnect();
+      };
+    }
+
+    /** Exponential backoff reconnection (2s → 30s). */
+    scheduleReconnect() {
+      if (this.manualClose || !this.creds) return;
+      clearTimeout(this.reconnectTimer);
+      const delay = this.reconnectDelay;
+      this.reconnectDelay = Math.min(this.reconnectDelay * 2, 30000);
+      this.setState(`reconnecting in ${Math.round(delay / 1000)}s…`);
+      this.reconnectTimer = setTimeout(() => this.creds && this.connect(this.creds), delay);
+    }
+
+    disconnect() {
+      this.manualClose = true;
+      clearTimeout(this.reconnectTimer);
+      if (this.ws) { const ws = this.ws; this.ws = null; try { ws.close(); } catch (_) { /* */ } }
+      if (this.state !== 'disconnected') this.setState('disconnected');
+    }
+
+    get isConnected() { return this.state === 'connected'; }
+
+    send(...packets) {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(packets));
+    }
+
+    // ---- receiving ----------------------------------------------------------
+    /** Dispatches each packet to its on_<cmd> handler. */
+    onRaw(raw) {
+      let packets;
+      try { packets = JSON.parse(raw); } catch (_) { return; }
+      for (const p of packets) {
+        const h = this[`on_${p.cmd}`];
+        if (h) h.call(this, p);
+      }
+    }
+
+    on_RoomInfo(p) {
+      this.roomInfo = p;
+      // Reuse cached DataPackages whose checksum still matches.
+      const checksums = p.datapackage_checksums || {};
+      const missing = [];
+      for (const game of p.games || []) {
+        const cached = LS.getItem(`scudap.dp.${game}`);
+        let ok = false;
+        if (cached) {
+          try {
+            const dp = JSON.parse(cached);
+            if (dp.checksum && dp.checksum === checksums[game]) { this.storeGame(game, dp); ok = true; }
+          } catch (_) { /* corrupted cache */ }
+        }
+        if (!ok) missing.push(game);
+      }
+      if (!this.dataPackage[GAME] && !missing.includes(GAME)) missing.push(GAME); // always our own game
+      if (missing.length) {
+        this.setState('downloading DataPackage…');
+        this.send({ cmd: 'GetDataPackage', games: missing });
+      } else {
+        this.sendConnect();
+      }
+    }
+
+    on_DataPackage(p) {
+      const games = (p.data && p.data.games) || {};
+      for (const [game, dp] of Object.entries(games)) {
+        this.storeGame(game, dp);
+        try { LS.setItem(`scudap.dp.${game}`, JSON.stringify(dp)); } catch (_) { /* quota exceeded */ }
+      }
+      this.sendConnect();
+    }
+
+    /** Stores a game's DataPackage and builds the reverse (id -> name) maps. */
+    storeGame(game, dp) {
+      this.dataPackage[game] = dp;
+      this.idToItem[game] = Object.fromEntries(Object.entries(dp.item_name_to_id || {}).map(([n, id]) => [id, n]));
+      this.idToLocation[game] = Object.fromEntries(Object.entries(dp.location_name_to_id || {}).map(([n, id]) => [id, n]));
+    }
+
+    sendConnect() {
+      if (this.connectSent === this.ws) return; // only once per socket
+      this.connectSent = this.ws;
+      this.setState('authenticating…');
+      this.send({
+        cmd: 'Connect',
+        password: this.creds.password || '',
+        game: GAME,
+        name: this.creds.slot,
+        uuid: uuid(),
+        version: CLIENT_VERSION,
+        items_handling: ITEMS_HANDLING,
+        tags: [],
+        slot_data: true,
+      });
+    }
+
+    on_ConnectionRefused(p) {
+      this.manualClose = true; // do not keep retrying with wrong credentials
+      this.setState('connection refused');
+      this.emit('refused', p.errors || []);
+    }
+
+    on_Connected(p) {
+      this.slot = p.slot;
+      this.team = p.team;
+      this.players = p.players || [];
+      this.slotInfo = p.slot_info || {};
+      this.slotData = p.slot_data || {};
+      this.checked = new Set(p.checked_locations || []);
+      this.missing = new Set(p.missing_locations || []);
+      this.items = [];
+      this.setState('connected');
+      this.emit('connected', { slot: p.slot, team: p.team, slotData: this.slotData, seed: this.roomInfo && this.roomInfo.seed_name });
+      this.emit('checked', this.checked);
+      this.flushQueue();
+    }
+
+    on_ReceivedItems(p) {
+      const { index, items } = p;
+      if (index === 0) {
+        this.items = items.slice();   // full inventory
+      } else if (index === this.items.length) {
+        this.items.push(...items);    // incremental update
+      } else {
+        // Out of sync: ask for everything again (the server replies with index 0).
+        this.send({ cmd: 'Sync' }, { cmd: 'LocationChecks', locations: Array.from(this.checked) });
+        return;
+      }
+      // "fresh" = items not yet notified in this save (seed + slot).
+      const key = this.saveKey('lastNotified');
+      const last = Number(LS.getItem(key) || 0);
+      const fresh = this.items.slice(last);
+      LS.setItem(key, String(this.items.length));
+      this.emit('items', { all: this.items, fresh });
+    }
+
+    on_RoomUpdate(p) {
+      if (p.checked_locations) {
+        p.checked_locations.forEach((id) => { this.checked.add(id); this.missing.delete(id); });
+        this.emit('checked', this.checked);
+      }
+      if (p.players) this.players = p.players;
+    }
+
+    on_PrintJSON(p) {
+      const text = (p.data || []).map((part) => this.renderPart(part)).join('');
+      this.emit('print', { text, parts: p.data || [], type: p.type, data: p });
+    }
+
+    on_Bounced() { /* DeathLink not implemented (yet) */ }
+
+    // ---- helpers ------------------------------------------------------------
+    gameOfPlayer(slot) { return (this.slotInfo[slot] && this.slotInfo[slot].game) || null; }
+    playerName(slot) {
+      if (slot === 0) return 'Server';
+      const pl = this.players.find((x) => x.slot === slot && x.team === this.team) || this.players.find((x) => x.slot === slot);
+      return pl ? (pl.alias || pl.name) : `Player ${slot}`;
+    }
+    itemName(id, game = GAME) { return (this.idToItem[game] && this.idToItem[game][id]) || `Item ${id}`; }
+    locationName(id, game = GAME) { return (this.idToLocation[game] && this.idToLocation[game][id]) || `Location ${id}`; }
+    locationId(name) { const dp = this.dataPackage[GAME]; return dp ? dp.location_name_to_id[name] : undefined; }
+
+    /** Renders one PrintJSON part into plain text. */
+    renderPart(part) {
+      switch (part.type) {
+        case 'player_id': return this.playerName(Number(part.text));
+        case 'item_id': return this.itemName(Number(part.text), this.gameOfPlayer(part.player));
+        case 'location_id': return this.locationName(Number(part.text), this.gameOfPlayer(part.player));
+        default: return part.text || '';
+      }
+    }
+
+    /** localStorage key scoped to the current seed + slot. */
+    saveKey(suffix) {
+      const seed = (this.roomInfo && this.roomInfo.seed_name) || 'noseed';
+      return `scudap.${seed}.${this.slot}.${suffix}`;
+    }
+
+    // ---- sending checks (with offline queue) --------------------------------
+    queueKey() { return 'scudap.pendingChecks'; }
+
+    /** Sends new location checks, or queues them while offline. Returns how many were new. */
+    sendChecks(ids) {
+      const fresh = ids.filter((id) => id !== undefined && !this.checked.has(id));
+      if (!fresh.length) return 0;
+      if (this.isConnected) {
+        this.send({ cmd: 'LocationChecks', locations: fresh });
+        // Move from "missing" to "checked" so totals (checked + missing) stay stable.
+        fresh.forEach((id) => { this.checked.add(id); this.missing.delete(id); });
+        this.emit('checked', this.checked);
+      } else {
+        const q = new Set(JSON.parse(LS.getItem(this.queueKey()) || '[]'));
+        fresh.forEach((id) => q.add(id));
+        LS.setItem(this.queueKey(), JSON.stringify(Array.from(q)));
+      }
+      return fresh.length;
+    }
+
+    flushQueue() {
+      const q = JSON.parse(LS.getItem(this.queueKey()) || '[]');
+      LS.removeItem(this.queueKey());
+      // Only send IDs that belong to this slot (and are still unchecked).
+      const valid = q.filter((id) => this.missing.has(id));
+      if (valid.length) this.sendChecks(valid);
+    }
+
+    sendGoal() { this.send({ cmd: 'StatusUpdate', status: CLIENT_GOAL }); }
+    say(text) { this.send({ cmd: 'Say', text }); }
+  }
+
+  window.ScudAP.client = new APClient();
+  window.ScudAP.APClient = APClient;
+})();
