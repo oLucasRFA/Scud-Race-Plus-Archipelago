@@ -103,11 +103,35 @@ function send(res, status, body, type = 'text/plain; charset=utf-8') {
   res.end(body);
 }
 
+const RAM_PROBE = `
+// --- ScudRaceAP: re-report the arcade RAM pointer once main() has allocated it ---
+let __scudRamLast = 0;
+function __scudRamProbe() {
+  try {
+    const r = (M && M._dayto_web_ram_ptr ? M._dayto_web_ram_ptr() : 0) >>> 0;
+    if (r && r !== __scudRamLast) { __scudRamLast = r; self.postMessage({ t: 'ram', ram: r }); }
+  } catch (_) { /* module not ready */ }
+}
+`;
+
+function patchEngineWorker(src) {
+  const needle = 'present(packet, field) {';
+  if (!src.includes(needle)) {
+    console.warn('[ScudAP] engine-worker.js: present() not found; RAM pointer fix not applied');
+    return src;
+  }
+  return RAM_PROBE + src.replace(needle, needle + ' __scudRamProbe();');
+}
+
 function serveFile(req, res, filePath) {
   fs.stat(filePath, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'Not found');
     const ext = path.extname(filePath).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
+    if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'engine-worker.js') {
+    const src = fs.readFileSync(filePath, 'utf8');
+    return send(res, 200, patchEngineWorker(src), type);
+    }
 
     // Game index.html: inject the Archipelago layer at the top of <head>.
     if (filePath.startsWith(GAME_DIR) && ext === '.html') {
