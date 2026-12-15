@@ -50,6 +50,14 @@
         if (d.t === 'ready' && d.memory) {
           Object.assign(ScudAP.engine, { memory: d.memory, ram: d.ram >>> 0, control: d.control >>> 0, input: d.input >>> 0 });
           console.log(`[ScudAP] engine memory captured: RAM at 0x${(d.ram >>> 0).toString(16)}`);
+          console.log(`[ScudAP] engine memory captured: RAM at 0x${(d.ram >>> 0).toString(16)}`);
+        } else if (d.t === 'ram') {
+          ScudAP.engine.ram = d.ram >>> 0;
+          console.log(`[ScudAP] arcade RAM pointer: 0x${(d.ram >>> 0).toString(16)}`);
+        } else if (d.t === 'link' && d.op === 'racing') {
+          ScudAP.engine.racing = !!d.on;
+          ScudAP.engine.racingEvents++;
+        }
         } else if (d.t === 'link' && d.op === 'racing') {
           ScudAP.engine.racing = !!d.on;
           ScudAP.engine.racingEvents++;
