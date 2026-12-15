@@ -59,8 +59,6 @@
         }
       });
     }
-      });
-    }
 
     postMessage(msg, transfer) {
       if (msg && typeof msg === 'object' && msg.t === 'start' && msg.env && typeof msg.env === 'object') {
