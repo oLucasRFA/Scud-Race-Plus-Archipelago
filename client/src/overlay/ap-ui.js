@@ -511,7 +511,13 @@
     };
   }
   function runScan(op, args) {
-    if (!mem.ready()) { ui.toast('Engine memory not available yet. Load the ROM and start a session.', 'warn'); return; }
+    if (!mem.ready()) {
+    const i = mem.info();
+    ui.toast(i.ready
+       ? 'Arcade RAM pointer not reported yet (0x0). Start a session (ENTER ARCADE) and wait for the first field.'
+      : 'Engine memory not available yet. Load the ROM and start a session.', 'warn');
+    return;
+    }
     $('scInfo').textContent = 'scanning…';
     const buttons = root.querySelectorAll('[data-tab="mem"] button');
     buttons.forEach((b) => { b.disabled = true; });
