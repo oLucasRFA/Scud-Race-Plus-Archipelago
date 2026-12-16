@@ -1,3 +1,4 @@
+<img src="readme/divider.svg" width="100%" alt="">
 # Scud Race Plus × Archipelago
 
 🇺🇸 English · 🇧🇷 [Português (Brasil)](#-português-brasil)
