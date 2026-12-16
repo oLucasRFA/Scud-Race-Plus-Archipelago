@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 8" width="900" height="8" preserveAspectRatio="none" role="img" aria-label="Section divider">
+  <defs><linearGradient id="g" x1="0" x2="1">
+    <stop offset="0" stop-color="#2F6FE0"/><stop offset="0.5" stop-color="#FFC62B"/>
+    <stop offset="0.75" stop-color="#F26A1B"/><stop offset="1" stop-color="#E2261C"/></linearGradient></defs>
+  <rect x="0" y="0" width="64" height="8" fill="#FFFFFF"/><rect x="0" y="0" width="8" height="4" fill="#1C1F26"/><rect x="8" y="4" width="8" height="4" fill="#1C1F26"/><rect x="16" y="0" width="8" height="4" fill="#1C1F26"/><rect x="24" y="4" width="8" height="4" fill="#1C1F26"/><rect x="32" y="0" width="8" height="4" fill="#1C1F26"/><rect x="40" y="4" width="8" height="4" fill="#1C1F26"/><rect x="48" y="0" width="8" height="4" fill="#1C1F26"/><rect x="56" y="4" width="8" height="4" fill="#1C1F26"/>
+  <rect x="72" y="2" width="828" height="4" rx="2" fill="url(#g)"/>
+</svg>
