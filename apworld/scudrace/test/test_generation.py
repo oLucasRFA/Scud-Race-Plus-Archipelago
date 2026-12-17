@@ -56,6 +56,19 @@ class TestManualStart(ScudRaceTestBase):
             self.assertIn(transmission_item(t), names)
 
 
+class TestRandomStart(ScudRaceTestBase):
+    """`random` is a keyword Archipelago adds to every Choice; the option must not declare its own."""
+    options = {"starting_transmission": "random"}
+
+    def test_starts_with_exactly_one_transmission(self) -> None:
+        precollected = [i.name for i in self.multiworld.precollected_items[self.player]]
+        self.assertEqual(sum(1 for n in precollected if n.startswith("Transmission: ")), 1)
+
+    def test_option_does_not_declare_random(self) -> None:
+        from ..options import StartingTransmission
+        self.assertFalse(hasattr(StartingTransmission, "option_random"))
+
+
 class TestTransmissionOff(ScudRaceTestBase):
     options = {"randomize_transmission": False}
 

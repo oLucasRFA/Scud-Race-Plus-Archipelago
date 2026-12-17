@@ -65,6 +65,11 @@
     setState(s) { this.state = s; this.emit('status', s); }
 
     // ---- connection ---------------------------------------------------------
+    /** Last server/slot (and seed) this install connected to. */
+    lastConnection() {
+      try { return JSON.parse(LS.getItem('scudap.lastConnection') || '{}') || {}; } catch (_) { return {}; }
+    }
+
     /** Builds the list of URLs to try (wss first, then ws; reversed for LAN). */
     static candidateUrls(server) {
       let s = (server || '').trim();
@@ -79,7 +84,9 @@
       this.disconnect();
       this.manualClose = false;
       this.creds = { server, slot, password };
-      LS.setItem('scudap.lastConnection', JSON.stringify({ server, slot }));
+      const prev = this.lastConnection();
+      const same = prev.server === server && prev.slot === slot;
+      LS.setItem('scudap.lastConnection', JSON.stringify({ server, slot, seed: same ? prev.seed : undefined }));
       this.tryUrls(APClient.candidateUrls(server), 0);
     }
 
@@ -216,6 +223,9 @@
       this.checked = new Set(p.checked_locations || []);
       this.missing = new Set(p.missing_locations || []);
       this.items = [];
+      const last = this.lastConnection();
+      const seed = this.roomInfo && this.roomInfo.seed_name;
+      if (seed) LS.setItem('scudap.lastConnection', JSON.stringify({ ...last, seed }));
       this.setState('connected');
       this.emit('connected', { slot: p.slot, team: p.team, slotData: this.slotData, seed: this.roomInfo && this.roomInfo.seed_name });
       this.emit('checked', this.checked);
@@ -284,7 +294,17 @@
     }
 
     // ---- sending checks (with offline queue) --------------------------------
-    queueKey() { return 'scudap.pendingChecks'; }
+    /**
+     * Offline queue, scoped to seed + slot. Location IDs are the same in every seed of
+     * this game, so a global queue would send checks made in one seed to another one.
+     * While offline the scope is the last seed/slot this install was connected to.
+     */
+    queueKey() {
+      const last = this.lastConnection();
+      const seed = (this.roomInfo && this.roomInfo.seed_name) || last.seed || 'noseed';
+      const slot = (this.creds && this.creds.slot) || last.slot || 'noslot';
+      return `scudap.pending.${seed}.${slot}`;
+    }
 
     /** Sends new location checks, or queues them while offline. Returns how many were new. */
     sendChecks(ids) {
@@ -304,6 +324,7 @@
     }
 
     flushQueue() {
+      LS.removeItem('scudap.pendingChecks'); // v0.5 global queue: it cannot be attributed to a seed, so it is dropped
       const q = JSON.parse(LS.getItem(this.queueKey()) || '[]');
       LS.removeItem(this.queueKey());
       // Only send IDs that belong to this slot (and are still unchecked).

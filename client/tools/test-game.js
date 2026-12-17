@@ -1,0 +1,114 @@
+'use strict';
+// Race detection and selection locks of ap-game.js, driven by simulated memory.  node tools/test-game.js
+const assert = require('assert');
+const { createEnv } = require('./harness');
+
+const env = createEnv();
+env.load('ap-data.js');
+const D = env.g.ScudAPData;
+const ScudAP = env.g.ScudAP;
+
+// --- fake memory: offset -> value ------------------------------------------
+const OFF = { course: 100, car: 101, trans: 102, inRace: 103, finished: 104, position: 105 };
+const mv = {};
+const set = (o) => Object.assign(mv, o);
+let guards = [];
+ScudAP.mem = {
+  ready: () => true,
+  TYPE_SIZE: { u8: 1, u16be: 2, u32be: 4 },
+  read: (base, off) => mv[off] || 0,
+  setGuards: (g) => { guards = JSON.parse(JSON.stringify(g)); return { hits: 0 }; },
+};
+
+// --- fake Archipelago client -------------------------------------------------
+const ids = new Map();
+D.allLocationNames().forEach((n, i) => ids.set(n, 5000 + i));
+const sentIds = [];
+const client = {
+  isConnected: true, items: [], checked: new Set(), missing: new Set(ids.values()), slot: 1,
+  slotData: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'none', transmission_checks: false, reverse_mode: 'off', hidden_locked: false, transmission_randomized: true },
+  itemName: (id) => `Item ${id}`, playerName: () => 'Me', locationId: (n) => ids.get(n),
+  saveKey: (s) => `test.${s}`, on() {}, sendGoal() {},
+  sendChecks(list) { sentIds.push(...list); list.forEach((id) => { this.checked.add(id); this.missing.delete(id); }); return list.length; },
+};
+ScudAP.client = client;
+const logs = [];
+ScudAP.ui = { toast() {}, log: (m) => logs.push(m), wantsLive: () => false, refresh() {} };
+
+env.g.fetch = async () => ({ ok: true, json: async () => ({}) });
+env.load('ap-game.js');
+const game = ScudAP.game;
+
+const field = (offset) => ({ base: 'ram', offset, type: 'u8' });
+game.addresses = game.normalizeAddresses({
+  fields: { courseCursor: field(OFF.course), carCursor: field(OFF.car), transmissionCursor: field(OFF.trans), inRace: field(OFF.inRace), finishedFlag: field(OFF.finished), finishPosition: field(OFF.position) },
+  courseValues: { 0: 'Beginner (Day)', 2: 'Medium', 3: 'Expert' },
+  carValues: { 0: 'Porsche 911 GT2', 1: 'Ferrari F40' },
+  transmissionValues: { 0: 'Automatic', 1: 'Manual' },
+  positionBase: 0,   // 1st place = 0
+});
+const holdAll = () => { game.held = new Set([...D.COURSES.map(D.courseItem), ...D.GT_CARS.map(D.carItem), ...D.TRANSMISSIONS.map(D.transmissionItem)]); };
+const names = (v, ...extra) => [D.locFinish(v), ...extra].map((n) => ids.get(n));
+const resetRaceState = () => { Object.keys(mv).forEach((k) => delete mv[k]); sentIds.length = 0; game.race = null; game.lastSelection = null; };
+const poll = (n = 1) => { for (let i = 0; i < n; i++) game.poll(); };
+
+// 1) Selection locks: Expert is not unlocked -> only 0 and 2 are allowed on the course cursor.
+holdAll(); game.held.delete(D.courseItem('Expert'));
+poll();
+const g = guards.find((x) => x.key === 'course');
+assert(g, 'course guard exists');
+assert.strictEqual(JSON.stringify(g.allowed), '[0,2]');
+console.log('ok 1: locked course is excluded from the cursor guard');
+
+// 2) The selection is read from the last menu poll, not from a possibly reset menu.
+resetRaceState(); holdAll();
+set({ [OFF.course]: 2, [OFF.car]: 1, [OFF.trans]: 1 });   // Medium, Ferrari F40, Manual
+poll();
+set({ [OFF.course]: 0, [OFF.car]: 0, [OFF.trans]: 0, [OFF.inRace]: 1 });   // menus wiped as the race loads
+poll();
+assert(game.race, 'race detected');
+assert.strictEqual(game.race.variant, 'Medium');
+assert.strictEqual(game.race.car, 'Ferrari F40');
+assert.strictEqual(game.race.transmission, 'Manual');
+assert(game.race.valid);
+console.log('ok 2: race remembers the last menu selection');
+
+// 3) The finish position is read once it is stable (it is written a few frames late).
+set({ [OFF.finished]: 1, [OFF.position]: 4 });   // stale value: would be 5th
+poll();
+assert.strictEqual(sentIds.length, 0, 'nothing reported on the first read');
+set({ [OFF.position]: 0 });                       // real value: 1st
+poll(3);
+assert.strictEqual(JSON.stringify(sentIds.slice().sort()), JSON.stringify(names('Medium', D.locTop3('Medium'), D.locFirst('Medium')).sort()), 'reported as 1st (finish + top 3 + 1st), not as 5th');
+console.log('ok 3: final position settles before reporting');
+
+// 4) Leaving the race screen right after the finish still reports the last read.
+resetRaceState(); holdAll();
+set({ [OFF.course]: 3, [OFF.car]: 0, [OFF.trans]: 0 }); poll();
+set({ [OFF.inRace]: 1 }); poll();
+set({ [OFF.finished]: 1, [OFF.position]: 1 }); poll();          // 2nd place
+set({ [OFF.inRace]: 0, [OFF.finished]: 0 }); poll();            // back to the menus
+assert.strictEqual(JSON.stringify(sentIds.slice().sort()), JSON.stringify(names('Expert', D.locTop3('Expert')).sort()), '2nd place: finish + top 3');
+assert.strictEqual(game.race, null);
+console.log('ok 4: leaving the race flushes the report');
+
+// 5) A position that never settles is reported after the timeout.
+resetRaceState(); holdAll();
+set({ [OFF.course]: 0, [OFF.car]: 0, [OFF.trans]: 0 }); poll();
+set({ [OFF.inRace]: 1 }); poll();
+set({ [OFF.finished]: 1 });
+for (let i = 0; i < 19; i++) { set({ [OFF.position]: i % 2 }); poll(); }
+assert.strictEqual(sentIds.length, 0, 'still waiting after 19 polls');
+set({ [OFF.position]: 7 }); poll();                              // 20th poll: reports 8th place
+assert.strictEqual(JSON.stringify(sentIds), JSON.stringify(names('Beginner (Day)')), '8th place: finish only');
+console.log('ok 5: unstable position is reported after the timeout');
+
+// 6) A locked selection never sends checks.
+resetRaceState(); holdAll(); game.held.delete(D.courseItem('Expert'));
+set({ [OFF.course]: 3, [OFF.car]: 0, [OFF.trans]: 0 }); poll();
+set({ [OFF.inRace]: 1 }); poll();
+set({ [OFF.finished]: 1, [OFF.position]: 0 }); poll(5);
+assert.strictEqual(sentIds.length, 0);
+assert(game.race && !game.race.valid);
+console.log('ok 6: locked course does not count');
+console.log('all game tests passed');

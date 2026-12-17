@@ -27,7 +27,47 @@ Plus `courseValues` (cursor value → course), `carValues` (value → car) and
 `transmissionValues` (value → `Automatic`/`Manual`). Reverse needs no field: it
 is the session's "Course direction" option, which the client reads itself.
 
-## Step by step (F9 panel → Memory tab)
+## Fastest way: the Guided finder (Memory tab)
+
+The **Guided finder** replaces the manual Snapshot/changed/unchanged routine.
+You put the game in a known state, say which one it is and press **Capture**;
+after a few captures only the RAM bytes that behave like the field are left.
+
+1. Pick what to find (course / car / transmission / in race / finished / position).
+2. In the game, put the cursor on an option. In the panel, pick **the same
+   option** in the second box and press **Capture**. Keep the game still for
+   about one second (it compares two snapshots to drop bytes that move by
+   themselves).
+3. Move to another option and capture it too. Needs at least 3 different
+   options for course and car, 2 for transmission and for the flags.
+   **Capture one option a second time** (e.g. A, B, C, then A again): it
+   removes timers and counters that would otherwise look like a cursor.
+4. The table lists the matching bytes. **Live** shows each one's current value
+   and the option it corresponds to: move the in-game cursor and the right
+   candidate follows it.
+   **Test** writes a value for another captured option into that byte and
+   looks at it a few frames later:
+   - *"game overwrites it"*: the game recomputes this byte from the real
+     cursor, so it is only a copy. Locks written there would not hold. Skip it.
+   - *"stays when written"*: it may be the real one. Look at the screen: if the
+     highlight moves, this is the byte to use. (Several bytes can stay without
+     changing the screen; the one that moves the screen wins.)
+5. **Use** maps the field, fills the value map (e.g. courseValues) and saves
+   `addresses.json`.
+
+`Car variant` is only needed if the secret vehicles reuse the cursor values of the
+GT cars; mapping it disables the car lock (the cursor alone no longer identifies
+the car), so skip it otherwise.
+
+For `inRace` and `finishedFlag` the finder requires 0 in the first state and a
+non-zero constant in the second: capture "Not racing" on a menu and "Racing"
+with the car moving, 2 or 3 times each at different moments. For
+`finishPosition`, capture the results screen after finishing in at least two
+different positions (include 1st so the position base is set).
+
+The finder's algorithm is tested without the game: `npm run test:finder`.
+
+## Step by step by hand (F9 panel → Memory tab)
 
 1. Load your ROM and start a **Single Player** session. The **Engine** box must
    show "RAM at 0x…" — if not, the engine memory was not captured; stop and report.
@@ -54,9 +94,10 @@ is the session's "Course direction" option, which the client reads itself.
 
 ### Tips
 
-- The Model 3 CPU is a PowerPC (big-endian). Depending on how the recompilation
-  stores RAM, a byte may sit at its address XOR 3, and 16/32-bit values may read
-  as big- or little-endian. If `u8` finds nothing, try the other types.
+- The Model 3 CPU is a PowerPC (big-endian). Checked: the recompilation keeps
+  RAM in guest byte order (the game's own text such as "FREE PLAY" at 0x80814 and
+  "COURSE" at 0x8188b reads in plain order), so offsets are the arcade addresses
+  and 16/32-bit values use the `*be` types. A byte is NOT at its address XOR 3.
 - Use **start/end (hex)** to narrow the scan.
 - To confirm a candidate, write to it from the developer tools
   (menu Archipelago → Developer tools → Console):

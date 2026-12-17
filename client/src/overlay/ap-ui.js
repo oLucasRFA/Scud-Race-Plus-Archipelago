@@ -144,6 +144,16 @@
     <h4>Engine</h4><div id="engineInfo" class="muted">—</div>
     <div id="memStatus" class="muted"></div>
     <h4>Mapped fields</h4><table id="fieldTable"></table>
+
+    <h4>Guided finder</h4>
+    <div class="muted" id="gfHint"></div>
+    <select id="gfTarget" aria-label="What to find" style="margin-top:6px"></select>
+    <div class="row" style="margin-top:6px"><select id="gfOption" aria-label="Option on screen right now"></select>
+      <button class="btn small" id="gfCapture" type="button" style="flex:0 0 auto">Capture</button>
+      <button class="btn small sec" id="gfUndo" type="button" style="flex:0 0 auto">Undo</button>
+      <button class="btn small sec" id="gfReset" type="button" style="flex:0 0 auto">Restart</button></div>
+    <div id="gfInfo" class="muted" aria-live="polite" style="margin-top:6px"></div>
+    <table id="gfResults"></table>
     <h4>Map values</h4>
     <div class="muted">On the selection screen, highlight a course/car/transmission and assign the current value.</div>
     <div class="row"><span>Course = <code id="curCourseVal">?</code></span><select id="mapCourseSel"></select>
@@ -499,6 +509,100 @@
   $('mapCarBtn').addEventListener('click', () => mapValue('carCursor', $('mapCarSel'), 'carValues',
     (v) => (game.addresses.fields.carVariant ? `${v}:${game.live.carVariant}` : String(v))));
   $('mapTransBtn').addEventListener('click', () => mapValue('transmissionCursor', $('mapTransSel'), 'transmissionValues'));
+
+  // --- Guided finder (ap-finder.js) ---
+  // Put the game in a known state, say which one, press Capture. The finder keeps
+  // only the RAM bytes that behave like the field. "Use" maps it and saves.
+  const finder = ScudAP.finder;
+  let gfRows = [];
+  const gfTestStep = {};
+
+  function gfSelectTarget() {
+    const key = $('gfTarget').value;
+    finder.begin(key);
+    const t = finder.TARGETS[key];
+    $('gfOption').innerHTML = t.options.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('');
+    $('gfHint').textContent = t.hint;
+    gfRender();
+  }
+
+  function gfRender() {
+    const s = finder.session;
+    if (!s) return;
+    const t = s.target, r = s.last, counts = finder.counts();
+    const captured = Object.keys(counts).map(Number).sort((a, b) => a - b).map((g) => `${esc(t.options[g])} ×${counts[g]}`).join(' · ');
+    let msg = `Captured: ${captured || 'nothing yet'}.`;
+    if (!r) {
+      msg += ` Capture at least ${t.min} different options.`;
+    } else if (r.needMore) {
+      msg += ` Capture ${r.needMore} more different option${r.needMore > 1 ? 's' : ''}.`;
+    } else {
+      msg += ` <b>${r.total}</b> byte${r.total === 1 ? '' : 's'} match${r.truncated ? ' (list truncated)' : ''}.`;
+      if (r.total === 0) msg += ' <span class="warn">None: check that each name matched the game and nothing moved during Capture. Restart and try again.</span>';
+      else if (!r.hasRepeat) msg += ' <span class="warn">Capture one option a second time to rule out timers.</span>';
+      else if (r.total > 8) msg += ' Capture more options to narrow it down.';
+      msg += `<br>Values follow the order: ${r.groups.map((g) => esc(t.options[g])).join(' · ')}.`;
+    }
+    $('gfInfo').innerHTML = msg;
+    gfRows = r && !r.needMore ? r.candidates.slice(0, 15) : [];
+    $('gfResults').innerHTML = gfRows.length
+      ? `<tr><th>Offset</th><th>Values</th><th>Live</th><th></th></tr>` + gfRows.map((c, i) => `
+        <tr><td><code>${hex(c.off)}</code>${c.copies ? `<br><span class="muted">+${c.copies} copies</span>` : ''}</td>
+        <td>${c.vals.join(' · ')}</td><td><code data-gf-live="${i}">?</code>${c.tested === 'kept' ? '<br><span class="muted">stays when written</span>' : c.tested === 'reverted' ? '<br><span class="warn">game overwrites it</span>' : ''}</td>
+        <td class="row"><button class="btn small" type="button" data-gf-use="${i}" style="flex:0 0 auto">Use</button>
+        ${t.kind === 'values' ? `<button class="btn small sec" type="button" data-gf-test="${i}" style="flex:0 0 auto" title="Writes the next option's value there: the on-screen highlight should move">Test</button>` : ''}</td></tr>`).join('')
+      : '';
+  }
+
+  /** Live value of each listed candidate, with the option it corresponds to. */
+  function gfLive() {
+    if (!ui.wantsLive() || !mem.ready() || !gfRows.length) return;
+    const t = finder.session.target, groups = finder.session.last.groups;
+    root.querySelectorAll('[data-gf-live]').forEach((el) => {
+      const c = gfRows[Number(el.dataset.gfLive)];
+      if (!c) return;
+      try {
+        const v = mem.read('ram', c.off, 'u8'), k = c.vals.indexOf(v);
+        el.textContent = k >= 0 ? `${v} (${t.options[groups[k]]})` : String(v);
+      } catch (_) { el.textContent = '?'; }
+    });
+  }
+  setInterval(gfLive, 250);
+
+  $('gfTarget').innerHTML = Object.entries(finder.TARGETS).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('');
+  $('gfTarget').addEventListener('change', gfSelectTarget);
+  $('gfReset').addEventListener('click', gfSelectTarget);
+  $('gfUndo').addEventListener('click', () => { finder.undo(); gfRender(); });
+  $('gfCapture').addEventListener('click', async () => {
+    const btn = $('gfCapture'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Keep still…';
+    try { await finder.capture(Number($('gfOption').value)); gfRender(); }
+    catch (e) { ui.toast(e.message, 'warn'); }
+    finally { btn.disabled = false; btn.textContent = label; }
+  });
+  $('gfResults').addEventListener('click', async (e) => {
+    const d = e.target.dataset || {};
+    if (d.gfTest !== undefined) {
+      const i = Number(d.gfTest), c = gfRows[i];
+      gfTestStep[i] = ((gfTestStep[i] ?? -1) + 1) % c.vals.length;
+      try {
+        const w = await finder.testWrite(c, gfTestStep[i]);
+        ui.toast(w.kept
+          ? `Wrote ${w.value} (${w.option}) at ${hex(c.off)} and it stayed. Did the highlight on the screen move? If not, this byte is not what the game reads.`
+          : `Wrote ${w.value} (${w.option}) at ${hex(c.off)} but the game put ${w.after} back: it is a copy the game recomputes. Try another candidate.`, w.kept ? 'info' : 'warn');
+        gfRender();
+      } catch (err) { ui.toast(err.message, 'warn'); }
+    } else if (d.gfUse !== undefined) {
+      const c = gfRows[Number(d.gfUse)];
+      const notes = finder.use(c, game);
+      if (c.tested === 'reverted') notes.push('Test showed the game overwrites this byte: locks written there will not hold. Prefer a candidate that "stays when written".');
+      renderMemStatic();
+      try { await game.saveAddresses(); ui.toast(`${finder.session.target.field} = ram+${hex(c.off)} (u8). Mapped and saved.`, 'success'); renderConn(); }
+      catch (err) { ui.toast(`Mapped, but saving failed: ${err.message}. Click Save.`, 'warn'); }
+      notes.forEach((n) => ui.toast(n, 'warn'));
+    }
+  });
+  gfSelectTarget();
 
   // --- Scanner (runs on the page thread: large scans take a moment) ---
   function scanArgs() {

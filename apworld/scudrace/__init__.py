@@ -26,7 +26,7 @@ from .data import (
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "0.4.0"
+WORLD_VERSION = "0.4.1"
 
 Rule = Callable[[CollectionState], bool]
 
@@ -132,12 +132,10 @@ class ScudRaceWorld(World):
         st = opts.starting_transmission
         if not self.transmission_randomized:
             self.starting_transmission = None
-        elif st.value == st.option_automatic:
-            self.starting_transmission = "Automatic"
         elif st.value == st.option_manual:
             self.starting_transmission = "Manual"
-        else:
-            self.starting_transmission = self.random.choice(TRANSMISSIONS)
+        else:  # automatic (`random` in the YAML was already resolved to one of the two by Archipelago)
+            self.starting_transmission = "Automatic"
 
         self.multiworld.push_precollected(self.create_item(course_item(self.starting_course)))
         self.multiworld.push_precollected(self.create_item(car_item(self.starting_car)))

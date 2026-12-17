@@ -487,36 +487,60 @@
     game.guardHits += mem.setGuards(guards).hits || 0;
   }
 
-  /** Race state machine: start -> finish -> report. */
+  // A finished race is reported once the position has been the same for this many
+  // consecutive polls (100 ms each), or after SETTLE_MAX polls, or when the race screen
+  // is left: the position field may be written a few frames after the finish flag.
+  const SETTLE_STABLE = 3;
+  const SETTLE_MAX = 20;
+
+  /** Race state machine: start -> finish -> (settle) -> report. */
   function onRaceTick(v) {
     const inRace = !!v.inRace;
     const finished = !!v.finishedFlag;
 
+    // In the menus keep what the cursors say: that is the selection about to race. It is
+    // read from the last menu poll because the menu variables may be reset as the race loads.
+    if (!inRace && !game.race) {
+      game.lastSelection = { course: resolveCourse(v), car: resolveCar(v), transmission: resolveTransmission(v) };
+    }
+
     if (inRace && !game.race) {
       // Race start: remember what was selected and whether it is allowed.
-      const course = resolveCourse(v);
-      const car = resolveCar(v);
-      const transmission = resolveTransmission(v);
+      const sel = game.lastSelection || {};
+      const course = sel.course || resolveCourse(v);
+      const car = sel.car || resolveCar(v);
+      const transmission = sel.transmission || resolveTransmission(v);
       const variant = course ? D.variantName(course.course, course.reverse) : null;
       const valid = !!(variant && car && (transmission || !transmissionNeeded())
         && game.courseUnlocked(course.course, course.reverse)
         && game.carUnlocked(car, course.course)
         && game.transmissionUnlocked(transmission));
-      game.race = { variant, car, transmission, valid, finishedSeen: finished };
+      game.race = { variant, car, transmission, valid, finishedSeen: finished, pending: null };
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
       if (!valid && client.isConnected) notify('⚠️ Race uses locked or unmapped content — it will not send checks.', 'warn');
     }
 
     if (game.race && finished && !game.race.finishedSeen) {
-      // Finish line crossed: read position and report.
       game.race.finishedSeen = true;
-      const pos = Number(v.finishPosition) - Number(game.addresses.positionBase) + 1;
-      if (game.race.valid) {
-        game.reportRace({ variant: game.race.variant, car: game.race.car, transmission: game.race.transmission, position: pos, source: 'auto' });
-      }
+      game.race.pending = { reads: [], polls: 0 };
     }
+    if (game.race && game.race.pending) settleFinish(v, !inRace);
 
     if (!inRace && game.race) game.race = null; // back to menus
+  }
+
+  /** Collects the final position until it is stable, then reports the race. */
+  function settleFinish(v, leaving) {
+    const race = game.race, p = race.pending;
+    p.polls++;
+    p.reads.push(Number(v.finishPosition));
+    const last = p.reads[p.reads.length - 1];
+    const stable = p.reads.length >= SETTLE_STABLE && p.reads.slice(-SETTLE_STABLE).every((x) => x === last);
+    if (!(stable || leaving || p.polls >= SETTLE_MAX)) return;
+    race.pending = null;
+    if (!race.valid) return;
+    const pos = last - Number(game.addresses.positionBase) + 1;
+    game.reportRace({ variant: race.variant, car: race.car, transmission: race.transmission, position: pos, source: 'auto' });
   }
 
   function pollLoop() {

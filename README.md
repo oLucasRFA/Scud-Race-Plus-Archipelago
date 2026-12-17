@@ -103,12 +103,12 @@ per-car or per-course × car checks and one check per transmission.
 
 | Item | Status |
 |---|---|
-| APWorld (items, locations, rules, options, 7 goals, tests) | ✅ validated with stubs on 2,016 option combinations; the official Archipelago test suite has not been run yet |
+| APWorld (items, locations, rules, options, 7 goals, tests) | ✅ validated with stubs on 2,016 option combinations; the official Archipelago 0.6.4 test suite runs in CI on every push (`apworld-tests` job) |
 | AP client (connection, DataPackage, items, checks, goals, hints, reconnection, offline queue) | ✅ tested against a simulated server |
-| Engine integration (memory + RAM pointer from the `ready` message, session options from `start`) | ✅ tested against a simulated engine using the game's real message format; ⏳ not yet run with the real game |
+| Engine integration (memory, RAM pointer, session options from `start`) | ✅ checked with the real game in a headless run: the RAM pointer only becomes valid after the engine's `main()` (the client re-reads it every field), RAM is in guest byte order, the game's own text is visible in it; ⏳ not yet checked on a real screen |
 | Reverse lock (menus + engine option) | ✅ implemented and tested (simulated) |
 | Scanner, guards, automatic race detection | ✅ tested on simulated shared memory |
-| **Memory map (`addresses.json`)** | ⏳ **pending** — discover it with the scanner ([guide](docs/memory-mapping.md)) |
+| **Memory map (`addresses.json`)** | ⏳ **pending** — find it with the **Guided finder** in the Memory tab ([guide](docs/memory-mapping.md)) |
 | Lap and overtaking checks | 💡 planned (needs the memory map) |
 | DeathLink | 💡 future idea |
 
@@ -128,6 +128,7 @@ Requirements: **Node.js 20+**, **Git**, **Python 3.12+** and
 cd client
 npm install
 npm run fetch-game     # downloads the web game (no ROM) into client/game
+npm test               # rules and finder tests (no game needed)
 npm start              # opens ScudRaceAP
 
 # 2. APWorld (from the repository root)
@@ -164,6 +165,8 @@ Copy `apworld/scudrace` to `worlds/scudrace` in an Archipelago clone and run:
 python -m pytest worlds/scudrace/test
 ```
 
+The CI already runs them on every push (`apworld-tests` job).
+
 </details>
 
 <a name="en-playing"></a>
@@ -191,9 +194,10 @@ python -m pytest worlds/scudrace/test
 
 ### Contributing the memory map
 
-Follow the [guide](docs/memory-mapping.md), export `addresses.json` from the
-**Memory** tab and open a Pull Request replacing
-`client/src/overlay/addresses.json`. Include the `gameRef` (game commit) used.
+Follow the [guide](docs/memory-mapping.md): the **Guided finder** (F9 → Memory) finds
+each field from a few captures of the game in known states (no manual scanning),
+then export `addresses.json` from the **Memory** tab and open a Pull Request
+replacing `client/src/overlay/addresses.json`. Include the `gameRef` (game commit) used.
 
 <a name="en-licenses"></a>
 
@@ -300,12 +304,12 @@ opcionalmente checks por carro ou por pista × carro e um por transmissão.
 
 | Item | Status |
 |---|---|
-| APWorld (itens, locais, regras, opções, 7 metas, testes) | ✅ validado com stubs em 2.016 combinações de opções; falta rodar a suíte oficial do Archipelago |
+| APWorld (itens, locais, regras, opções, 7 metas, testes) | ✅ validado com stubs em 2.016 combinações de opções; a suíte oficial do Archipelago 0.6.4 roda no CI a cada push (job `apworld-tests`) |
 | Cliente AP (conexão, DataPackage, itens, checks, metas, dicas, reconexão, fila offline) | ✅ testado com servidor simulado |
-| Integração com o motor (memória + ponteiro da RAM pela mensagem `ready`, opções da sessão pelo `start`) | ✅ testada com motor simulado no formato real de mensagens do jogo; ⏳ ainda não rodou com o jogo real |
+| Integração com o motor (memória, ponteiro da RAM, opções da sessão pelo `start`) | ✅ conferida com o jogo real em execução sem tela: o ponteiro da RAM só é válido depois do `main()` do motor (o cliente o relê a cada campo), a RAM está na ordem de bytes do jogo e os textos do próprio jogo aparecem nela; ⏳ ainda não conferida numa tela real |
 | Trava do Reverse (menus + opção do motor) | ✅ implementada e testada (simulação) |
 | Scanner, travas e detecção automática de corrida | ✅ testados em memória compartilhada simulada |
-| **Mapa de memória (`addresses.json`)** | ⏳ **pendente** — descubra com o scanner ([guia](docs/memory-mapping.md)) |
+| **Mapa de memória (`addresses.json`)** | ⏳ **pendente** — ache com o **Guided finder** na aba Memory ([guia](docs/memory-mapping.md)) |
 | Checks de voltas e ultrapassagens | 💡 planejado (depende do mapa de memória) |
 | DeathLink | 💡 ideia futura |
 
@@ -327,6 +331,7 @@ Pré-requisitos: **Node.js 20+**, **Git**, **Python 3.12+** e o
 cd client
 npm install
 npm run fetch-game     # baixa o jogo web (sem ROM) para client/game
+npm test               # testes das regras e do finder (sem o jogo)
 npm start              # abre o ScudRaceAP
 
 # 2. APWorld (na raiz do repositório)
@@ -362,6 +367,8 @@ Copie `apworld/scudrace` para `worlds/scudrace` num clone do Archipelago e rode:
 python -m pytest worlds/scudrace/test
 ```
 
+O CI já roda esses testes a cada push (job `apworld-tests`).
+
 </details>
 
 <a name="pt-jogando"></a>
@@ -389,9 +396,11 @@ python -m pytest worlds/scudrace/test
 
 ### Contribuindo com o mapa de memória
 
-Siga o [guia](docs/memory-mapping.md), exporte o `addresses.json` pela aba
-**Memory** e abra um Pull Request substituindo `client/src/overlay/addresses.json`.
-Informe o `gameRef` (commit do jogo) usado.
+Siga o [guia](docs/memory-mapping.md): o **Guided finder** (F9 → Memory) acha cada
+campo a partir de algumas capturas do jogo em estados conhecidos (sem varredura
+manual); depois exporte o `addresses.json` pela aba **Memory** e abra um Pull
+Request substituindo `client/src/overlay/addresses.json`. Informe o `gameRef`
+(commit do jogo) usado.
 
 <a name="pt-licencas"></a>
 

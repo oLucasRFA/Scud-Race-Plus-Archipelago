@@ -1,0 +1,107 @@
+name: Build
+
+# Checks and tests on every push / pull request. Pushing a tag like v0.5.1 also
+# builds the Windows client and publishes it with the .apworld in a GitHub Release.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AP_REF: '0.6.4'   # Archipelago version used for the official APWorld tests
+
+jobs:
+  test:
+    name: Checks, tests and APWorld package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Client - install, download the game, syntax check and tests
+        working-directory: client
+        run: |
+          npm install --no-audit --no-fund
+          npm run fetch-game   # the engine-worker patch is tested against the real game file
+          npm run check
+          npm test
+
+      - name: Names must be identical in Python and JavaScript
+        run: python tools/check_names.py
+
+      - name: Build the APWorld
+        run: python tools/build_apworld.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apworld
+          path: dist/scudrace.apworld
+          if-no-files-found: error
+
+  apworld-tests:
+    name: Official Archipelago tests for the APWorld
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Get Archipelago ${{ env.AP_REF }} and add the world
+        run: |
+          git clone --depth 1 --branch "$AP_REF" https://github.com/ArchipelagoMW/Archipelago.git ap
+          cp -r apworld/scudrace ap/worlds/scudrace
+      - name: Install the server-side requirements (no GUI packages)
+        run: pip install colorama "websockets>=13.0.1,<14" PyYAML jellyfish jinja2 schema platformdirs certifi orjson typing_extensions pytest bsdiff4 cymem
+      - name: Run the world's tests
+        working-directory: ap
+        run: python -m pytest worlds/scudrace/test -q -p no:cacheprovider
+
+  windows-client:
+    name: Windows client (.exe)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download the game and build
+        working-directory: client
+        run: |
+          npm install --no-audit --no-fund
+          npm run fetch-game
+          npx electron-builder --win portable nsis --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-client
+          path: client/dist/*.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, apworld-tests, windows-client]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/apworld/scudrace.apworld
+            artifacts/windows-client/*.exe

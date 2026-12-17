@@ -1,7 +1,7 @@
 {
   "name": "scudrace-ap",
   "productName": "ScudRaceAP",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Scud Race Plus (web recomp) desktop client integrated with Archipelago Multiworld",
   "main": "src/main.js",
   "license": "MIT",
@@ -10,7 +10,12 @@
     "fetch-game": "node scripts/fetch-game.js",
     "start": "electron .",
     "dev": "electron . --enable-logging",
-    "check": "node --check src/main.js && node --check src/overlay/ap-inject.js && node --check src/overlay/ap-mem.js && node --check src/overlay/ap-client.js && node --check src/overlay/ap-game.js && node --check src/overlay/ap-ui.js",
+    "test": "npm run test:finder && npm run test:client && npm run test:game && npm run test:patch",
+    "test:finder": "node tools/test-finder.js",
+    "test:client": "node tools/test-client.js",
+    "test:game": "node tools/test-game.js",
+    "test:patch": "node tools/test-engine-patch.js",
+    "check": "node --check src/main.js && node --check src/engine-patch.js && node --check src/overlay/ap-inject.js && node --check src/overlay/ap-mem.js && node --check src/overlay/ap-finder.js && node --check src/overlay/ap-client.js && node --check src/overlay/ap-game.js && node --check src/overlay/ap-ui.js",
     "dist": "electron-builder --win portable nsis",
     "dist:dir": "electron-builder --dir"
   },

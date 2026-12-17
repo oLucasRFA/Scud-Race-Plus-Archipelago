@@ -23,7 +23,7 @@
   'use strict';
   if (window.ScudAP) return;
 
-  const ScudAP = (window.ScudAP = { version: '0.5.0' });
+  const ScudAP = (window.ScudAP = { version: '0.5.1' });
 
   // What the engine announced (filled by the Worker hook below).
   ScudAP.engine = {
@@ -47,7 +47,7 @@
       this.addEventListener('message', (e) => {
         const d = e.data;
         if (!d || typeof d !== 'object') return;
-          if (d.t === 'ready' && d.memory) {
+        if (d.t === 'ready' && d.memory) {
           Object.assign(ScudAP.engine, { memory: d.memory, ram: d.ram >>> 0, control: d.control >>> 0, input: d.input >>> 0 });
           console.log(`[ScudAP] engine memory captured: RAM at 0x${(d.ram >>> 0).toString(16)}`);
         } else if (d.t === 'ram') {
@@ -95,7 +95,7 @@
   });
 
   // ---- 3. Load the rest of the layer ---------------------------------------
-  const scripts = ['ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'ap-ui.js'];
+  const scripts = ['ap-data.js', 'ap-mem.js', 'ap-finder.js', 'ap-client.js', 'ap-game.js', 'ap-ui.js'];
   for (const s of scripts) {
     const el = document.createElement('script');
     el.src = `/ap/${s}`;

@@ -14,12 +14,14 @@
  *   'heap' — the whole WebAssembly memory (absolute offsets; debugging).
  *
  * The RAM size is not exported by the engine: RAM_SIZE (8 MiB, the Model 3
- * main RAM) is an assumption and is clamped to the memory size. The
- * recompilation's byte order inside RAM is unknown, so the scanner offers both
- * big- and little-endian types (a u8 at PPC address A may live at A ^ 3).
+ * main RAM) is an assumption and is clamped to the memory size. Byte order:
+ * RAM holds the guest's bytes in guest (big-endian) order, so the offset is the
+ * arcade address and the *be types are the right ones. Checked by finding the
+ * game's own text in RAM in plain order ("FREE PLAY" at 0x80814, "COURSE" at
+ * 0x8188b). The little-endian types stay in the scanner for debugging.
  *
  * API (ScudAP.mem): ready(), info(), read(), write(), peek(), scanFirst(),
- * scanSnapshot(), scanNext(), scanReset(), setGuards(), phase().
+ * scanSnapshot(), scanNext(), scanReset(), setGuards(), phase(), snapshotRam().
  */
 (function () {
   'use strict';
@@ -247,6 +249,11 @@
       return Array.from(new Uint8Array(r.dv.buffer, r.start + off, n));
     },
     scanFirst, scanSnapshot, scanNext,
+    /** Copy of the whole arcade RAM (Uint8Array), for the guided finder. */
+    snapshotRam() {
+      const r = region('ram');
+      return new Uint8Array(r.dv.buffer, r.start, r.size).slice();
+    },
     scanReset() { scan = null; return true; },
     setGuards,
     phase,

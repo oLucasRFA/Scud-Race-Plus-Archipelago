@@ -155,15 +155,17 @@ class StartingTransmission(Choice):
     """
     Which transmission you start with. The other one is shuffled into the multiworld.
 
-    - **random**: picked at random.
     - **automatic**: start with Automatic (recommended for new players).
     - **manual**: start with Manual.
+
+    `random` also works in the YAML: Archipelago itself picks one of the two.
     """
     display_name = "Starting Transmission"
-    option_random = 0
-    option_automatic = 1
-    option_manual = 2
-    default = 1
+    # No "option_random": Archipelago adds the `random` keyword to every Choice
+    # and refuses a manually declared one (the world could not even be imported).
+    option_automatic = 0
+    option_manual = 1
+    default = 0
 
 
 class TransmissionChecks(DefaultOnToggle):

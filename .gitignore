@@ -1,0 +1,21 @@
+# Client
+client/node_modules/
+client/dist/
+client/game/
+
+# APWorld / tools output
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ROMs must NEVER be committed (scudplus.zip and friends)
+*.zip
