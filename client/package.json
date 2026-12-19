@@ -1,7 +1,7 @@
 {
   "name": "scudrace-ap",
   "productName": "ScudRaceAP",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Scud Race Plus (web recomp) desktop client integrated with Archipelago Multiworld",
   "main": "src/main.js",
   "license": "MIT",
