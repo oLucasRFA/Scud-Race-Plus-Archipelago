@@ -232,7 +232,7 @@
       if (saved && saved.version === 1 && Array.isArray(saved.captures)) {
         for (const item of saved.captures.slice(-MAX_CAPTURES)) {
           const snap = await unpack(item.packed);
-          if (snap.length !== mem.snapshotRam().length) continue;
+          if (session.caps.length && snap.length !== session.caps[0].snap.length) continue;
           session.caps.push({ group: item.group, snap, packed: item.packed });
         }
         if (saved.unstable) session.unstable = await unpack(saved.unstable);
