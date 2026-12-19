@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * fetch-game.js — Downloads the Scud Race Plus web version (johannruiz/scudrace-plus-web,
+ * fetch-game.js — Downloads the Scud Race Plus web version (oLucasRFA/scudrace-plus-web,
  * Apache-2.0) into client/game, pinned to the commit defined in game-source.json.
  *
  * It does NOT download any ROM: the player picks their own scudplus.zip inside the game.
