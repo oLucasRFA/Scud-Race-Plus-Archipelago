@@ -117,6 +117,7 @@ console.log('ok 6: locked course does not count');
 
 // 7) Every place gained counts, including passing the same CPU again after it passed us.
 resetRaceState(); holdAll();
+game.addresses.fields.overtakeCounter = null; // exercise the HUD-position fallback
 set({ [OFF.course]: 0, [OFF.car]: 0, [OFF.trans]: 0, [OFF.currentPosition]: 7 }); poll();
 set({ [OFF.inRace]: 1 }); poll(); // 8th place baseline
 set({ [OFF.currentPosition]: 6 }); poll(); // pass one car
@@ -127,6 +128,7 @@ assert.strictEqual(game.race.overtakes, 4);
 const overtakeChecks = [1, 2, 3, 4].map((n) => ids.get(D.locOvertakes(n))).sort((a,b) => a-b);
 assert.deepStrictEqual(sentIds.slice().sort((a,b) => a-b), overtakeChecks);
 console.log('ok 7: repeat passes are counted, lost places never subtract');
+game.addresses.fields.overtakeCounter = field(OFF.overtakeCounter);
 
 // 8) Lap transitions send milestones once.
 resetRaceState(); holdAll();
@@ -138,5 +140,16 @@ assert.strictEqual(game.race.completedLaps, 2);
 const lapChecks = [1, 2].map((n) => ids.get(D.locLaps(n))).sort((a,b) => a-b);
 assert.deepStrictEqual(sentIds.slice().sort((a,b) => a-b), lapChecks);
 console.log('ok 8: completed laps trigger the matching milestones');
+
+// 9) When mapped, the game's own counter takes precedence over rank inference.
+resetRaceState(); holdAll();
+game.addresses.fields.currentPosition = null;
+set({ [OFF.course]: 0, [OFF.car]: 0, [OFF.trans]: 0, [OFF.overtakeCounter]: 0 }); poll();
+set({ [OFF.inRace]: 1 }); poll();
+set({ [OFF.overtakeCounter]: 1 }); poll();
+set({ [OFF.overtakeCounter]: 2 }); poll();
+assert.strictEqual(game.race.overtakes, 2);
+assert.deepStrictEqual(sentIds.slice().sort((a,b) => a-b), [1, 2].map((n) => ids.get(D.locOvertakes(n))).sort((a,b) => a-b));
+console.log('ok 9: native overtake counter is preferred');
 
 console.log('all game tests passed');
