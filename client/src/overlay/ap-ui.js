@@ -151,7 +151,7 @@
     <div class="row" style="margin-top:6px"><select id="gfOption" aria-label="Option on screen right now"></select>
       <button class="btn small" id="gfCapture" type="button" style="flex:0 0 auto">Capture</button>
       <button class="btn small sec" id="gfUndo" type="button" style="flex:0 0 auto">Undo</button>
-      <button class="btn small sec" id="gfReset" type="button" style="flex:0 0 auto">Restart</button></div>
+      <button class="btn small sec" id="gfReset" type="button" style="flex:0 0 auto">Clear saved</button></div>
     <div id="gfInfo" class="muted" aria-live="polite" style="margin-top:6px"></div>
     <table id="gfResults"></table>
     <h4>Map values</h4>
@@ -525,6 +525,10 @@
     $('gfOption').innerHTML = t.options.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('');
     $('gfHint').textContent = t.hint;
     try {
+      if (game.ready) await game.ready;
+      if (root.defaultView && root.defaultView.navigator && root.defaultView.navigator.storage && root.defaultView.navigator.storage.persist) {
+        root.defaultView.navigator.storage.persist().catch(() => {});
+      }
       await finder.begin(key);
       gfRender();
     } catch (e) {
