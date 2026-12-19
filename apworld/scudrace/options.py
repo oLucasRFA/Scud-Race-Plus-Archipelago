@@ -175,6 +175,15 @@ class TransmissionChecks(DefaultOnToggle):
     """
     display_name = "Transmission Checks"
 
+class OvertakeChecks(DefaultOnToggle):
+    """Add checks for passing 1 through 7 opponents in a race."""
+    display_name = "Overtake Checks"
+
+
+class LapChecks(DefaultOnToggle):
+    """Add checks for completing 1 through 5 laps in a race."""
+    display_name = "Lap Checks"
+
 
 class ScudCoinPercentage(Range):
     """
@@ -212,5 +221,7 @@ class ScudRaceOptions(PerGameCommonOptions):
     randomize_transmission: RandomizeTransmission
     starting_transmission: StartingTransmission
     transmission_checks: TransmissionChecks
+    overtake_checks: OvertakeChecks
+    lap_checks: LapChecks
     scud_coin_percentage: ScudCoinPercentage
     coins_per_hint: CoinsPerHint
