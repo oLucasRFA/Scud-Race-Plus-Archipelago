@@ -526,8 +526,8 @@
     $('gfHint').textContent = t.hint;
     try {
       if (game.ready) await game.ready;
-      if (root.defaultView && root.defaultView.navigator && root.defaultView.navigator.storage && root.defaultView.navigator.storage.persist) {
-        root.defaultView.navigator.storage.persist().catch(() => {});
+      if (window.navigator.storage && window.navigator.storage.persist) {
+        try { await window.navigator.storage.persist(); } catch (_) { /* Chromium may deny persistent quota. */ }
       }
       await finder.begin(key);
       gfRender();
@@ -552,7 +552,7 @@
       msg += ` Capture ${r.needMore} more different option${r.needMore > 1 ? 's' : ''}.`;
     } else {
       msg += ` <b>${r.total}</b> byte${r.total === 1 ? '' : 's'} match${r.truncated ? ' (list truncated)' : ''}.`;
-      if (r.total === 0) msg += ' <span class="warn">None: check that each name matched the game and nothing moved during Capture. Restart and try again.</span>';
+      if (r.total === 0) msg += ' <span class="warn">None: check that each name matched the game and nothing moved during Capture. Clear saved captures and try again.</span>';
       else if (!r.hasRepeat) msg += ' <span class="warn">Capture one option a second time to rule out timers.</span>';
       else if (r.total > 8) msg += ' Capture more options to narrow it down.';
       msg += `<br>Values follow the order: ${r.groups.map((g) => esc(t.options[g])).join(' · ')}.`;
