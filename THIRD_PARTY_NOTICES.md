@@ -1,14 +1,15 @@
 # Third-party notices
 
-## Scud Race Plus — Web (johannruiz/scudrace-plus-web)
+## Scud Race Plus — Web fork (oLucasRFA/scudrace-plus-web)
 
-The ScudRaceAP executable bundles, unmodified, the files of the recompiled web
-version of Scud Race Plus, obtained from
-https://github.com/johannruiz/scudrace-plus-web (Apache License 2.0,
-© 2026 Johann Ruiz). The original project's `LICENSE` and `NOTICE` files and its
-`licenses/` folder are distributed alongside it, inside `resources/game/`.
-The Archipelago layer is injected at runtime by the local server; the original
-files are not altered.
+The ScudRaceAP executable bundles the web game from
+https://github.com/oLucasRFA/scudrace-plus-web, pinned to the
+`feat/mobile-touch-layout` source commit recorded in `client/game-source.json`.
+This fork is based on johannruiz/scudrace-plus-web and retains its Apache
+License 2.0 terms and upstream attribution (© 2026 Johann Ruiz). The source
+`LICENSE`, `NOTICE` and `licenses/` directory are distributed alongside the
+bundled game in `resources/game/`. The Archipelago integration is injected at
+runtime by the local server; the downloaded game files are not patched in place.
 
 That project is in turn based on model3recomp and LostWorldNative (MIT) and
 includes components under the licenses listed in `resources/game/licenses/`

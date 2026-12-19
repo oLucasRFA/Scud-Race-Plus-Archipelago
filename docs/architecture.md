@@ -5,7 +5,7 @@
 │                                                                                      │
 │  main.js (Node)                                                                      │
 │   └─ HTTP server 127.0.0.1:47811  (COOP/COEP => SharedArrayBuffer + WebGPU OK)       │
-│        /            -> client/game/  (scudrace-plus-web, unmodified)                 │
+│        /            -> client/game/  (oLucasRFA/scudrace-plus-web, pinned fork commit)                 │
 │        /index.html  -> + <script src="/ap/ap-inject.js"> injected into <head>        │
 │        /ap/*        -> client/src/overlay/                                           │
 │        /ap-user/*   -> %APPDATA%/ScudRaceAP/addresses.json                           │

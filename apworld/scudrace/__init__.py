@@ -22,11 +22,11 @@ from .data import (
     ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
     SUPER_BEGINNER, TRANSMISSIONS, TROPHY_PIECE, VICTORY_ITEM, car_item, cars_allowed_on,
     course_item, loc_car_any, loc_car_course, loc_finish, loc_first, loc_top3,
-    loc_transmission, reverse_item, transmission_item, variant_name,
+    loc_transmission, loc_overtakes, loc_laps, reverse_item, transmission_item, variant_name,
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "0.4.1"
+WORLD_VERSION = "0.5.2"
 
 Rule = Callable[[CollectionState], bool]
 
@@ -318,6 +318,14 @@ class ScudRaceWorld(World):
                 self._add_location(menu, loc_transmission(t),
                                    lambda state, i=item: state.has(i, self.player))
 
+        # Progress milestones are checked globally and earned during an individual race.
+        if self.options.overtake_checks.value:
+            for count in range(1, 8):
+                self._add_location(menu, loc_overtakes(count))
+        if self.options.lap_checks.value:
+            for count in range(1, 6):
+                self._add_location(menu, loc_laps(count))
+
         # Victory event
         victory = ScudRaceLocation(self.player, "Champion", None, menu)
         victory.place_locked_item(self.create_item(VICTORY_ITEM))
@@ -420,6 +428,8 @@ class ScudRaceWorld(World):
             "transmission_randomized": self.transmission_randomized,
             "transmission_checks": self.transmission_randomized
                                    and bool(self.options.transmission_checks.value),
+            "overtake_checks": bool(self.options.overtake_checks.value),
+            "lap_checks": bool(self.options.lap_checks.value),
             "coins_per_hint": self.options.coins_per_hint.value,
             "hint_targets": self._hint_targets(),
         }

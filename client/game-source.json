@@ -1,5 +1,5 @@
 {
-  "_doc": "Web game version used by the client (v0.11.3). Memory addresses (addresses.json) are valid for THIS version. When updating the ref, redo/validate the mapping.",
-  "repo": "https://github.com/johannruiz/scudrace-plus-web.git",
-  "ref": "f93a0eb"
+  "_doc": "Web game source pinned to the mobile-touch-layout fork commit. The Archipelago engine-worker hook is checked against this source. Memory addresses must be revalidated for this exact gameRef.",
+  "repo": "https://github.com/oLucasRFA/scudrace-plus-web.git",
+  "ref": "8c0e87b9e846fc14cb1e6c2f6568bdc50120c925"
 }

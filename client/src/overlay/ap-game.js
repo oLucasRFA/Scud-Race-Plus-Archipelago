@@ -26,7 +26,7 @@
   const mem = ScudAP.mem;
   const LS = window.localStorage;
 
-  const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'inRace', 'finishedFlag', 'finishPosition'];
+  const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'selecting', 'inRace', 'finishedFlag', 'finishPosition', 'currentPosition', 'overtakeCounter', 'currentLap'];
   const POLL_MS = 100;
 
   const game = {
@@ -60,7 +60,9 @@
   function cleanField(f) {
     if (!f || typeof f !== 'object') return null;
     if (!['ram', 'heap'].includes(f.base) || !(f.offset >= 0) || !mem.TYPE_SIZE[f.type]) return null;
-    return { base: f.base, offset: Number(f.offset), type: f.type };
+    const result = { base: f.base, offset: Number(f.offset), type: f.type };
+    if (Array.isArray(f.activeValues)) result.activeValues = f.activeValues.filter(Number.isInteger);
+    return result;
   }
 
   function normalizeAddresses(a) {
@@ -74,19 +76,24 @@
     out.courseValues = (a && a.courseValues) || {};
     out.carValues = (a && a.carValues) || {};
     out.transmissionValues = (a && a.transmissionValues) || {};
+    out.positionValues = (a && a.positionValues) || {};
+    out.overtakeValues = (a && a.overtakeValues) || {};
+    out.lapValues = (a && a.lapValues) || {};
     out.positionBase = Number.isFinite(Number(a && a.positionBase)) ? Number(a.positionBase) : 1;
     return out;
   }
 
-  /** Loads the user's addresses.json, falling back to the packaged default. */
+  // Old finder saves can shadow the entire bundled map, including the phase predicates.
   game.loadAddresses = async function () {
-    try {
-      game.addresses = normalizeAddresses(await fetchJson('/ap-user/addresses.json'));
-      game.addressesSource = 'user (%APPDATA%)';
-    } catch (_) {
-      game.addresses = normalizeAddresses(await fetchJson('/ap/addresses.json'));
-      game.addressesSource = 'package default';
-    }
+    const [bundled, user] = await Promise.all([
+      fetchJson('/ap/addresses.json'),
+      fetchJson('/ap-user/addresses.json').catch(() => null),
+    ]);
+    const outdated = user && ((Number(user.version) || 0) < bundled.version
+      || (user.gameRef && user.gameRef !== bundled.gameRef));
+    game.addresses = normalizeAddresses(user && !outdated ? user : bundled);
+    game.addressesSource = outdated ? 'package (older user map ignored)' : user ? 'user (%APPDATA%)' : 'package default';
+    if (outdated) log('Using the bundled RAM map. Your old addresses.json was left unchanged.');
     return game.addresses;
   };
   game.normalizeAddresses = normalizeAddresses;
@@ -121,9 +128,15 @@
   /** Reads all mapped fields straight from shared memory. */
   function readFields() {
     const out = {};
+    // Both flags share one phase byte. Sample it once across a finish transition.
+    const samples = new Map();
     for (const name of FIELD_NAMES) {
       const f = field(name);
-      if (f) out[name] = mem.read(f.base, f.offset, f.type);
+      if (!f) continue;
+      const key = `${f.base}:${f.offset}:${f.type}`;
+      if (!samples.has(key)) samples.set(key, mem.read(f.base, f.offset, f.type));
+      const raw = samples.get(key);
+      out[name] = f.activeValues ? Number(f.activeValues.includes(raw)) : raw;
     }
     return out;
   }
@@ -168,6 +181,11 @@
 
   function refreshHeld() {
     game.held = new Set(client.items.map((it) => client.itemName(it.item)));
+    // APWorld precollects these. Connected can precede ReceivedItems by several polls.
+    const s = sd();
+    if (s.starting_course) game.held.add(D.courseItem(s.starting_course));
+    if (s.starting_car) game.held.add(D.carItem(s.starting_car));
+    if (s.starting_transmission) game.held.add(D.transmissionItem(s.starting_transmission));
   }
 
   // ---------------------------------------------------------------------------
@@ -450,7 +468,7 @@
     const a = game.addresses;
     const caps = game.capabilities();
     const guards = [];
-    if (!client.isConnected) return guards;
+    if (!client.isConnected || client.inventoryReady === false || (field('selecting') && !v.selecting)) return guards;
     const rev = game.engineReverse() === true;
 
     if (caps.lockCourses) {
@@ -500,25 +518,40 @@
 
     // In the menus keep what the cursors say: that is the selection about to race. It is
     // read from the last menu poll because the menu variables may be reset as the race loads.
-    if (!inRace && !game.race) {
+    if (!inRace && !game.race && (!field('selecting') || v.selecting)) {
       game.lastSelection = { course: resolveCourse(v), car: resolveCar(v), transmission: resolveTransmission(v) };
     }
 
-    if (inRace && !game.race) {
+    if (inRace && !game.race && !finished) {
       // Race start: remember what was selected and whether it is allowed.
       const sel = game.lastSelection || {};
       const course = sel.course || resolveCourse(v);
       const car = sel.car || resolveCar(v);
       const transmission = sel.transmission || resolveTransmission(v);
       const variant = course ? D.variantName(course.course, course.reverse) : null;
-      const valid = !!(variant && car && (transmission || !transmissionNeeded())
-        && game.courseUnlocked(course.course, course.reverse)
-        && game.carUnlocked(car, course.course)
-        && game.transmissionUnlocked(transmission));
-      game.race = { variant, car, transmission, valid, finishedSeen: finished, pending: null };
+      const reasons = [];
+      if (!variant) reasons.push(`unknown course (${v.courseCursor})`);
+      else if (!game.courseUnlocked(course.course, course.reverse)) reasons.push(`locked course: ${variant}`);
+      if (!car) reasons.push(`unknown car (${v.carCursor})`);
+      else if (course && !game.carUnlocked(car, course.course)) reasons.push(`car unavailable: ${car}`);
+      if (!transmission && transmissionNeeded()) reasons.push(`unknown transmission (${v.transmissionCursor})`);
+      else if (!game.transmissionUnlocked(transmission)) reasons.push(`locked transmission: ${transmission}`);
+      // Wait for the first inventory instead of rejecting an already-unlocked selection forever.
+      if (reasons.length && client.inventoryReady === false) return;
+      const valid = reasons.length === 0;
+      const blocked = reasons.join(', ');
+      game.race = { variant, car, transmission, valid, blocked, finishedSeen: finished, pending: null,
+        lastPosition: null, lastOvertakeCounter: null, overtakes: 0, lastLap: null, completedLaps: 0,
+        reportedOvertakes: new Set(), reportedLaps: new Set() };
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
-      if (!valid && client.isConnected) notify('⚠️ Race uses locked or unmapped content — it will not send checks.', 'warn');
+      if (!valid && client.isConnected) {
+        log(`Checks blocked: ${blocked}`);
+        notify(`Checks blocked: ${blocked}`, 'warn');
+      }
     }
+
+    // The last lap increments in the finish phase. Ignore values reset on time up.
+    if (game.race && game.race.valid && !game.race.finishedSeen && (inRace || finished)) updateRaceProgress(v);
 
     if (game.race && finished && !game.race.finishedSeen) {
       game.race.finishedSeen = true;
@@ -526,7 +559,76 @@
     }
     if (game.race && game.race.pending) settleFinish(v, !inRace);
 
-    if (!inRace && game.race) game.race = null; // back to menus
+    if (!inRace && game.race) game.race = game.lastSelection = null;
+  }
+
+  // Finder maps raw memory values to labels such as "Overtakes 2" and "Lap 3".
+  function mappedOrdinal(map, raw) {
+    if (raw === undefined || raw === null) return null;
+    const label = map && map[String(raw)];
+    if (label === undefined) return null;
+    const match = String(label).match(/(\d+)/);
+    return match ? Number(match[1]) : null;
+  }
+
+  function sendRaceMilestone(kind, count, race) {
+    const enabled = kind === 'overtakes' ? sd().overtake_checks !== false : sd().lap_checks !== false;
+    if (!enabled || !Number.isInteger(count) || count < 1) return;
+    const reported = kind === 'overtakes' ? race.reportedOvertakes : race.reportedLaps;
+    const max = kind === 'overtakes' ? 7 : 5;
+    const makeName = kind === 'overtakes' ? D.locOvertakes : D.locLaps;
+    for (let n = 1; n <= Math.min(count, max); n++) {
+      if (reported.has(n)) continue;
+      reported.add(n);
+      const id = client.locationId(makeName(n));
+      if (id !== undefined && client.missing.has(id)) {
+        const sent = client.sendChecks([id]);
+        if (sent) {
+          const message = kind === 'overtakes' ? `🏁 Overtake milestone: ${n}` : `🏁 Lap milestone: ${n}`;
+          log(message);
+          notify(message, 'success');
+        }
+      }
+    }
+  }
+
+  // Counter mode is exact when the game exposes a real overtake statistic.
+  // Otherwise count every upward change in HUD rank. A lost place never subtracts,
+  // so passing the same CPU again increments the total again.
+  function updateRaceProgress(v) {
+    const race = game.race;
+    let nativeCounterReadable = false;
+    if (field('overtakeCounter') && Object.keys(game.addresses.overtakeValues).length) {
+      const total = mappedOrdinal(game.addresses.overtakeValues, v.overtakeCounter);
+      if (total !== null && total >= 0) {
+        nativeCounterReadable = true;
+        if (race.lastOvertakeCounter !== null && total > race.lastOvertakeCounter) {
+          race.overtakes += total - race.lastOvertakeCounter;
+          sendRaceMilestone('overtakes', race.overtakes, race);
+        }
+        race.lastOvertakeCounter = total;
+      }
+    }
+    if (!nativeCounterReadable && field('currentPosition') && Object.keys(game.addresses.positionValues).length) {
+      const position = mappedOrdinal(game.addresses.positionValues, v.currentPosition);
+      if (position >= 1 && position <= 40) {
+        if (race.lastPosition !== null && position < race.lastPosition) {
+          race.overtakes += race.lastPosition - position;
+          sendRaceMilestone('overtakes', race.overtakes, race);
+        }
+        race.lastPosition = position;
+      }
+    }
+    if (field('currentLap') && Object.keys(game.addresses.lapValues).length) {
+      const lap = mappedOrdinal(game.addresses.lapValues, v.currentLap);
+      if (lap >= 1 && lap <= 6) {
+        if (race.lastLap === null || lap > race.lastLap) {
+          race.lastLap = lap;
+          race.completedLaps = lap - 1;
+          sendRaceMilestone('laps', race.completedLaps, race);
+        }
+      }
+    }
   }
 
   /** Collects the final position until it is stable, then reports the race. */
@@ -542,6 +644,34 @@
     const pos = last - Number(game.addresses.positionBase) + 1;
     game.reportRace({ variant: race.variant, car: race.car, transmission: race.transmission, position: pos, source: 'auto' });
   }
+
+  // Diagnostics for the Connection tab. Only locations present in this slot can be sent.
+  game.raceStatus = function () {
+    const map = game.addresses;
+    if (!map) return 'Waiting for RAM map';
+    const prefix = `Map v${map.version || '?'} · `;
+    if (!client.isConnected) return prefix + 'Connect to Archipelago to send checks';
+    if (!mem.ready()) return prefix + 'Waiting for game RAM';
+    if (!game.capabilities().autoRace) return prefix + 'Incomplete RAM map. Check the Memory tab.';
+    const race = game.race;
+    if (race && !race.valid) return prefix + 'Checks blocked: ' + race.blocked;
+    if (!race && client.inventoryReady === false) return prefix + 'Waiting for inventory';
+    const state = race ? `${race.variant} · ${race.car} · ${race.finishedSeen ? 'Finish' : 'Racing'}`
+      : game.live.selecting ? 'Selecting' : 'Waiting for race';
+    function progress(enabled, mapped, makeName, max, count) {
+      if (enabled === false) return 'off in slot';
+      if (!mapped) return 'unmapped';
+      const ids = Array.from({ length: max }, (_, i) => client.locationId(makeName(i + 1)));
+      const present = ids.filter(id => id !== undefined && (client.missing.has(id) || client.checked.has(id)));
+      if (!present.length) return 'absent from slot';
+      return `${count || 0} this race, ${present.filter(id => client.checked.has(id)).length}/${present.length} checked`;
+    }
+    const passes = (field('currentPosition') && Object.keys(map.positionValues).length)
+      || (field('overtakeCounter') && Object.keys(map.overtakeValues).length);
+    const laps = field('currentLap') && Object.keys(map.lapValues).length;
+    return prefix + state + ' · Passes: ' + progress(sd().overtake_checks, passes, D.locOvertakes, 7, race?.overtakes)
+      + ' · Laps: ' + progress(sd().lap_checks, laps, D.locLaps, 5, race?.completedLaps);
+  };
 
   function pollLoop() {
     try {
@@ -588,6 +718,7 @@
 
   client.on('checked', () => { game.checkGoal(); if (ScudAP.ui) ScudAP.ui.refresh(); });
   client.on('connected', ({ slotData }) => {
+    game.race = game.lastSelection = null;
     refreshHeld();
     const trans = slotData.starting_transmission || 'both transmissions';
     log(`Connected. Start: ${slotData.starting_course} + ${slotData.starting_car} + ${trans}. Goal: ${slotData.goal}.`);
@@ -597,7 +728,11 @@
     game.lastGuardsJson = '';
     lockPageOptions();
   });
-  client.on('disconnected', () => { pushGuards([], true); lockPageOptions(); });
+  client.on('disconnected', () => {
+    game.race = game.lastSelection = null;
+    pushGuards([], true);
+    lockPageOptions();
+  });
 
   game.ready = game.loadAddresses().catch((e) => log(`Failed to load addresses.json: ${e.message}`));
   setInterval(pollLoop, POLL_MS);

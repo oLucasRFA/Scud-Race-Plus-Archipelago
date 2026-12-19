@@ -1,11 +1,31 @@
 # Memory mapping guide
 
-The client already connects to Archipelago, receives items, shows
-notifications, locks Reverse and sends checks through **manual mode**. For
-course/car/transmission locking and automatic race detection, a few values in
-the arcade RAM must be mapped. This is done **once per game version** (the
-commit pinned in `client/game-source.json`) and shared through
-`client/src/overlay/addresses.json`.
+The client ships a single-player map for the game revision pinned in
+`client/game-source.json`. Saved maps from an older format or another game
+revision are ignored without changing the saved file. A compatible user map
+takes precedence. Check **F9 → Memory**
+before testing. To use the bundled map again, close the client and move the
+user's `addresses.json` to a backup location.
+
+## Bundled map (version 3)
+
+| RAM offset | Meaning |
+|---|---|
+| `0x104004` | Phase. 17 enables selection guards, 19 is the rolling start, 21 is racing, 22 and 23 keep the race active while the finish settles. Time up goes to 26/27. |
+| `0x1812D4` | Live player rank, 0 to 39. It can change during the cooldown. |
+| `0x10525C` | Rank saved at the line, 0 to 39. Time up also saves a rank, so only a finish phase can authorize a result. |
+| `0x181298` | Completed laps. Zero during lap 1, increments on the line including the final crossing. |
+
+The phase fields share one read per poll. Each `activeValues` array lists
+the raw values that count as true. Legacy flag fields without the array
+retain their nonzero semantics. The previous variant byte changed repeatedly
+during a race. The bundled map now uses the car cursor directly.
+
+The rank byte was checked against all 40 car records (stride `0x300`).
+Use `npm run test:game` in `client/` to replay selected values through the
+memory reader and the Archipelago packet builder without a ROM or server.
+Revalidate these offsets when updating the game. Linked play and the full
+set of secret vehicle choices need separate verification.
 
 Addresses are stored **relative to the arcade RAM** the engine reports
 (`{"base": "ram", "offset": …}`), so they survive restarts even if the engine
@@ -22,10 +42,120 @@ allocates its memory differently. See `source-analysis.md` for what is known.
 | `inRace`             | ≠ 0 during the race                                            | auto |
 | `finishedFlag`       | ≠ 0 when crossing the line on the final lap (not on "time up") | auto |
 | `finishPosition`     | final position (adjust `positionBase` if 0 = 1st)              | auto |
+| `currentPosition`    | live HUD position (1st–40th), fallback for overtake counting   | overtake checks |
+| `overtakeCounter`    | native cumulative overtake counter, if exposed by the game   | exact overtake checks |
+| `currentLap`         | lap number displayed by the HUD                               | lap checks |
 
-Plus `courseValues` (cursor value → course), `carValues` (value → car) and
-`transmissionValues` (value → `Automatic`/`Manual`). Reverse needs no field: it
+Plus `courseValues` (cursor value → course), `carValues` (value → car),
+`transmissionValues` (value → `Automatic`/`Manual`), `positionValues` (raw HUD
+value → `1st`…`40th`), `overtakeValues` (raw counter → `Overtakes N`) and
+`lapValues` (raw HUD value → `Lap N`). Reverse needs no field: it
 is the session's "Course direction" option, which the client reads itself.
+
+## What each field unlocks in Archipelago
+
+| Memory data | Archipelago behaviour |
+|---|---|
+| `courseCursor` + `courseValues` | Identifies the selected course, enables course locks, and records the course for automatic race checks. |
+| `carCursor` + `carValues` | Identifies the selected car, enables car locks, and records the car for optional car checks. |
+| `carVariant` | Optional. Use only if a hidden vehicle shares a cursor value with a GT car; the lookup key becomes `cursor:variant`. |
+| `transmissionCursor` + `transmissionValues` | Identifies Automatic/Manual. Required for transmission locks when transmission randomization is enabled, and for the Final Boss goal. |
+| `inRace` | Detects the transition from the selection menus into an active race. |
+| `finishedFlag` | Detects crossing the final-lap finish line. It must not be triggered by time-up or by an ordinary lap. |
+| `finishPosition` + `positionBase` | Converts the game's final position value into Archipelago's 1-based position. |
+
+The automatic race capability requires `courseCursor`, `carCursor`,
+`inRace`, `finishedFlag` and `finishPosition`. Optional `overtakeCounter` (preferred)
+or `currentPosition` enables overtake milestones; `currentLap` enables lap
+milestones. It also requires `transmissionCursor` when transmission randomization is enabled or the goal is
+`final_boss`. Course and car locks can work independently as soon as their
+cursor and value map are complete.
+
+## Overtake and lap checks
+
+Open **F9 → Connection** during play. The game footer identifies the web
+game. The panel identifies the desktop client and RAM map. It shows the
+detected race, passes and completed laps, or a specific reason checks are
+blocked. “Absent from slot” means the server supplied no matching locations.
+Check the APWorld and the settings used when generating that seed.
+The client polls every 100 ms and sends milestones during the race.
+Time up preserves the earned milestones and skips the finish report.
+
+The APWorld can add two independent sets of race-progress checks. Both options
+are enabled by default and can be disabled in the YAML slot settings:
+
+- **Overtake Checks**: 1 through 7 cars passed during a single race.
+- **Lap Checks**: 1 through 5 completed laps during a single race.
+
+The client prefers a mapped native overtake counter, if the game exposes one.
+Use the Guided finder target **Native overtake counter** and capture known
+totals (0, 1, 2, etc.), repeating at least one total. The finder stores the
+raw-value-to-label mapping in `overtakeValues`.
+
+If there is no native counter, map **Live race position**. The fallback counts
+each upward change in HUD rank. A lost place does not subtract from the count,
+so going from 8th to 7th, being passed back to 8th, and passing that CPU again
+counts two gains. A jump of two places adds two. This is a rank-based estimate,
+not proof of the exact number of physical passes: other CPU position changes
+can affect rank, and changes faster than the 100 ms polling interval may be
+missed. Prefer the native counter for exact pass totals if it is available.
+
+For laps, map **Lap counter** to the number displayed by the HUD, not the
+number of laps remaining. The highest observed lap number minus one gives the
+completed count, including when connecting during a race.
+Progress is reset when a new race starts. Each milestone is sent only once per
+Archipelago slot, when reached during a race.
+
+## Which checks are generated
+
+For each enabled course variant, the APWorld creates three base checks:
+
+- `<variant>: Finish the Race` for any valid finishing position.
+- `<variant>: Top 3` for positions 1 through 3.
+- `<variant>: 1st Place` for position 1.
+
+Depending on the YAML options, it can also create one check per car, one per
+course × car combination, and one per transmission. Transmission checks are
+only active when transmission randomization is enabled.
+
+The client caches the selected course, car and transmission while the game is
+still in its menus because those cursor values may reset while the race loads.
+When `inRace` becomes active, it validates that selection against the items
+unlocked in the current Archipelago slot. A locked or unmapped race is rejected.
+
+When `finishedFlag` changes from false to true, the client waits for a stable
+`finishPosition` reading before reporting the race. It submits only locations
+that exist in the current slot and have not already been checked. Once the
+configured goal is satisfied, the client sends `StatusUpdate(CLIENT_GOAL)`.
+
+This means the memory map is not just a list of offsets: each candidate must
+represent the correct live game state. A false positive can submit the wrong
+race result, so verify every field against the on-screen selection or result
+screen before exporting the map.
+
+## Capture persistence and automatic analysis
+
+The Guided finder keeps an independent capture session for each field. Captures
+are saved to the desktop app's IndexedDB database after every successful
+capture, using compression when the Chromium build supports it. Switching
+between Course, Car, Transmission, or race-state fields, closing the panel, or
+restarting the client does not clear those sessions. They are separated by the
+pinned `gameRef`, so captures from a different game build are not silently
+mixed.
+
+The finder restores the saved snapshots when a field is selected and reruns
+the candidate analysis. **Clear** (formerly Restart) deletes only the selected
+field's saved session. Undo removes the last capture and persists that change.
+The finder keeps at most 12 captures per field to bound memory use. If browser
+storage cannot save a capture, that capture is rolled back and an error is
+shown rather than pretending it was saved.
+
+This is automatic address discovery, not zero-interaction discovery: the
+player still has to put the game in a known state and label that state
+correctly (for example, highlight Medium and select "Medium" before Capture).
+The finder handles snapshotting, idle-change filtering, candidate comparison,
+ranking, persistence, and restoration. Candidate addresses still require
+live validation before they are used for game locks or race checks.
 
 ## Fastest way: the Guided finder (Memory tab)
 
@@ -33,7 +163,7 @@ The **Guided finder** replaces the manual Snapshot/changed/unchanged routine.
 You put the game in a known state, say which one it is and press **Capture**;
 after a few captures only the RAM bytes that behave like the field are left.
 
-1. Pick what to find (course / car / transmission / in race / finished / position).
+1. Pick what to find (course / car / transmission / in race / finished / finish position / live race position / native overtake counter / lap counter).
 2. In the game, put the cursor on an option. In the panel, pick **the same
    option** in the second box and press **Capture**. Keep the game still for
    about one second (it compares two snapshots to drop bytes that move by

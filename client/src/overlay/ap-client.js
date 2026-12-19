@@ -127,10 +127,12 @@
     }
 
     disconnect() {
+      const wasConnected = this.isConnected;
       this.manualClose = true;
       clearTimeout(this.reconnectTimer);
       if (this.ws) { const ws = this.ws; this.ws = null; try { ws.close(); } catch (_) { /* */ } }
       if (this.state !== 'disconnected') this.setState('disconnected');
+      if (wasConnected) this.emit('disconnected');
     }
 
     get isConnected() { return this.state === 'connected'; }
@@ -223,6 +225,7 @@
       this.checked = new Set(p.checked_locations || []);
       this.missing = new Set(p.missing_locations || []);
       this.items = [];
+      this.inventoryReady = false;
       const last = this.lastConnection();
       const seed = this.roomInfo && this.roomInfo.seed_name;
       if (seed) LS.setItem('scudap.lastConnection', JSON.stringify({ ...last, seed }));
@@ -236,6 +239,7 @@
       const { index, items } = p;
       if (index === 0) {
         this.items = items.slice();   // full inventory
+        this.inventoryReady = true;
       } else if (index === this.items.length) {
         this.items.push(...items);    // incremental update
       } else {

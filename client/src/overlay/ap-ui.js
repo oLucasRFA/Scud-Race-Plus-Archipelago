@@ -26,9 +26,13 @@
     carCursor: 'Index of the highlighted car on the selection screen',
     carVariant: 'Optional: hidden vehicle flag (Start held)',
     transmissionCursor: 'Highlighted transmission (Automatic/Manual) on the selection screen',
+    selecting: 'Selection menu active (cursor locks enabled)',
     inRace: '≠ 0 while the race is running',
     finishedFlag: '≠ 0 when the player crosses the line on the final lap',
     finishPosition: "Player's final position",
+    currentPosition: 'Live rank among up to 40 cars',
+    overtakeCounter: 'Optional cumulative pass count',
+    currentLap: 'Lap index (zero-based in the bundled map)',
   };
   const FIELDS = Object.keys(FIELD_HELP);
   const TYPES = ['u8', 'u16be', 'u16le', 'u32be', 'u32le', 'i8', 'i16be', 'i16le', 'i32be', 'i32le', 'f32be', 'f32le'];
@@ -108,7 +112,8 @@
     <div class="row"><button class="btn" id="connectBtn" type="button">Connect</button>
       <button class="btn sec" id="disconnectBtn" type="button">Disconnect</button></div>
     <h4>Status</h4><div id="connInfo" class="muted">—</div>
-    <h4>Game integration</h4><div id="capsInfo" class="muted">—</div>
+    <h4>ScudRaceAP v${ScudAP.version || '?'} · Game integration</h4><div id="capsInfo" class="muted">—</div>
+    <div id="raceStatus" class="muted"></div>
   </div>
 
   <div class="tab" data-tab="items">
@@ -151,7 +156,7 @@
     <div class="row" style="margin-top:6px"><select id="gfOption" aria-label="Option on screen right now"></select>
       <button class="btn small" id="gfCapture" type="button" style="flex:0 0 auto">Capture</button>
       <button class="btn small sec" id="gfUndo" type="button" style="flex:0 0 auto">Undo</button>
-      <button class="btn small sec" id="gfReset" type="button" style="flex:0 0 auto">Restart</button></div>
+      <button class="btn small sec" id="gfReset" type="button" style="flex:0 0 auto">Clear saved</button></div>
     <div id="gfInfo" class="muted" aria-live="polite" style="margin-top:6px"></div>
     <table id="gfResults"></table>
     <h4>Map values</h4>
@@ -330,7 +335,11 @@
       Session direction: <b>${rev === null ? 'not started' : rev ? 'Reverse' : 'Forward'}</b>
       · Reverse ${game.reverseAllowed() ? '<span class="ok">allowed</span>' : '<span class="warn">locked</span>'}<br>
       <span class="muted">Addresses: ${esc(game.addressesSource)}${game.memoryError ? ` · <span class="bad">${esc(game.memoryError)}</span>` : ''}</span>`;
+    $('raceStatus').textContent = game.raceStatus();
   }
+  setInterval(() => {
+    if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
+  }, 500);
 
   client.on('status', () => { renderHeader(); renderConn(); });
   client.on('connected', () => { ui.refresh(); ui.toast('✅ Connected to Archipelago', 'success'); });
@@ -448,7 +457,7 @@
   // Memory: engine diagnostics, fields, value mapping, scanner
   // ---------------------------------------------------------------------------
   let lastResults = [];
-  const fieldDesc = (f) => (f ? `<code>${esc(f.base)}+${hex(f.offset)} ${esc(f.type)}</code>` : '<span class="muted">—</span>');
+  const fieldDesc = (f) => (f ? `<code>${esc(f.base)}+${hex(f.offset)} ${esc(f.type)}${f.activeValues ? ' in [' + f.activeValues.join(', ') + ']' : ''}</code>` : '<span class="muted">—</span>');
 
   /** Renders the static parts of the Memory tab (fields and value maps). */
   function renderMemStatic() {
@@ -517,28 +526,42 @@
   let gfRows = [];
   const gfTestStep = {};
 
-  function gfSelectTarget() {
+  async function gfSelectTarget() {
     const key = $('gfTarget').value;
-    finder.begin(key);
     const t = finder.TARGETS[key];
+    ['gfCapture', 'gfUndo', 'gfReset', 'gfTarget'].forEach((id) => { $(id).disabled = true; });
+    $('gfInfo').textContent = 'Loading saved captures…';
     $('gfOption').innerHTML = t.options.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('');
     $('gfHint').textContent = t.hint;
-    gfRender();
+    try {
+      if (game.ready) await game.ready;
+      if (window.navigator.storage && window.navigator.storage.persist) {
+        try { await window.navigator.storage.persist(); } catch (_) { /* Chromium may deny persistent quota. */ }
+      }
+      await finder.begin(key);
+      gfRender();
+    } catch (e) {
+      $('gfInfo').textContent = `Could not restore saved captures: ${e.message}. Existing data was not intentionally cleared.`;
+      ui.toast(e.message, 'warn');
+    } finally {
+      ['gfCapture', 'gfUndo', 'gfReset', 'gfTarget'].forEach((id) => { $(id).disabled = false; });
+    }
   }
 
   function gfRender() {
     const s = finder.session;
     if (!s) return;
     const t = s.target, r = s.last, counts = finder.counts();
+    if (s.loading) { $('gfInfo').textContent = 'Loading saved captures…'; return; }
     const captured = Object.keys(counts).map(Number).sort((a, b) => a - b).map((g) => `${esc(t.options[g])} ×${counts[g]}`).join(' · ');
-    let msg = `Captured: ${captured || 'nothing yet'}.`;
+    let msg = `Captured: ${captured || 'nothing yet'}. Saved automatically on this computer.`;
     if (!r) {
       msg += ` Capture at least ${t.min} different options.`;
     } else if (r.needMore) {
       msg += ` Capture ${r.needMore} more different option${r.needMore > 1 ? 's' : ''}.`;
     } else {
       msg += ` <b>${r.total}</b> byte${r.total === 1 ? '' : 's'} match${r.truncated ? ' (list truncated)' : ''}.`;
-      if (r.total === 0) msg += ' <span class="warn">None: check that each name matched the game and nothing moved during Capture. Restart and try again.</span>';
+      if (r.total === 0) msg += ' <span class="warn">None: check that each name matched the game and nothing moved during Capture. Clear saved captures and try again.</span>';
       else if (!r.hasRepeat) msg += ' <span class="warn">Capture one option a second time to rule out timers.</span>';
       else if (r.total > 8) msg += ' Capture more options to narrow it down.';
       msg += `<br>Values follow the order: ${r.groups.map((g) => esc(t.options[g])).join(' · ')}.`;
@@ -570,15 +593,26 @@
   setInterval(gfLive, 250);
 
   $('gfTarget').innerHTML = Object.entries(finder.TARGETS).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('');
-  $('gfTarget').addEventListener('change', gfSelectTarget);
-  $('gfReset').addEventListener('click', gfSelectTarget);
-  $('gfUndo').addEventListener('click', () => { finder.undo(); gfRender(); });
+  $('gfTarget').addEventListener('change', () => { gfSelectTarget(); });
+  $('gfReset').addEventListener('click', async () => {
+    const btn = $('gfReset'); btn.disabled = true;
+    try { await finder.reset(); gfRender(); ui.toast('Captures for this field were cleared.', 'info'); }
+    catch (e) { ui.toast(`Could not clear captures: ${e.message}`, 'warn'); }
+    finally { btn.disabled = false; }
+  });
+  $('gfUndo').addEventListener('click', async () => {
+    const btn = $('gfUndo'); btn.disabled = true;
+    try { await finder.undo(); gfRender(); }
+    catch (e) { ui.toast(`Undo could not be saved: ${e.message}`, 'warn'); }
+    finally { btn.disabled = false; }
+  });
   $('gfCapture').addEventListener('click', async () => {
     const btn = $('gfCapture'), label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Keep still…';
+    $('gfTarget').disabled = true;
     try { await finder.capture(Number($('gfOption').value)); gfRender(); }
     catch (e) { ui.toast(e.message, 'warn'); }
-    finally { btn.disabled = false; btn.textContent = label; }
+    finally { btn.disabled = false; btn.textContent = label; $('gfTarget').disabled = false; }
   });
   $('gfResults').addEventListener('click', async (e) => {
     const d = e.target.dataset || {};

@@ -1,50 +1,83 @@
-# What the game's source tells us (scudrace-plus-web v0.11.3)
+# Source analysis: mobile-touch-layout fork
 
-Findings from reading the web game's JavaScript (`engine-host.js`,
-`engine-worker.js`, `main.js`, `room.js`, `race-order.js`, `input.js`,
-`nvram.js`). File names refer to the upstream repository. "Confirmed" means
-written in the code; "unverified" means it still has to be checked with the
-game running.
+Game source: [oLucasRFA/scudrace-plus-web](https://github.com/oLucasRFA/scudrace-plus-web/tree/feat/mobile-touch-layout), pinned to commit `8c0e87b9e846fc14cb1e6c2f6568bdc50120c925` by `client/game-source.json`.
 
-## Engine and memory
+This document separates facts visible in the source from runtime values that
+still require captures from the running game. The Archipelago client must be
+revalidated whenever this pin changes.
 
-| Finding | Where | Status |
+## Engine and Archipelago hook compatibility
+
+| Finding | Evidence | Status |
 |---|---|---|
-| The engine worker never returns to its event loop after `main()`: no message reaches it any more | `engine-worker.js` header | Confirmed |
-| The worker's `ready` message carries the shared `WebAssembly.Memory` and pointers: `control`, `input`, `audio`, `ram` (`_dayto_web_ram_ptr`), `ffb` | `engine-worker.js` (`post({t:'ready', …})`) | Confirmed |
-| `ramPtr` is stored by the host but not used by any page code | `engine-host.js` `load()` | Confirmed |
-| RAM size / byte order inside it | not exported | **Unverified** (client assumes 8 MiB; scan both endiannesses) |
-| `window.__scud = { host, renderer, controls, room, audio }` (debugging aid) | `main.js` `startEngine()` | Confirmed |
+| The engine worker stops processing incoming messages after `main()` starts; live memory must be read from the page through shared memory. | `engine-worker.js` header and `M.callMain([])` | Confirmed |
+| The worker's `ready` message exposes shared `WebAssembly.Memory` plus `control`, `input`, `audio`, `ram` and optional `ffb` pointers. | `engine-worker.js` | Confirmed |
+| The worker still has the `present(packet, field) {` insertion point used by `client/src/engine-patch.js`. | `engine-worker.js` | Confirmed by source inspection; CI's patch test must still run |
+| The worker still receives session options through `{t:'start', env}`. | `engine-worker.js` and `engine-host.js` | Confirmed |
+| Mobile touch UI and touch steering are part of the fork's page/module loading path. | `index.html`, `main.js`, `d1/touch-layout.js`, `d1/touch.js` | Present in pinned source |
+| Sony DS4-compatible tilt decoding includes Bluetooth report ID 17, product IDs `0x05c4` and `0x09cc`, and a guarded 546-byte padded report path. | `d1/controller-tilt.js` | Present in pinned source; physical controller behaviour still requires testing |
 
-## Session options
+The 546-byte Bluetooth path is accepted only when the bytes after the standard
+77-byte report are zero. This matches the padded report shape observed during
+the Prism Dazz troubleshooting, but it does not by itself prove that every
+controller firmware emits valid sensor data or calibration reports.
 
-| Finding | Where | Status |
+The Electron main process now configures the WebHID permission check, restricts
+device access to the local application origin and supported Sony product IDs,
+and handles `select-hid-device` with a native controller picker. This closes
+the permission/selection gap between browser WebHID and the packaged desktop
+client. Runtime testing is still required to confirm that the controller emits
+usable motion reports after selection.
+
+## Memory access
+
+The AP client captures the shared `WebAssembly.Memory` and the arcade RAM
+pointer from the worker. The RAM pointer is re-read after engine startup by the
+`engine-patch.js` probe, because it may be zero in the initial `ready` event.
+
+The AP memory reader treats the arcade RAM as an 8 MiB region relative to that
+pointer. Its current typed reader supports big-endian and little-endian values.
+The existing project has confirmed guest byte order by finding game text in
+RAM, including `FREE PLAY` and `COURSE`; candidate fields still need to be
+mapped and tested against visible game behaviour.
+
+## Session options and linked-race data
+
+| Finding | Evidence | Status |
 |---|---|---|
-| Reverse is an engine option for the whole session: `DAYTO_REVERSE` ("Course direction"); Super Beginner stays forward; changing it restarts the page | `main.js` `raceEnv`, `index.html` | Confirmed |
-| Secret cars are an engine option: `DAYTO_SECRET_CARS` = 1 makes them selectable **on every course** (arcade: Off) | `main.js`, `index.html` | Confirmed |
-| Options travel in the `{t:'start', env}` message to the worker | `engine-host.js` `start()` | Confirmed |
+| Reverse is a session option (`DAYTO_REVERSE`) and is rewritten before the worker starts when the Reverse item is locked. | `main.js`, `engine-host.js`, `ap-game.js` | Confirmed |
+| Secret vehicles are controlled by `DAYTO_SECRET_CARS`. | `main.js` | Confirmed |
+| The control block exposes engine field counter at word 8 and linked-game phase at word 20. | `engine-host.js`, `ap-mem.js` | Confirmed for the documented linked-play layout; single-player semantics remain unverified |
+| Linked-play car records contain phase, lap/finish flags, race timer, position, progress and racing state. | `race-order.js` | Source-defined; usefulness for single-player checks is unverified |
 
-## Control block (`engine-host.js` `CTL`, 32-bit words)
+## Fields still requiring runtime mapping
 
-| Word | Meaning | Status |
-|---|---|---|
-| 8 | engine field counter | Confirmed |
-| 20 | link game phase: bit 24 valid, byte 0 = game phase (link block byte 4; 137–145 results), byte 1 = racing (block byte 211), byte 2 = block byte 19 (0 = attract) | Confirmed for **linked** play; single play **unverified** (shown in the Memory tab) |
+The authoritative checklist and Guided finder workflow are in
+[`docs/memory-mapping.md`](memory-mapping.md). The currently exported
+`addresses.json` deliberately leaves these fields null:
 
-## Linked-play car record (1024 bytes, `race-order.js`)
+- `courseCursor`
+- `carCursor`
+- `carVariant`
+- `transmissionCursor`
+- `inRace`
+- `finishedFlag`
+- `finishPosition`
 
-Offsets the host uses to rank cars (big-endian): 4 game phase · 10 bit 0x20 =
-finished the last lap · 14 field counter · 19 in game · 50 race time left ·
-108/112 position x/z (float) · 162 track progress (segments, cumulative) ·
-167 lap count · 211 = 1 while racing.
+Do not infer or hardcode offsets from linked-play records as substitutes for
+single-player RAM captures. Each candidate must be verified by changing the
+corresponding in-game state and, for cursor locks, testing whether writing the
+candidate actually moves the visible selection.
 
-The comments call it the "D2 link block" (inherited from the Daytona USA 2
-port). The game uses it for Scud's standings, which suggests it is valid, but it
-is **unverified** here — and it only exists in linked play.
+## Automatic Archipelago flow
 
-## Input record (`input.js`)
+Once the fields are mapped, the existing client is designed to:
 
-u32 buttons (COIN1 0x1, TEST 0x4, SERVICE 0x8, START1 0x10, VIEW1 0x10000 << i,
-GEAR1 0x100000 << (gear − 1)), u8 steering (0x80 centre), u8 accelerator,
-u8 brake. Written every field by `controls.write()`. A possible future lock:
-mask START1 while a locked item is highlighted.
+1. Capture course, direction, car and transmission when a race starts.
+2. Detect a legitimate finish and read the final position.
+3. Submit the matching course / podium / victory locations through
+   `LocationChecks`.
+4. Send `StatusUpdate(CLIENT_GOAL)` when the configured goal is satisfied.
+
+Until the finish and position fields are verified, automatic submission must
+remain disabled or guarded. Manual reporting remains the safe fallback.
