@@ -129,6 +129,14 @@ def loc_transmission(transmission: str) -> str:
     return f"Finish a Race with {transmission} Transmission"
 
 
+def loc_overtakes(count: int) -> str:
+    return f"Overtake {count} Cars"
+
+
+def loc_laps(count: int) -> str:
+    return f"Complete {count} Laps"
+
+
 # ---------------------------------------------------------------------------
 # Full tables (every possible combination, regardless of options).
 # Archipelago requires item_name_to_id / location_name_to_id to contain
@@ -179,6 +187,9 @@ def all_location_names() -> List[str]:
             names += [loc_car_course(v, car) for car in cars_allowed_on(c)]
     # Added in 0.2.0.
     names += [loc_transmission(t) for t in TRANSMISSIONS]
+    # New IDs are appended to preserve every previously generated seed.
+    names += [loc_overtakes(n) for n in range(1, 8)]
+    names += [loc_laps(n) for n in range(1, 6)]
     return names
 
 
