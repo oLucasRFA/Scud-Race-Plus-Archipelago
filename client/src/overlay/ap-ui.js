@@ -67,10 +67,20 @@
   .toast.goal { border-color: #ffd700; font-size: 18px; }
   .toast.out { opacity: 0; transition: opacity .4s; }
   @keyframes in { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #selection { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    z-index: 2147483644; pointer-events: none; width: max-content; max-width: min(92vw, 780px);
+    padding: 8px 14px; color: #fff; background: rgba(8,16,30,.94); border-top: 2px solid #ffad51;
+    border-radius: 6px; font: 600 clamp(11px,1.4vw,14px)/1.4 system-ui; text-align: center; }
+  #selection strong { color: #7af6cf; }
+  #selection small { color: #ffbf78; letter-spacing: .12em; }
+  #selection div { display: flex; flex-wrap: wrap; gap: 3px 14px; justify-content: center; margin-top: 4px; }
+  #selection span { display: inline-flex; gap: 5px; align-items: center; }
+  #selection img { height: 1.4em; width: 1.4em; }
   .hint { position: fixed; bottom: 8px; right: 10px; z-index: 2147483645; color: rgba(255,255,255,.45);
     font-size: 11px; pointer-events: none; }
 </style>
 <div class="toasts" aria-live="polite"></div>
+<aside id="selection" hidden></aside>
 <div class="hint">F9 · Archipelago</div>
 <section class="panel" role="dialog" aria-label="Archipelago panel">
   <header><span class="dot" id="dot"></span><b>ARCHIPELAGO</b><small id="hdrStatus">disconnected</small><span class="sp"></span>
@@ -138,7 +148,20 @@
   let activeTab = 'conn';
   const logLines = [];
 
+  let lastMenu;
   const ui = {
+    showSelection(menu) {
+      const signature = JSON.stringify(menu);
+      if (signature === lastMenu) return;
+      lastMenu = signature;
+      const box = $('selection');
+      box.hidden = !menu?.locked.length;
+      if (box.hidden) return;
+      const names = menu.locked.map(name =>
+        `<span><img src="/ap/archipelago.png" alt="Locked">${esc(name)}</span>`);
+      box.innerHTML = `<small>${esc(menu.key.toUpperCase())}</small> · <strong>${esc(menu.current || 'Selecting…')}</strong>
+        <div><small>LOCKED</small>${names.join('')}</div>`;
+    },
     toggle(force) {
       const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
       panel.classList.toggle('open', open);

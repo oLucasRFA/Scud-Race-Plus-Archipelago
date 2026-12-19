@@ -12,6 +12,9 @@ user's `addresses.json` to a backup location.
 | RAM offset | Meaning |
 |---|---|
 | `0x104004` | Phase. 17 enables selection guards, 19 is the rolling start, 21 is racing, 22 and 23 keep the race active while the finish settles. Time up goes to 26/27. |
+| `0x1804DB`, `0x1804DC` | Course cursor and target. The displayed value at `0x10FAA4` alone cannot change the loaded course. |
+| `0x1804DA`, `0x104F47` | Vehicle selector and vehicle ID. The selector holds 255 before initialization. |
+| `0x1804DF`, `0x104F46` | Transmission selector flag and choice. Zero selects Automatic and one selects Manual in the choice byte. |
 | `0x1812D4` | Live player rank, 0 to 39. It can change during the cooldown. |
 | `0x10525C` | Rank saved at the line, 0 to 39. Time up also saves a rank, so only a finish phase can authorize a result. |
 | `0x181298` | Completed laps. Zero during lap 1, increments on the line including the final crossing. |

@@ -201,8 +201,8 @@
   game.reverseAllowed = function () {
     if (!client.isConnected || !client.slotData) return true; // not playing AP: do not interfere
     switch (sd().reverse_mode) {
-      case 'single_item': return game.has(D.REVERSE_SINGLE_ITEM);
-      case 'per_course': return D.REVERSIBLE_COURSES.some((c) => game.has(D.reverseItem(c)));
+      case 'single_item':
+      case 'per_course': return D.REVERSIBLE_COURSES.some((c) => game.courseUnlocked(c, true));
       default: return false;
     }
   };
@@ -463,6 +463,46 @@
     return game.addresses.transmissionValues[String(v.transmissionCursor)] || null;
   }
 
+  // Keep the worker's permission word current even before the selection phase.
+  // Never apply the pinned offsets to a custom map or linked session.
+  function syncSelectionLocks(v) {
+    const locks = ScudAP.engine.selectionLocks;
+    if (!locks) return false;
+    const a = game.addresses;
+    const active = client.isConnected && a?.version === 3 && !game.addressesSource.startsWith('user');
+    const reverse = game.engineReverse() === true;
+    const allowed = (key, name) => {
+      if (key === 'course') return game.courseUnlocked(name, reverse && name !== D.SUPER_BEGINNER);
+      if (key === 'car') return game.carUnlocked(name, D.SUPER_BEGINNER);
+      return game.transmissionUnlocked(name);
+    };
+    const tables = active ? [
+      ['course', a.courseValues, 0], ['car', a.carValues, 5], ['transmission', a.transmissionValues, 13],
+    ] : [];
+    let mask = 0;
+    for (const [key, values, shift] of tables) {
+      for (const [id, name] of Object.entries(values)) {
+        if (allowed(key, name)) mask |= 1 << (shift + Number(id));
+      }
+    }
+    Atomics.store(locks, 0, mask);
+    let menu = null;
+    if (active && v?.selecting) {
+      const courseId = mem.read('ram', 0x1804db, 'u8');
+      const screen = mem.read('ram', 0x1804da, 'u8') === 255 ? 0
+        : mem.read('ram', 0x1804df, 'u8') === 1 ? 2 : 1;
+      const [key, values, shift] = tables[screen];
+      const current = [courseId, v.carCursor, v.transmissionCursor][screen];
+      const locked = Object.entries(values)
+        .filter(([id]) => !(mask & (1 << (shift + Number(id)))))
+        .map(([, name]) => name)
+        .filter(name => key !== 'car' || D.carsAllowedOn(a.courseValues[courseId]).includes(name));
+      menu = { key, current: values[current], locked };
+    }
+    ScudAP.ui?.showSelection?.(menu);
+    return active;
+  }
+
   const guardOf = (key, f, allowed) => ({ key, base: f.base, off: f.offset, type: f.type, allowed });
 
   /** Computes the guard list (allowed cursor values) for the current state. */
@@ -526,7 +566,8 @@
 
     if (inRace && !game.race && !finished) {
       // Race start: remember what was selected and whether it is allowed.
-      const sel = game.lastSelection || {};
+      // In the pinned game the confirmed choices survive the rolling start.
+      const sel = ScudAP.engine.selectionLocks && !game.addressesSource.startsWith('user') && field('selecting') ? {} : game.lastSelection || {};
       const course = sel.course || resolveCourse(v);
       const car = sel.car || resolveCar(v);
       const transmission = sel.transmission || resolveTransmission(v);
@@ -702,6 +743,12 @@
 
   function pollLoop() {
     try {
+      if (ScudAP.engine.env?.DAYTO_CENTRAL_NODES) {
+        pushGuards([], true);
+        ScudAP.ui?.showSelection?.(null);
+        game.race = game.lastSelection = null;
+        return;
+      }
       if (!game.addresses || !mem.ready()) return;
       const caps = game.capabilities();
       if (caps.lockCourses || caps.lockCars || caps.lockTransmission || caps.autoRace) {
@@ -709,7 +756,7 @@
         game.live = v;
         game.memoryError = null;
         if (caps.autoRace && client.isConnected) onRaceTick(v);
-        pushGuards(buildGuards(v), false);
+        pushGuards(syncSelectionLocks(v) ? [] : buildGuards(v), false);
       }
     } catch (e) {
       game.memoryError = e.message;
@@ -737,6 +784,7 @@
       }
       log(`Received: ${name} (${from})`);
     }
+    syncSelectionLocks(game.live);
     game.lastGuardsJson = ''; // force a lock refresh
     game.checkGoal();         // Trophy Hunt completes on item reception
     lockPageOptions();
@@ -747,6 +795,7 @@
   client.on('connected', ({ slotData }) => {
     game.race = game.lastSelection = null;
     refreshHeld();
+    syncSelectionLocks(game.live);
     restoreTotals();
     const trans = slotData.starting_transmission || 'both transmissions';
     log(`Connected. Start: ${slotData.starting_course} + ${slotData.starting_car} + ${trans}. Goal: ${slotData.goal}.`);
@@ -758,6 +807,7 @@
   });
   client.on('disconnected', () => {
     game.race = game.lastSelection = null;
+    syncSelectionLocks(null);
     pushGuards([], true);
     lockPageOptions();
   });

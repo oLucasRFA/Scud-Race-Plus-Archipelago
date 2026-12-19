@@ -171,6 +171,33 @@ assert.deepEqual(checks, [D.locOvertakes(20), D.locLaps(5), D.locFinish('Beginne
   ...[20, 15, 10, 5, 3].map(n => D.locTop('Beginner (Day)', n)), D.locFirst('Beginner (Day)')]);
 console.log('ok: cumulative thresholds, time up, reconnect, slot isolation and finish-only positions');
 
+const permissions = ap.engine.selectionLocks = new Int32Array(new SharedArrayBuffer(4));
+let menu;
+ap.ui.showSelection = value => { menu = value; };
+game.addressesSource = 'package default';
+slotData.hidden_locked = true;
+connect('locks');
+ram[0x1804da] = 255;
+sample(17, 39, 0);
+assert.equal(permissions[0], 1 | (1 << 9) | (1 << 13));
+assert.equal(menu.key, 'course');
+assert(menu.locked.includes('Expert'));
+client.on_ReceivedItems({ index: 0, items: [{ item: inventory.indexOf(D.courseItem('Expert')) + 1 }] });
+assert(permissions[0] & (1 << 3));
+assert(!menu.locked.includes('Expert'));
+ram[0x1804da] = 4;
+sample(17, 39, 0);
+assert.equal(menu.key, 'car');
+ram[0x1804df] = 1;
+sample(17, 39, 0);
+assert.equal(menu.key, 'transmission');
+assert(menu.locked.includes('Manual'));
+sample(19, 39, 0);
+assert.equal(menu, null);
+client.disconnect();
+assert.equal(permissions[0], 0);
+console.log('ok: menu locks, item delivery and disconnect');
+
 async function testSavedMaps() {
   await game.ready;
   let saved = { ...map, version: 2, fields: {} };

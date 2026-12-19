@@ -28,3 +28,8 @@ Sega. **No ROM is included**: every player needs their own dump of the MAME
 Archipelago (https://github.com/ArchipelagoMW/Archipelago) is free software
 under the MIT license. This repository implements an APWorld and a client
 compatible with Archipelago's public network protocol.
+
+Archipelago logo © 2022 Krista Corkos and Christopher Wilson, licensed under
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+The unmodified `archipelago.png` comes from
+[Archipelago 0.6.4](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.4/data/icon.png).

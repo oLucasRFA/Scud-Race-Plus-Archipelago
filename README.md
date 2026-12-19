@@ -47,7 +47,8 @@ Integration of **Scud Race Plus** (Sega Model 3, 1997) with
   reveal where your next missing progression item is.
 - **In game:** Reverse (the game's "Course direction" option) stays locked until
   you own a Reverse item. Locked courses, cars and
-  transmissions are skipped on the selection screen. A notification appears when
+  transmissions are skipped on the single-player selection screen. The in-game
+  panel marks each locked choice with the Archipelago logo. A notification appears when
   something is unlocked (🔓) or sent to another player (📦).
 
 <details>
