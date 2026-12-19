@@ -15,9 +15,9 @@
 ## 🇺🇸 English
 
 Integration of **Scud Race Plus** (Sega Model 3, 1997) with
-[Archipelago Multiworld](https://archipelago.gg), using the web recompilation
-[johannruiz/scudrace-plus-web](https://github.com/johannruiz/scudrace-plus-web)
-(v0.11.3) embedded in a desktop executable (Electron/Chromium).
+[Archipelago Multiworld](https://archipelago.gg), using the mobile-touch-layout fork of the web recompilation
+[oLucasRFA/scudrace-plus-web](https://github.com/oLucasRFA/scudrace-plus-web)
+(commit 8c0e87b) embedded in a desktop executable (Electron/Chromium).
 
 <p align="center">
   <a href="#en-whats-in-here">What's in here</a> ·
@@ -216,9 +216,9 @@ This repository's code: MIT ([`LICENSE`](LICENSE)). The web game bundled in the
 ## 🇧🇷 Português (Brasil)
 
 Integração do **Scud Race Plus** (Sega Model 3, 1997) com o
-[Archipelago Multiworld](https://archipelago.gg), usando a recompilação web
-[johannruiz/scudrace-plus-web](https://github.com/johannruiz/scudrace-plus-web)
-(v0.11.3) embutida num executável desktop (Electron/Chromium).
+[Archipelago Multiworld](https://archipelago.gg), usando a fork mobile-touch-layout da recompilação web
+[oLucasRFA/scudrace-plus-web](https://github.com/oLucasRFA/scudrace-plus-web)
+(commit 8c0e87b) embutida num executável desktop (Electron/Chromium).
 
 <p align="center">
   <a href="#pt-o-que-tem-aqui">O que tem aqui</a> ·
