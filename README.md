@@ -1,5 +1,7 @@
 <a name="top"></a>
-
+<p align="center">
+<img src="readme/ScudRacePlusArchipelagoLogo.png" width="400" height="400">
+</p>
 <img src="readme/divider.svg" width="100%" alt>
 
 <h1 align="center">Scud Race Plus × Archipelago</h1>
