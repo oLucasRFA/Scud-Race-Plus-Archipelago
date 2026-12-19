@@ -130,6 +130,20 @@
       label: 'Finish position', field: 'finishPosition', kind: 'values', min: 2, options: ORD, positionBase: true,
       hint: 'On the results screen, capture the position you got. Needs races with 2 different positions (e.g. 1st and 2nd).',
     },
+    currentPosition: {
+      label: 'Live race position', field: 'currentPosition', map: 'positionValues', kind: 'values', min: 3, options: ORD,
+      hint: 'During a race, capture the HUD position at 3 or more distinct places and repeat one. Used to estimate every gained place, including passing back a CPU that passed you.',
+    },
+    overtakeCounter: {
+      label: 'Native overtake counter', field: 'overtakeCounter', map: 'overtakeValues', kind: 'values', min: 3,
+      options: Array.from({ length: 16 }, (_, n) => `Overtakes ${n}`),
+      hint: 'Preferred source for counting each pass. Capture the game counter at known totals (0, 1, 2...) and repeat a total. If the game has no such counter, map Live race position as a fallback.',
+    },
+    currentLap: {
+      label: 'Lap counter', field: 'currentLap', map: 'lapValues', kind: 'values', min: 3,
+      options: ['Lap 1', 'Lap 2', 'Lap 3', 'Lap 4', 'Lap 5', 'Lap 6'],
+      hint: 'Capture the lap number displayed on the HUD, not laps remaining. Capture at least 3 different lap values and repeat one.',
+    },
   };
 
   // Keep a bounded working set. Snapshots are compressed and stored in IndexedDB
