@@ -541,7 +541,7 @@
     if (raw === undefined || raw === null) return null;
     const label = map && map[String(raw)];
     if (label === undefined) return null;
-    const match = String(label).match(/(\\d+)/);
+    const match = String(label).match(/(\d+)/);
     return match ? Number(match[1]) : null;
   }
 
