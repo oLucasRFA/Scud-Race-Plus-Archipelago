@@ -9,7 +9,7 @@ const D = env.g.ScudAPData;
 const ScudAP = env.g.ScudAP;
 
 // --- fake memory: offset -> value ------------------------------------------
-const OFF = { course: 100, car: 101, trans: 102, inRace: 103, finished: 104, position: 105 };
+const OFF = { course: 100, car: 101, trans: 102, inRace: 103, finished: 104, position: 105, currentPosition: 106, overtakeCounter: 107, currentLap: 108 };
 const mv = {};
 const set = (o) => Object.assign(mv, o);
 let guards = [];
@@ -26,7 +26,7 @@ D.allLocationNames().forEach((n, i) => ids.set(n, 5000 + i));
 const sentIds = [];
 const client = {
   isConnected: true, items: [], checked: new Set(), missing: new Set(ids.values()), slot: 1,
-  slotData: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'none', transmission_checks: false, reverse_mode: 'off', hidden_locked: false, transmission_randomized: true },
+  slotData: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'none', transmission_checks: false, overtake_checks: true, lap_checks: true, reverse_mode: 'off', hidden_locked: false, transmission_randomized: true },
   itemName: (id) => `Item ${id}`, playerName: () => 'Me', locationId: (n) => ids.get(n),
   saveKey: (s) => `test.${s}`, on() {}, sendGoal() {},
   sendChecks(list) { sentIds.push(...list); list.forEach((id) => { this.checked.add(id); this.missing.delete(id); }); return list.length; },
@@ -41,10 +41,13 @@ const game = ScudAP.game;
 
 const field = (offset) => ({ base: 'ram', offset, type: 'u8' });
 game.addresses = game.normalizeAddresses({
-  fields: { courseCursor: field(OFF.course), carCursor: field(OFF.car), transmissionCursor: field(OFF.trans), inRace: field(OFF.inRace), finishedFlag: field(OFF.finished), finishPosition: field(OFF.position) },
+  fields: { courseCursor: field(OFF.course), carCursor: field(OFF.car), transmissionCursor: field(OFF.trans), inRace: field(OFF.inRace), finishedFlag: field(OFF.finished), finishPosition: field(OFF.position), currentPosition: field(OFF.currentPosition), overtakeCounter: field(OFF.overtakeCounter), currentLap: field(OFF.currentLap) },
   courseValues: { 0: 'Beginner (Day)', 2: 'Medium', 3: 'Expert' },
   carValues: { 0: 'Porsche 911 GT2', 1: 'Ferrari F40' },
   transmissionValues: { 0: 'Automatic', 1: 'Manual' },
+  positionValues: { 0: '1st', 1: '2nd', 2: '3rd', 3: '4th', 4: '5th', 5: '6th', 6: '7th', 7: '8th' },
+  overtakeValues: { 0: 'Overtakes 0', 1: 'Overtakes 1', 2: 'Overtakes 2', 3: 'Overtakes 3', 4: 'Overtakes 4' },
+  lapValues: { 0: 'Lap 1', 1: 'Lap 2', 2: 'Lap 3' },
   positionBase: 0,   // 1st place = 0
 });
 const holdAll = () => { game.held = new Set([...D.COURSES.map(D.courseItem), ...D.GT_CARS.map(D.carItem), ...D.TRANSMISSIONS.map(D.transmissionItem)]); };
@@ -111,4 +114,29 @@ set({ [OFF.finished]: 1, [OFF.position]: 0 }); poll(5);
 assert.strictEqual(sentIds.length, 0);
 assert(game.race && !game.race.valid);
 console.log('ok 6: locked course does not count');
+
+// 7) Every place gained counts, including passing the same CPU again after it passed us.
+resetRaceState(); holdAll();
+set({ [OFF.course]: 0, [OFF.car]: 0, [OFF.trans]: 0, [OFF.currentPosition]: 7 }); poll();
+set({ [OFF.inRace]: 1 }); poll(); // 8th place baseline
+set({ [OFF.currentPosition]: 6 }); poll(); // pass one car
+set({ [OFF.currentPosition]: 7 }); poll(); // CPU passes us: no subtraction
+set({ [OFF.currentPosition]: 6 }); poll(); // pass that CPU again
+set({ [OFF.currentPosition]: 4 }); poll(); // gain two more places
+assert.strictEqual(game.race.overtakes, 4);
+const overtakeChecks = [1, 2, 3, 4].map((n) => ids.get(D.locOvertakes(n))).sort((a,b) => a-b);
+assert.deepStrictEqual(sentIds.slice().sort((a,b) => a-b), overtakeChecks);
+console.log('ok 7: repeat passes are counted, lost places never subtract');
+
+// 8) Lap transitions send milestones once.
+resetRaceState(); holdAll();
+set({ [OFF.course]: 0, [OFF.car]: 0, [OFF.trans]: 0, [OFF.currentLap]: 0 }); poll();
+set({ [OFF.inRace]: 1 }); poll(); // Lap 1 baseline
+set({ [OFF.currentLap]: 1 }); poll(); // completed lap 1
+set({ [OFF.currentLap]: 2 }); poll(); // completed lap 2
+assert.strictEqual(game.race.completedLaps, 2);
+const lapChecks = [1, 2].map((n) => ids.get(D.locLaps(n))).sort((a,b) => a-b);
+assert.deepStrictEqual(sentIds.slice().sort((a,b) => a-b), lapChecks);
+console.log('ok 8: completed laps trigger the matching milestones');
+
 console.log('all game tests passed');
