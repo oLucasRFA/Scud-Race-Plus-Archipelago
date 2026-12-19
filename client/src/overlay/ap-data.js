@@ -34,7 +34,7 @@
   const locCarAny = (car) => `Finish a Race with ${car}`;
   const locCarCourse = (v, car) => `${v}: Finish with ${car}`;
   const locTransmission = (t) => `Finish a Race with ${t} Transmission`;
-  const locOvertakes = (n) => `Overtake ${n} Cars`;
+  const locOvertakes = (n) => `Overtake ${n} Car${n === 1 ? '' : 's'}`;
   const locLaps = (n) => `Complete ${n} Laps`;
 
   const carsAllowedOn = (course) =>
