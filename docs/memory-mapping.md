@@ -22,9 +22,14 @@ allocates its memory differently. See `source-analysis.md` for what is known.
 | `inRace`             | ≠ 0 during the race                                            | auto |
 | `finishedFlag`       | ≠ 0 when crossing the line on the final lap (not on "time up") | auto |
 | `finishPosition`     | final position (adjust `positionBase` if 0 = 1st)              | auto |
+| `currentPosition`    | live HUD position (1st–8th), fallback for overtake counting   | overtake checks |
+| `overtakeCounter`    | native cumulative overtake counter, if exposed by the game   | exact overtake checks |
+| `currentLap`         | lap number displayed by the HUD                               | lap checks |
 
-Plus `courseValues` (cursor value → course), `carValues` (value → car) and
-`transmissionValues` (value → `Automatic`/`Manual`). Reverse needs no field: it
+Plus `courseValues` (cursor value → course), `carValues` (value → car),
+`transmissionValues` (value → `Automatic`/`Manual`), `positionValues` (raw HUD
+value → `1st`…`8th`), `overtakeValues` (raw counter → `Overtakes N`) and
+`lapValues` (raw HUD value → `Lap N`). Reverse needs no field: it
 is the session's "Course direction" option, which the client reads itself.
 
 ## What each field unlocks in Archipelago
@@ -40,10 +45,38 @@ is the session's "Course direction" option, which the client reads itself.
 | `finishPosition` + `positionBase` | Converts the game's final position value into Archipelago's 1-based position. |
 
 The automatic race capability requires `courseCursor`, `carCursor`,
-`inRace`, `finishedFlag` and `finishPosition`. It also requires
-`transmissionCursor` when transmission randomization is enabled or the goal is
+`inRace`, `finishedFlag` and `finishPosition`. Optional `overtakeCounter` (preferred)
+or `currentPosition` enables overtake milestones; `currentLap` enables lap
+milestones. It also requires `transmissionCursor` when transmission randomization is enabled or the goal is
 `final_boss`. Course and car locks can work independently as soon as their
 cursor and value map are complete.
+
+## Overtake and lap checks
+
+The APWorld can add two independent sets of race-progress checks. Both options
+are enabled by default and can be disabled in the YAML slot settings:
+
+- **Overtake Checks**: 1 through 7 cars passed during a single race.
+- **Lap Checks**: 1 through 5 completed laps during a single race.
+
+The client prefers a mapped native overtake counter, if the game exposes one.
+Use the Guided finder target **Native overtake counter** and capture known
+totals (0, 1, 2, etc.), repeating at least one total. The finder stores the
+raw-value-to-label mapping in `overtakeValues`.
+
+If there is no native counter, map **Live race position**. The fallback counts
+each upward change in HUD rank. A lost place does not subtract from the count,
+so going from 8th to 7th, being passed back to 8th, and passing that CPU again
+counts two gains. A jump of two places adds two. This is a rank-based estimate,
+not proof of the exact number of physical passes: other CPU position changes
+can affect rank, and changes faster than the 100 ms polling interval may be
+missed. Prefer the native counter for exact pass totals if it is available.
+
+For laps, map **Lap counter** to the number displayed by the HUD, not the
+number of laps remaining. The client establishes the initial lap as its
+baseline and increments the completed-lap total on each upward transition.
+Progress is reset when a new race starts. Each milestone is sent only once per
+Archipelago slot, when reached during a race.
 
 ## Which checks are generated
 
@@ -102,7 +135,7 @@ The **Guided finder** replaces the manual Snapshot/changed/unchanged routine.
 You put the game in a known state, say which one it is and press **Capture**;
 after a few captures only the RAM bytes that behave like the field are left.
 
-1. Pick what to find (course / car / transmission / in race / finished / position).
+1. Pick what to find (course / car / transmission / in race / finished / finish position / live race position / native overtake counter / lap counter).
 2. In the game, put the cursor on an option. In the panel, pick **the same
    option** in the second box and press **Capture**. Keep the game still for
    about one second (it compares two snapshots to drop bytes that move by
