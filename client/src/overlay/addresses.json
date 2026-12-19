@@ -1,7 +1,7 @@
 {
   "_doc": "Scud Race Plus (web) memory map. See docs/memory-mapping.md. Each field: {\"base\": \"ram\", \"offset\": 123456, \"type\": \"u8\"} (offset relative to the arcade RAM reported by the engine) or null.",
   "version": 2,
-  "gameRef": "f93a0eb",
+  "gameRef": "8c0e87b9e846fc14cb1e6c2f6568bdc50120c925",
   "fields": {
     "courseCursor": null,
     "carCursor": null,
