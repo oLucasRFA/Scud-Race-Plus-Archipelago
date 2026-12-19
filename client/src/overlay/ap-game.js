@@ -26,7 +26,7 @@
   const mem = ScudAP.mem;
   const LS = window.localStorage;
 
-  const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'inRace', 'finishedFlag', 'finishPosition'];
+  const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'inRace', 'finishedFlag', 'finishPosition', 'currentPosition', 'overtakeCounter', 'currentLap'];
   const POLL_MS = 100;
 
   const game = {
@@ -74,6 +74,9 @@
     out.courseValues = (a && a.courseValues) || {};
     out.carValues = (a && a.carValues) || {};
     out.transmissionValues = (a && a.transmissionValues) || {};
+    out.positionValues = (a && a.positionValues) || {};
+    out.overtakeValues = (a && a.overtakeValues) || {};
+    out.lapValues = (a && a.lapValues) || {};
     out.positionBase = Number.isFinite(Number(a && a.positionBase)) ? Number(a.positionBase) : 1;
     return out;
   }
@@ -515,10 +518,14 @@
         && game.courseUnlocked(course.course, course.reverse)
         && game.carUnlocked(car, course.course)
         && game.transmissionUnlocked(transmission));
-      game.race = { variant, car, transmission, valid, finishedSeen: finished, pending: null };
+      game.race = { variant, car, transmission, valid, finishedSeen: finished, pending: null,
+        lastPosition: null, lastOvertakeCounter: null, overtakes: 0, lastLap: null, completedLaps: 0,
+        reportedOvertakes: new Set(), reportedLaps: new Set() };
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
       if (!valid && client.isConnected) notify('⚠️ Race uses locked or unmapped content — it will not send checks.', 'warn');
     }
+
+    if (game.race && game.race.valid) updateRaceProgress(v);
 
     if (game.race && finished && !game.race.finishedSeen) {
       game.race.finishedSeen = true;
@@ -527,6 +534,75 @@
     if (game.race && game.race.pending) settleFinish(v, !inRace);
 
     if (!inRace && game.race) game.race = null; // back to menus
+  }
+
+  // Finder maps raw memory values to labels such as "Overtakes 2" and "Lap 3".
+  function mappedOrdinal(map, raw) {
+    if (raw === undefined || raw === null) return null;
+    const label = map && map[String(raw)];
+    if (label === undefined) return null;
+    const match = String(label).match(/(\\d+)/);
+    return match ? Number(match[1]) : null;
+  }
+
+  function sendRaceMilestone(kind, count, race) {
+    const enabled = kind === 'overtakes' ? sd().overtake_checks !== false : sd().lap_checks !== false;
+    if (!enabled || !Number.isInteger(count) || count < 1) return;
+    const reported = kind === 'overtakes' ? race.reportedOvertakes : race.reportedLaps;
+    const max = kind === 'overtakes' ? 7 : 5;
+    const makeName = kind === 'overtakes' ? D.locOvertakes : D.locLaps;
+    for (let n = 1; n <= Math.min(count, max); n++) {
+      if (reported.has(n)) continue;
+      reported.add(n);
+      const id = client.locationId(makeName(n));
+      if (id !== undefined && client.missing.has(id)) {
+        const sent = client.sendChecks([id]);
+        if (sent) {
+          const message = kind === 'overtakes' ? `🏁 Overtake milestone: ${n}` : `🏁 Lap milestone: ${n}`;
+          log(message);
+          notify(message, 'success');
+        }
+      }
+    }
+  }
+
+  // Counter mode is exact when the game exposes a real overtake statistic.
+  // Otherwise count every upward change in HUD rank. A lost place never subtracts,
+  // so passing the same CPU again increments the total again.
+  function updateRaceProgress(v) {
+    const race = game.race;
+    let nativeCounterReadable = false;
+    if (field('overtakeCounter') && Object.keys(game.addresses.overtakeValues).length) {
+      const total = mappedOrdinal(game.addresses.overtakeValues, v.overtakeCounter);
+      if (total !== null && total >= 0) {
+        nativeCounterReadable = true;
+        if (race.lastOvertakeCounter !== null && total > race.lastOvertakeCounter) {
+          race.overtakes += total - race.lastOvertakeCounter;
+          sendRaceMilestone('overtakes', race.overtakes, race);
+        }
+        race.lastOvertakeCounter = total;
+      }
+    }
+    if (!nativeCounterReadable && field('currentPosition') && Object.keys(game.addresses.positionValues).length) {
+      const position = mappedOrdinal(game.addresses.positionValues, v.currentPosition);
+      if (position >= 1 && position <= 8) {
+        if (race.lastPosition !== null && position < race.lastPosition) {
+          race.overtakes += race.lastPosition - position;
+          sendRaceMilestone('overtakes', race.overtakes, race);
+        }
+        race.lastPosition = position;
+      }
+    }
+    if (field('currentLap') && Object.keys(game.addresses.lapValues).length) {
+      const lap = mappedOrdinal(game.addresses.lapValues, v.currentLap);
+      if (lap >= 1 && lap <= 6) {
+        if (race.lastLap !== null && lap > race.lastLap) {
+          race.completedLaps += lap - race.lastLap;
+          sendRaceMilestone('laps', race.completedLaps, race);
+        }
+        race.lastLap = lap;
+      }
+    }
   }
 
   /** Collects the final position until it is stable, then reports the race. */
