@@ -72,6 +72,30 @@ represent the correct live game state. A false positive can submit the wrong
 race result, so verify every field against the on-screen selection or result
 screen before exporting the map.
 
+## Capture persistence and automatic analysis
+
+The Guided finder keeps an independent capture session for each field. Captures
+are saved to the desktop app's IndexedDB database after every successful
+capture, using compression when the Chromium build supports it. Switching
+between Course, Car, Transmission, or race-state fields, closing the panel, or
+restarting the client does not clear those sessions. They are separated by the
+pinned `gameRef`, so captures from a different game build are not silently
+mixed.
+
+The finder restores the saved snapshots when a field is selected and reruns
+the candidate analysis. **Clear** (formerly Restart) deletes only the selected
+field's saved session. Undo removes the last capture and persists that change.
+The finder keeps at most 12 captures per field to bound memory use. If browser
+storage cannot save a capture, that capture is rolled back and an error is
+shown rather than pretending it was saved.
+
+This is automatic address discovery, not zero-interaction discovery: the
+player still has to put the game in a known state and label that state
+correctly (for example, highlight Medium and select "Medium" before Capture).
+The finder handles snapshotting, idle-change filtering, candidate comparison,
+ranking, persistence, and restoration. Candidate addresses still require
+live validation before they are used for game locks or race checks.
+
 ## Fastest way: the Guided finder (Memory tab)
 
 The **Guided finder** replaces the manual Snapshot/changed/unchanged routine.
