@@ -9,10 +9,16 @@
     "transmissionCursor": null,
     "inRace": null,
     "finishedFlag": null,
-    "finishPosition": null
+    "finishPosition": null,
+    "currentPosition": null,
+    "overtakeCounter": null,
+    "currentLap": null
   },
   "courseValues": {},
   "carValues": {},
   "transmissionValues": {},
+  "positionValues": {},
+  "overtakeValues": {},
+  "lapValues": {},
   "positionBase": 1
 }
