@@ -143,6 +143,7 @@ console.log('ok 8: completed laps trigger the matching milestones');
 
 // 9) When mapped, the game's own counter takes precedence over rank inference.
 resetRaceState(); holdAll();
+[1, 2].forEach((n) => { const id = ids.get(D.locOvertakes(n)); client.missing.add(id); client.checked.delete(id); });
 game.addresses.fields.currentPosition = null;
 set({ [OFF.course]: 0, [OFF.car]: 0, [OFF.trans]: 0, [OFF.overtakeCounter]: 0 }); poll();
 set({ [OFF.inRace]: 1 }); poll();
