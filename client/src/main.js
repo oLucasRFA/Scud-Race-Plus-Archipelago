@@ -23,7 +23,7 @@ const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { patchEngineWorker } = require('./engine-patch');
+const { patchEngineWorker, patchEngineHost } = require('./engine-patch');
 
 // ----------------------------------------------------------------------------
 // Configuration
@@ -109,6 +109,10 @@ function serveFile(req, res, filePath) {
     if (err || !st.isFile()) return send(res, 404, 'Not found');
     const ext = path.extname(filePath).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
+
+    if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'engine-host.js') {
+      return send(res, 200, patchEngineHost(fs.readFileSync(filePath, 'utf8')), type);
+    }
 
     // Game engine-worker.js: re-report the arcade RAM pointer once main() has set it up
     // (the stock worker only sends it in 'ready', before main(), when it is still 0).

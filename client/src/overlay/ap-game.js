@@ -463,41 +463,84 @@
     return game.addresses.transmissionValues[String(v.transmissionCursor)] || null;
   }
 
-  // Keep the worker's permission word current even before the selection phase.
-  // Never apply the pinned offsets to a custom map or linked session.
-  function syncSelectionLocks(v) {
-    const locks = ScudAP.engine.selectionLocks;
-    if (!locks) return false;
-    const a = game.addresses;
-    const active = client.isConnected && a?.version === 3 && !game.addressesSource.startsWith('user');
-    const reverse = game.engineReverse() === true;
-    const allowed = (key, name) => {
-      if (key === 'course') return game.courseUnlocked(name, reverse && name !== D.SUPER_BEGINNER);
-      if (key === 'car') return game.carUnlocked(name, D.SUPER_BEGINNER);
-      return game.transmissionUnlocked(name);
-    };
-    const tables = active ? [
-      ['course', a.courseValues, 0], ['car', a.carValues, 5], ['transmission', a.transmissionValues, 13],
-    ] : [];
-    let mask = 0;
-    for (const [key, values, shift] of tables) {
-      for (const [id, name] of Object.entries(values)) {
-        if (allowed(key, name)) mask |= 1 << (shift + Number(id));
+  const screens = {
+    course: [4, 0, 2, 1, 3],
+    car: [4, 6, 5, 7],
+    transmission: [0, 1],
+  };
+
+  function menuScreen(ram, base) {
+    if (ram[base + 0x104004] !== 17) return null;
+    const stage = ram[base + 0x180337];
+    if (stage <= 2) return 'course';
+    if (stage <= 4) return 'car';
+    if (stage <= 7) return 'transmission';
+    return null;
+  }
+
+  // The host calls this after sampling all controllers and before releasing
+  // the next field. Only change steering and gas in the input record. The
+  // game owns every cursor, confirmation, highlight and transition.
+  let pulse = 0, direction = 0;
+  function filterSelection(heap, ptr, base, allowed) {
+    const key = menuScreen(heap, base);
+    if (!key) { pulse = direction = 0; return; }
+    const order = screens[key];
+    const current = heap[base + (key === 'course' ? 0x1804db : key === 'car' ? 0x104f47 : 0x104f46)];
+    const choices = allowed[key];
+    const index = order.indexOf(current);
+    const left = order.slice(0, Math.max(0, index)).some(id => choices.has(id));
+    const right = order.slice(index + 1).some(id => choices.has(id));
+    const steer = heap[ptr + 4];
+    if (steer < 96 || steer > 160) direction = Math.sign(steer - 128);
+    if (!choices.has(current)) {
+      heap[ptr + 5] = 0;
+      if (index >= 0 && (left || right)) {
+        // The cabinet needs a return to center before a new steering edge.
+        const goLeft = left && (!right || direction < 0);
+        heap[ptr + 4] = pulse++ % 16 < 6 ? 128 : (goLeft ? 1 : 255);
       }
+    } else {
+      pulse = 0;
+      if ((!left && steer < 128) || (!right && steer > 128)) heap[ptr + 4] = 128;
     }
-    Atomics.store(locks, 0, mask);
+  }
+
+  let permissions = null;
+  game.filterInput = function (heap, ptr) {
+    const { ram, env } = ScudAP.engine;
+    if (permissions && ram && !env?.DAYTO_CENTRAL_NODES && client.isConnected) {
+      filterSelection(heap, ptr, ram, permissions);
+    }
+  };
+
+  function syncSelectionLocks(v) {
+    const a = game.addresses;
+    const active = client.isConnected && a?.version === 3 && !ScudAP.engine.env?.DAYTO_CENTRAL_NODES;
+    const reverse = game.engineReverse() === true;
+    const values = { course: a?.courseValues, car: a?.carValues, transmission: a?.transmissionValues };
+    function choices(key, allowed) {
+      return new Set(Object.entries(values[key]).filter(([, name]) => allowed(name)).map(([id]) => Number(id)));
+    }
+    permissions = active ? {
+      course: choices('course', name => game.courseUnlocked(name, reverse && name !== D.SUPER_BEGINNER)),
+      car: choices('car', name => game.carUnlocked(name, D.SUPER_BEGINNER)),
+      transmission: choices('transmission', name => game.transmissionUnlocked(name)),
+    } : null;
     let menu = null;
-    if (active && v?.selecting) {
-      const courseId = mem.read('ram', 0x1804db, 'u8');
-      const screen = mem.read('ram', 0x1804da, 'u8') === 255 ? 0
-        : mem.read('ram', 0x1804df, 'u8') === 1 ? 2 : 1;
-      const [key, values, shift] = tables[screen];
-      const current = [courseId, v.carCursor, v.transmissionCursor][screen];
-      const locked = Object.entries(values)
-        .filter(([id]) => !(mask & (1 << (shift + Number(id)))))
-        .map(([, name]) => name)
-        .filter(name => key !== 'car' || D.carsAllowedOn(a.courseValues[courseId]).includes(name));
-      menu = { key, current: values[current], locked };
+    if (active && v?.selecting && mem.ready()) {
+      const { memory, ram } = ScudAP.engine;
+      const key = menuScreen(new Uint8Array(memory.buffer), ram);
+      if (key) {
+        const course = mem.read('ram', 0x1804db, 'u8');
+        const current = { course, car: v.carCursor, transmission: v.transmissionCursor }[key];
+        const locked = Object.entries(values[key])
+          .filter(([id]) => !permissions[key].has(Number(id)))
+          .map(([, name]) => name)
+          .filter(name => key !== 'car' || D.carsAllowedOn(a.courseValues[course]).includes(name));
+        const cards = screens[key].map(id => permissions[key].has(id) ? null : values[key][id]);
+        menu = { key, current: values[key][current], locked, cards };
+      }
     }
     ScudAP.ui?.showSelection?.(menu);
     return active;
@@ -567,7 +610,7 @@
     if (inRace && !game.race && !finished) {
       // Race start: remember what was selected and whether it is allowed.
       // In the pinned game the confirmed choices survive the rolling start.
-      const sel = ScudAP.engine.selectionLocks && !game.addressesSource.startsWith('user') && field('selecting') ? {} : game.lastSelection || {};
+      const sel = permissions && field('selecting') ? {} : game.lastSelection || {};
       const course = sel.course || resolveCourse(v);
       const car = sel.car || resolveCar(v);
       const transmission = sel.transmission || resolveTransmission(v);

@@ -48,13 +48,14 @@ values while the engine runs.
 - **Reverse** is an engine option of the whole session (`DAYTO_REVERSE`). The
   client disables it in the game's own menus while it is locked and, as a last
   resort, rewrites the option in the `start` message before the engine boots.
-- In single-player with the bundled map, `ap-game.js` shares a 15-bit
-  permission mask with the engine worker. Inventory changes update the mask
-  immediately. On each video field during phase 17, the worker skips locked
-  courses, cars and transmissions. The overlay marks locked choices with
-  the Archipelago logo. Disconnecting clears the mask.
-- Custom maps retain the generic cursor guards. Linked play skips the
-  single-player RAM checks and selection writes.
+- In single-player with the bundled map, `ap-game.js` filters steering
+  and accelerator input after the host samples the controller. During phase
+  17 a locked choice suppresses confirmation and triggers steering pulses
+  toward an available choice. Only the game changes its menu state.
+- The overlay draws badges over the locked cards in the centered 496 × 384
+  game area. Inventory updates refresh the badges and allowed choices.
+  Disconnecting releases the controls and hides both overlays.
+- Linked play skips the single-player input filter and race checks.
 - As a safety net, a race started with locked content never sends checks.
 
 ## Flow of a check (memory mode)

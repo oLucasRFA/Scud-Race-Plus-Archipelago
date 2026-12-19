@@ -66,13 +66,6 @@
         try { ScudAP.onEngineStart(msg.env); } catch (e) { console.error('[ScudAP] onEngineStart', e); }
         ScudAP.engine.env = { ...msg.env };
         ScudAP.engine.startedAt = Date.now();
-        // main() blocks the worker event loop. Share one atomic permission word.
-        ScudAP.engine.selectionLocks = null;
-        if (!msg.env.DAYTO_CENTRAL_NODES && typeof SharedArrayBuffer !== 'undefined') {
-          const locks = new Int32Array(new SharedArrayBuffer(4));
-          ScudAP.engine.selectionLocks = locks;
-          msg = { ...msg, scudLocks: locks };
-        }
       }
       return transfer === undefined ? super.postMessage(msg) : super.postMessage(msg, transfer);
     }

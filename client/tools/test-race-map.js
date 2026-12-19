@@ -171,32 +171,46 @@ assert.deepEqual(checks, [D.locOvertakes(20), D.locLaps(5), D.locFinish('Beginne
   ...[20, 15, 10, 5, 3].map(n => D.locTop('Beginner (Day)', n)), D.locFirst('Beginner (Day)')]);
 console.log('ok: cumulative thresholds, time up, reconnect, slot isolation and finish-only positions');
 
-const permissions = ap.engine.selectionLocks = new Int32Array(new SharedArrayBuffer(4));
+const heap = new Uint8Array(ap.engine.memory.buffer);
+function input(steer = 128) {
+  heap[4] = steer;
+  heap[5] = 255;
+  game.filterInput(heap, 0);
+  return [heap[4], heap[5]];
+}
 let menu;
 ap.ui.showSelection = value => { menu = value; };
-game.addressesSource = 'package default';
 slotData.hidden_locked = true;
 connect('locks');
-ram[0x1804da] = 255;
+ram[0x1804db] = 3;
 sample(17, 39, 0);
-assert.equal(permissions[0], 1 | (1 << 9) | (1 << 13));
 assert.equal(menu.key, 'course');
-assert(menu.locked.includes('Expert'));
+assert.deepEqual([...menu.cards], ['Super Beginner', null, 'Beginner (Night)', 'Medium', 'Expert']);
+const beforeSteering = ram.slice();
+for (let i = 0; i < 6; i++) assert.deepEqual(input(), [128, 0]);
+assert.deepEqual(input(), [1, 0]);
+assert.deepEqual(ram, beforeSteering, 'steering must leave all arcade RAM unchanged');
 client.on_ReceivedItems({ index: 0, items: [{ item: inventory.indexOf(D.courseItem('Expert')) + 1 }] });
-assert(permissions[0] & (1 << 3));
-assert(!menu.locked.includes('Expert'));
-ram[0x1804da] = 4;
+assert.equal(menu.cards[4], null);
+assert.deepEqual(input(), [128, 255]);
+ram[0x180337] = 4;
+ram[0x1804df] = 1; // already set during the car confirmation animation
 sample(17, 39, 0);
 assert.equal(menu.key, 'car');
-ram[0x1804df] = 1;
+assert.deepEqual([...menu.cards], [null, 'Ferrari F40', 'Dodge Viper GTS-R', 'McLaren F1 GTR']);
+ram[0x180337] = 5;
+ram[0x104f46] = 1;
 sample(17, 39, 0);
-assert.equal(menu.key, 'transmission');
-assert(menu.locked.includes('Manual'));
+assert.deepEqual([...menu.cards], [null, 'Manual']);
+assert.equal(input()[1], 0);
 sample(19, 39, 0);
 assert.equal(menu, null);
+assert.deepEqual(input(255), [255, 255]);
+sample(17, 39, 0);
 client.disconnect();
-assert.equal(permissions[0], 0);
-console.log('ok: menu locks, item delivery and disconnect');
+assert.equal(menu, null);
+assert.deepEqual(input(255), [255, 255]);
+console.log('ok: card order, read-only menu locks, item delivery and disconnect');
 
 async function testSavedMaps() {
   await game.ready;

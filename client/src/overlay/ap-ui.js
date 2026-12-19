@@ -67,6 +67,15 @@
   .toast.goal { border-color: #ffd700; font-size: 18px; }
   .toast.out { opacity: 0; transition: opacity .4s; }
   @keyframes in { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #cardLocks { position: fixed; z-index: 2147483643; pointer-events: none; user-select: none;
+    width: 496px; height: 384px; transform-origin: top left; }
+  #cardLocks span { position: absolute; transform: translate(-50%, -50%); width: 43px; height: 43px;
+    background: #10182bea; border: 1.5px solid white; border-radius: 50%; display: grid; place-items: center;
+    box-shadow: 0 2px 4px #000b, inset 0 0 0 2px #233651; }
+  #cardLocks img { width: 35px; height: 35px; }
+  #cardLocks span::after { content: ''; position: absolute; bottom: -1px; right: -2px;
+    width: 15px; height: 15px; border-radius: 50%; background: #ffc142; box-shadow: 0 1px 2px #000b; }
+  #cardLocks svg { position: absolute; bottom: 1px; right: 0; width: 11px; height: 11px; z-index: 1; }
   #selection { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
     z-index: 2147483644; pointer-events: none; width: max-content; max-width: min(92vw, 780px);
     padding: 8px 14px; color: #fff; background: rgba(8,16,30,.94); border-top: 2px solid #ffad51;
@@ -80,6 +89,7 @@
     font-size: 11px; pointer-events: none; }
 </style>
 <div class="toasts" aria-live="polite"></div>
+<div id="cardLocks" hidden></div>
 <aside id="selection" hidden></aside>
 <div class="hint">F9 · Archipelago</div>
 <section class="panel" role="dialog" aria-label="Archipelago panel">
@@ -148,12 +158,52 @@
   let activeTab = 'conn';
   const logLines = [];
 
+  // Positions in the original 496 x 384 tile layer. Widescreen adds scenery
+  // on both sides while the menu stays centered at the same scale.
+  const cardLayout = {
+    course: { x: [51, 150, 248, 346, 444], y: 164 },
+    car: { x: [71, 189, 307, 425], y: 137 },
+    transmission: { x: [128, 368], y: 119 },
+  };
+  const badges = $('cardLocks');
+  let canvas;
+  function alignCards() {
+    if (badges.hidden || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / 496, rect.height / 384);
+    badges.style.left = (rect.left + rect.width / 2 - 248 * scale) + 'px';
+    badges.style.top = (rect.top + rect.height / 2 - 192 * scale) + 'px';
+    badges.style.transform = 'scale(' + scale + ')';
+  }
+  window.addEventListener('resize', alignCards);
+  document.addEventListener('fullscreenchange', alignCards);
+  const observer = new ResizeObserver(alignCards);
+  function showCards(menu) {
+    const screen = document.getElementById('screen');
+    if (screen !== canvas) {
+      observer.disconnect();
+      canvas = screen;
+      if (canvas) observer.observe(canvas);
+    }
+    badges.hidden = !canvas || !menu?.cards?.some(Boolean);
+    if (badges.hidden) return;
+    const { x, y } = cardLayout[menu.key];
+    badges.innerHTML = menu.cards.map((name, i) => name ?
+      `<span style="left:${x[i]}px;top:${y}px">
+        <img src="/ap/archipelago.png" alt="Locked — ${esc(name)}">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="#111827" stroke-width="2"/>
+          <rect x="1" y="5" width="10" height="7" rx="1" fill="#111827"/></svg>
+      </span>` : '').join('');
+    alignCards();
+  }
+
   let lastMenu;
   const ui = {
     showSelection(menu) {
       const signature = JSON.stringify(menu);
       if (signature === lastMenu) return;
       lastMenu = signature;
+      showCards(menu);
       const box = $('selection');
       box.hidden = !menu?.locked.length;
       if (box.hidden) return;
