@@ -520,7 +520,7 @@
   async function gfSelectTarget() {
     const key = $('gfTarget').value;
     const t = finder.TARGETS[key];
-    $('gfCapture').disabled = true;
+    ['gfCapture', 'gfUndo', 'gfReset', 'gfTarget'].forEach((id) => { $(id).disabled = true; });
     $('gfInfo').textContent = 'Loading saved captures…';
     $('gfOption').innerHTML = t.options.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('');
     $('gfHint').textContent = t.hint;
@@ -535,7 +535,7 @@
       $('gfInfo').textContent = `Could not restore saved captures: ${e.message}. Existing data was not intentionally cleared.`;
       ui.toast(e.message, 'warn');
     } finally {
-      $('gfCapture').disabled = false;
+      ['gfCapture', 'gfUndo', 'gfReset', 'gfTarget'].forEach((id) => { $(id).disabled = false; });
     }
   }
 
@@ -600,9 +600,10 @@
   $('gfCapture').addEventListener('click', async () => {
     const btn = $('gfCapture'), label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Keep still…';
+    $('gfTarget').disabled = true;
     try { await finder.capture(Number($('gfOption').value)); gfRender(); }
     catch (e) { ui.toast(e.message, 'warn'); }
-    finally { btn.disabled = false; btn.textContent = label; }
+    finally { btn.disabled = false; btn.textContent = label; $('gfTarget').disabled = false; }
   });
   $('gfResults').addEventListener('click', async (e) => {
     const d = e.target.dataset || {};
