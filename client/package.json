@@ -13,7 +13,7 @@
     "test": "npm run test:finder && npm run test:client && npm run test:game && npm run test:patch",
     "test:finder": "node tools/test-finder.js",
     "test:client": "node tools/test-client.js",
-    "test:game": "node tools/test-game.js",
+    "test:game": "node tools/test-game.js && node tools/test-race-map.js",
     "test:patch": "node tools/test-engine-patch.js",
     "check": "node --check src/main.js && node --check src/engine-patch.js && node --check src/overlay/ap-inject.js && node --check src/overlay/ap-mem.js && node --check src/overlay/ap-finder.js && node --check src/overlay/ap-client.js && node --check src/overlay/ap-game.js && node --check src/overlay/ap-ui.js",
     "dist": "electron-builder --win portable nsis",

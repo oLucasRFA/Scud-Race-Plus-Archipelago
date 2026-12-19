@@ -98,7 +98,11 @@
   const D = ScudAP.data || root.ScudAPData;
   const mem = ScudAP.mem;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+  const ORD = Array.from({ length: 40 }, (_, i) => {
+    const n = i + 1;
+    const suffix = n >= 11 && n <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+    return n + suffix;
+  });
 
   const TARGETS = {
     course: {

@@ -54,7 +54,7 @@ Integration of **Scud Race Plus** (Sega Model 3, 1997) with
 - **Scud Coins:** part of the filler; spend them in the client (Items tab) to
   reveal where your next missing progression item is.
 - **In game:** Reverse (the game's "Course direction" option) stays locked until
-  you own a Reverse item; once the memory is mapped, locked courses, cars and
+  you own a Reverse item. Locked courses, cars and
   transmissions are skipped on the selection screen. A notification appears when
   something is unlocked (🔓) or sent to another player (📦).
 
@@ -108,13 +108,13 @@ per-car or per-course × car checks and one check per transmission.
 | Engine integration (memory, RAM pointer, session options from `start`) | ✅ checked with the real game in a headless run: the RAM pointer only becomes valid after the engine's `main()` (the client re-reads it every field), RAM is in guest byte order, the game's own text is visible in it; ⏳ not yet checked on a real screen |
 | Reverse lock (menus + engine option) | ✅ implemented and tested (simulated) |
 | Scanner, guards, automatic race detection | ✅ tested on simulated shared memory |
-| **Memory map (`addresses.json`)** | ⏳ **pending** — find it with the **Guided finder** in the Memory tab ([guide](docs/memory-mapping.md)) |
-| Lap and overtaking checks | 💡 planned (needs the memory map) |
+| **Memory map (`addresses.json`)** | [Bundled single-player map](docs/memory-mapping.md) for the pinned game build |
+| Lap and overtaking checks | Completed laps and estimated passes from position gains |
 | DeathLink | 💡 future idea |
 
 > [!NOTE]
-> Until the memory map exists, use the panel's **Manual** tab to report races
-> (honour system) — everything else works normally.
+> The **Memory** tab shows the active map. A saved user map overrides the bundled map.
+> Use **Manual** if you need to report a race by hand.
 
 <a name="en-getting-started"></a>
 
@@ -255,8 +255,7 @@ Integração do **Scud Race Plus** (Sega Model 3, 1997) com o
 - **Scud Coins:** parte do filler; gaste-as no cliente (aba Items) para
   descobrir onde está o seu próximo item de progressão.
 - **No jogo:** o Reverse (opção "Course direction" do próprio jogo) fica
-  bloqueado até você ter um item de Reverse; depois do mapeamento da memória,
-  pistas, carros e transmissões bloqueados são pulados na seleção. Uma
+  bloqueado até você ter um item de Reverse. As pistas, carros e transmissões bloqueados são pulados na seleção. Uma
   notificação aparece quando algo é desbloqueado (🔓) ou enviado a outro jogador (📦).
 
 <details>
@@ -309,13 +308,13 @@ opcionalmente checks por carro ou por pista × carro e um por transmissão.
 | Integração com o motor (memória, ponteiro da RAM, opções da sessão pelo `start`) | ✅ conferida com o jogo real em execução sem tela: o ponteiro da RAM só é válido depois do `main()` do motor (o cliente o relê a cada campo), a RAM está na ordem de bytes do jogo e os textos do próprio jogo aparecem nela; ⏳ ainda não conferida numa tela real |
 | Trava do Reverse (menus + opção do motor) | ✅ implementada e testada (simulação) |
 | Scanner, travas e detecção automática de corrida | ✅ testados em memória compartilhada simulada |
-| **Mapa de memória (`addresses.json`)** | ⏳ **pendente** — ache com o **Guided finder** na aba Memory ([guia](docs/memory-mapping.md)) |
-| Checks de voltas e ultrapassagens | 💡 planejado (depende do mapa de memória) |
+| **Mapa de memória (`addresses.json`)** | [Mapa incluído para um jogador](docs/memory-mapping.md) na versão do jogo usada pelo cliente |
+| Checks de voltas e ultrapassagens | Voltas completas e ultrapassagens estimadas por ganhos de posição |
 | DeathLink | 💡 ideia futura |
 
 > [!NOTE]
-> Enquanto o mapa de memória não existir, use a aba **Manual** do painel para
-> registrar corridas (sistema de honra) — todo o resto funciona normalmente.
+> A aba **Memory** mostra o mapa ativo. Um mapa salvo pelo usuário tem prioridade sobre o mapa incluído.
+> Use **Manual** se precisar registrar uma corrida à mão.
 >
 > A interface do cliente, as mensagens e a documentação em `docs/` estão em inglês.
 

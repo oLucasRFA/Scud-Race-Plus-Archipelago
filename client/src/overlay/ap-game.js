@@ -26,7 +26,7 @@
   const mem = ScudAP.mem;
   const LS = window.localStorage;
 
-  const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'inRace', 'finishedFlag', 'finishPosition', 'currentPosition', 'overtakeCounter', 'currentLap'];
+  const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'selecting', 'inRace', 'finishedFlag', 'finishPosition', 'currentPosition', 'overtakeCounter', 'currentLap'];
   const POLL_MS = 100;
 
   const game = {
@@ -60,7 +60,9 @@
   function cleanField(f) {
     if (!f || typeof f !== 'object') return null;
     if (!['ram', 'heap'].includes(f.base) || !(f.offset >= 0) || !mem.TYPE_SIZE[f.type]) return null;
-    return { base: f.base, offset: Number(f.offset), type: f.type };
+    const result = { base: f.base, offset: Number(f.offset), type: f.type };
+    if (Array.isArray(f.activeValues)) result.activeValues = f.activeValues.filter(Number.isInteger);
+    return result;
   }
 
   function normalizeAddresses(a) {
@@ -124,9 +126,15 @@
   /** Reads all mapped fields straight from shared memory. */
   function readFields() {
     const out = {};
+    // Both flags share one phase byte. Sample it once across a finish transition.
+    const samples = new Map();
     for (const name of FIELD_NAMES) {
       const f = field(name);
-      if (f) out[name] = mem.read(f.base, f.offset, f.type);
+      if (!f) continue;
+      const key = `${f.base}:${f.offset}:${f.type}`;
+      if (!samples.has(key)) samples.set(key, mem.read(f.base, f.offset, f.type));
+      const raw = samples.get(key);
+      out[name] = f.activeValues ? Number(f.activeValues.includes(raw)) : raw;
     }
     return out;
   }
@@ -453,7 +461,7 @@
     const a = game.addresses;
     const caps = game.capabilities();
     const guards = [];
-    if (!client.isConnected) return guards;
+    if (!client.isConnected || (field('selecting') && !v.selecting)) return guards;
     const rev = game.engineReverse() === true;
 
     if (caps.lockCourses) {
@@ -503,11 +511,11 @@
 
     // In the menus keep what the cursors say: that is the selection about to race. It is
     // read from the last menu poll because the menu variables may be reset as the race loads.
-    if (!inRace && !game.race) {
+    if (!inRace && !game.race && (!field('selecting') || v.selecting)) {
       game.lastSelection = { course: resolveCourse(v), car: resolveCar(v), transmission: resolveTransmission(v) };
     }
 
-    if (inRace && !game.race) {
+    if (inRace && !game.race && !finished) {
       // Race start: remember what was selected and whether it is allowed.
       const sel = game.lastSelection || {};
       const course = sel.course || resolveCourse(v);
@@ -525,7 +533,8 @@
       if (!valid && client.isConnected) notify('⚠️ Race uses locked or unmapped content — it will not send checks.', 'warn');
     }
 
-    if (game.race && game.race.valid) updateRaceProgress(v);
+    // The last lap increments in the finish phase. Ignore values reset on time up.
+    if (game.race && game.race.valid && !game.race.finishedSeen && (inRace || finished)) updateRaceProgress(v);
 
     if (game.race && finished && !game.race.finishedSeen) {
       game.race.finishedSeen = true;
@@ -533,7 +542,7 @@
     }
     if (game.race && game.race.pending) settleFinish(v, !inRace);
 
-    if (!inRace && game.race) game.race = null; // back to menus
+    if (!inRace && game.race) game.race = game.lastSelection = null;
   }
 
   // Finder maps raw memory values to labels such as "Overtakes 2" and "Lap 3".
@@ -585,7 +594,7 @@
     }
     if (!nativeCounterReadable && field('currentPosition') && Object.keys(game.addresses.positionValues).length) {
       const position = mappedOrdinal(game.addresses.positionValues, v.currentPosition);
-      if (position >= 1 && position <= 8) {
+      if (position >= 1 && position <= 40) {
         if (race.lastPosition !== null && position < race.lastPosition) {
           race.overtakes += race.lastPosition - position;
           sendRaceMilestone('overtakes', race.overtakes, race);
@@ -596,11 +605,11 @@
     if (field('currentLap') && Object.keys(game.addresses.lapValues).length) {
       const lap = mappedOrdinal(game.addresses.lapValues, v.currentLap);
       if (lap >= 1 && lap <= 6) {
-        if (race.lastLap !== null && lap > race.lastLap) {
-          race.completedLaps += lap - race.lastLap;
+        if (race.lastLap === null || lap > race.lastLap) {
+          race.lastLap = lap;
+          race.completedLaps = lap - 1;
           sendRaceMilestone('laps', race.completedLaps, race);
         }
-        race.lastLap = lap;
       }
     }
   }
@@ -673,7 +682,11 @@
     game.lastGuardsJson = '';
     lockPageOptions();
   });
-  client.on('disconnected', () => { pushGuards([], true); lockPageOptions(); });
+  client.on('disconnected', () => {
+    game.race = game.lastSelection = null;
+    pushGuards([], true);
+    lockPageOptions();
+  });
 
   game.ready = game.loadAddresses().catch((e) => log(`Failed to load addresses.json: ${e.message}`));
   setInterval(pollLoop, POLL_MS);

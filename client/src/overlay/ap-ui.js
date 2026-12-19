@@ -26,9 +26,13 @@
     carCursor: 'Index of the highlighted car on the selection screen',
     carVariant: 'Optional: hidden vehicle flag (Start held)',
     transmissionCursor: 'Highlighted transmission (Automatic/Manual) on the selection screen',
+    selecting: 'Selection menu active (cursor locks enabled)',
     inRace: '≠ 0 while the race is running',
     finishedFlag: '≠ 0 when the player crosses the line on the final lap',
     finishPosition: "Player's final position",
+    currentPosition: 'Live rank among up to 40 cars',
+    overtakeCounter: 'Optional cumulative pass count',
+    currentLap: 'Lap index (zero-based in the bundled map)',
   };
   const FIELDS = Object.keys(FIELD_HELP);
   const TYPES = ['u8', 'u16be', 'u16le', 'u32be', 'u32le', 'i8', 'i16be', 'i16le', 'i32be', 'i32le', 'f32be', 'f32le'];
@@ -448,7 +452,7 @@
   // Memory: engine diagnostics, fields, value mapping, scanner
   // ---------------------------------------------------------------------------
   let lastResults = [];
-  const fieldDesc = (f) => (f ? `<code>${esc(f.base)}+${hex(f.offset)} ${esc(f.type)}</code>` : '<span class="muted">—</span>');
+  const fieldDesc = (f) => (f ? `<code>${esc(f.base)}+${hex(f.offset)} ${esc(f.type)}${f.activeValues ? ' in [' + f.activeValues.join(', ') + ']' : ''}</code>` : '<span class="muted">—</span>');
 
   /** Renders the static parts of the Memory tab (fields and value maps). */
   function renderMemStatic() {

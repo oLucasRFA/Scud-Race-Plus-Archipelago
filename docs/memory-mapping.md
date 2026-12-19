@@ -1,11 +1,29 @@
 # Memory mapping guide
 
-The client already connects to Archipelago, receives items, shows
-notifications, locks Reverse and sends checks through **manual mode**. For
-course/car/transmission locking and automatic race detection, a few values in
-the arcade RAM must be mapped. This is done **once per game version** (the
-commit pinned in `client/game-source.json`) and shared through
-`client/src/overlay/addresses.json`.
+The client ships a single-player map for the game revision pinned in
+`client/game-source.json`. A saved user map takes precedence. Check **F9 → Memory**
+before testing. To use the bundled map again, close the client and move the
+user's `addresses.json` to a backup location.
+
+## Bundled map (version 3)
+
+| RAM offset | Meaning |
+|---|---|
+| `0x104004` | Phase. 17 enables selection guards, 19 is the rolling start, 21 is racing, 22 and 23 keep the race active while the finish settles. Time up goes to 26/27. |
+| `0x1812D4` | Live player rank, 0 to 39. It can change during the cooldown. |
+| `0x10525C` | Rank saved at the line, 0 to 39. Time up also saves a rank, so only a finish phase can authorize a result. |
+| `0x181298` | Completed laps. Zero during lap 1, increments on the line including the final crossing. |
+
+The phase fields share one read per poll. Each `activeValues` array lists
+the raw values that count as true. Legacy flag fields without the array
+retain their nonzero semantics. The previous variant byte changed repeatedly
+during a race. The bundled map now uses the car cursor directly.
+
+The rank byte was checked against all 40 car records (stride `0x300`).
+Use `npm run test:game` in `client/` to replay selected values through the
+memory reader and the Archipelago packet builder without a ROM or server.
+Revalidate these offsets when updating the game. Linked play and the full
+set of secret vehicle choices need separate verification.
 
 Addresses are stored **relative to the arcade RAM** the engine reports
 (`{"base": "ram", "offset": …}`), so they survive restarts even if the engine
@@ -22,13 +40,13 @@ allocates its memory differently. See `source-analysis.md` for what is known.
 | `inRace`             | ≠ 0 during the race                                            | auto |
 | `finishedFlag`       | ≠ 0 when crossing the line on the final lap (not on "time up") | auto |
 | `finishPosition`     | final position (adjust `positionBase` if 0 = 1st)              | auto |
-| `currentPosition`    | live HUD position (1st–8th), fallback for overtake counting   | overtake checks |
+| `currentPosition`    | live HUD position (1st–40th), fallback for overtake counting   | overtake checks |
 | `overtakeCounter`    | native cumulative overtake counter, if exposed by the game   | exact overtake checks |
 | `currentLap`         | lap number displayed by the HUD                               | lap checks |
 
 Plus `courseValues` (cursor value → course), `carValues` (value → car),
 `transmissionValues` (value → `Automatic`/`Manual`), `positionValues` (raw HUD
-value → `1st`…`8th`), `overtakeValues` (raw counter → `Overtakes N`) and
+value → `1st`…`40th`), `overtakeValues` (raw counter → `Overtakes N`) and
 `lapValues` (raw HUD value → `Lap N`). Reverse needs no field: it
 is the session's "Course direction" option, which the client reads itself.
 
@@ -73,8 +91,8 @@ can affect rank, and changes faster than the 100 ms polling interval may be
 missed. Prefer the native counter for exact pass totals if it is available.
 
 For laps, map **Lap counter** to the number displayed by the HUD, not the
-number of laps remaining. The client establishes the initial lap as its
-baseline and increments the completed-lap total on each upward transition.
+number of laps remaining. The highest observed lap number minus one gives the
+completed count, including when connecting during a race.
 Progress is reset when a new race starts. Each milestone is sent only once per
 Archipelago slot, when reached during a race.
 

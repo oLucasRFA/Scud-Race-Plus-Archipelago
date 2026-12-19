@@ -1,0 +1,115 @@
+'use strict';
+// Replay selected single-player RAM samples through the real overlay and AP packet builder.
+const assert = require('node:assert/strict');
+const { createEnv } = require('./harness');
+const map = require('../src/overlay/addresses.json');
+assert.equal(map.gameRef, require('../game-source.json').ref);
+
+const env = createEnv();
+const { ScudAP: ap } = env.g;
+ap.engine.memory = new WebAssembly.Memory({ initial: 40, maximum: 40, shared: true });
+ap.engine.ram = 4096;
+const ram = new Uint8Array(ap.engine.memory.buffer, ap.engine.ram);
+ap.ui = { log() {}, toast() {}, refresh() {}, wantsLive: () => false };
+for (const file of ['ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js']) env.load(file);
+const { game, client } = ap;
+const D = env.g.ScudAPData;
+game.addresses = game.normalizeAddresses(map);
+const locations = D.allLocationNames();
+const ids = Object.fromEntries(locations.map((name, i) => [name, i + 1]));
+client.dataPackage[D.GAME_NAME] = { location_name_to_id: ids };
+const checks = [];
+client.send = (...packets) => {
+  for (const p of packets) if (p.cmd === 'LocationChecks') checks.push(...p.locations.map(id => locations[id - 1]));
+};
+client.roomInfo = { seed_name: 'replay' };
+client.creds = { server: 'localhost', slot: 'Player' };
+client.on_Connected({ slot: 1, team: 0, missing_locations: Object.values(ids),
+  slot_data: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'per_car', transmission_checks: true } });
+game.held = new Set([...D.COURSES.map(D.courseItem), ...D.GT_CARS.map(D.carItem), ...D.TRANSMISSIONS.map(D.transmissionItem)]);
+
+function sample(phase, rank, laps, result = 0) {
+  ram[0x104004] = phase;
+  ram[0x1812d4] = rank;
+  ram[0x181298] = laps;
+  ram[0x10525c] = result;
+  game.poll();
+  assert.equal(game.memoryError, null);
+}
+ram[0x10faa4] = 4;
+ram[0x104f47] = 5;
+ram[0x104f46] = 0;
+sample(5, 38, 0); // attract
+sample(17, 38, 0); // selection
+sample(19, 39, 0); // rolling start
+assert.equal(game.race, null);
+sample(21, 39, 0);
+sample(21, 37, 0);
+sample(21, 39, 0);
+sample(26, 0, 0); // time up, ignore stale/reset rank
+sample(27, 0, 0);
+assert.deepEqual(checks, [D.locOvertakes(1), D.locOvertakes(2)]);
+sample(17, 38, 0);
+sample(21, 39, 0);
+sample(21, 255, 0); // invalid rank
+sample(22, 39, 1); // single transition field before phase 23
+sample(23, 39, 1, 39);
+sample(23, 39, 1, 39);
+sample(23, 39, 1, 39);
+sample(27, 39, 1, 39);
+assert.deepEqual(checks.slice(2), [D.locLaps(1), D.locFinish('Super Beginner'),
+  D.locCarAny('Dodge Viper GTS-R'), D.locTransmission('Automatic')]);
+ram[0x10faa4] = 0;
+ram[0x104f47] = 4;
+sample(17, 38, 0);
+sample(21, 39, 0);
+sample(21, 38, 1);
+sample(21, 37, 2);
+sample(21, 37, 3);
+sample(23, 37, 4, 37); // normal polling can skip phase 22
+sample(23, 1, 4, 37); // live position may drift after the line
+sample(23, 1, 4, 37);
+sample(27, 1, 4, 37);
+assert.deepEqual(checks.slice(6), [D.locLaps(2), D.locLaps(3), D.locLaps(4),
+  D.locFinish('Beginner (Day)'), D.locCarAny('Porsche 911 GT2')]);
+const before = checks.length;
+client.slotData.lap_checks = client.slotData.overtake_checks = false;
+sample(17, 38, 0);
+sample(21, 39, 0);
+sample(21, 0, 5);
+sample(23, 0, 6);
+sample(27, 0, 6);
+assert.deepEqual(checks.slice(before), [D.locTop3('Beginner (Day)'), D.locFirst('Beginner (Day)')]);
+client.slotData.lap_checks = client.slotData.overtake_checks = true;
+game.held.delete(D.courseItem('Beginner (Day)'));
+sample(17, 38, 0);
+sample(21, 39, 0);
+sample(21, 0, 5);
+sample(23, 0, 6);
+sample(27, 0, 6);
+assert.equal(checks.length, before + 2, 'locked content cannot earn milestones');
+
+// Super Beginner, six laps with extra time. Raw rank 13 at the line, 19 by results.
+client.checked.clear();
+client.missing = new Set(Object.values(ids));
+checks.length = 0;
+ram[0x10faa4] = 4;
+ram[0x104f47] = 5;
+sample(17, 38, 0);
+sample(19, 39, 0);
+sample(21, 39, 0);
+sample(21, 23, 0);
+sample(21, 16, 1);
+sample(21, 14, 3);
+sample(21, 13, 5);
+sample(23, 13, 6, 13);
+sample(23, 15, 6, 13);
+sample(23, 15, 6, 13);
+sample(27, 17, 6, 13);
+sample(29, 19, 6, 13);
+assert.deepEqual(checks, [
+  ...Array.from({ length: 7 }, (_, i) => D.locOvertakes(i + 1)),
+  ...Array.from({ length: 5 }, (_, i) => D.locLaps(i + 1)),
+  D.locFinish('Super Beginner'), D.locCarAny('Dodge Viper GTS-R'), D.locTransmission('Automatic'),
+]);
+console.log('ok: bundled RAM map to LocationChecks, including time up and both finish transitions');
