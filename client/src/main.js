@@ -232,6 +232,71 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// WebHID is not automatically granted by Electron. The game uses it for
+// Sony controller motion input (USB/Bluetooth); select-hid-device is the
+// native device-picker bridge for navigator.hid.requestDevice().
+function configureHidPermissions() {
+  const ses = mainWindow.webContents.session;
+  const grantedDevices = new Set();
+  const supportedProducts = new Set([0x05c4, 0x09cc, 0x0ce6, 0x0df2]);
+  const isAppOrigin = (origin) => {
+    try { return new URL(origin).origin === ORIGIN; } catch (_) { return false; }
+  };
+  const isSupportedHid = (device) =>
+    device?.vendorId === 0x054c && supportedProducts.has(device.productId);
+
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    if (webContents !== mainWindow?.webContents || !isAppOrigin(requestingOrigin)) return false;
+    // Keep permission scope narrow. Notifications are used by the local game UI.
+    return permission === 'hid' || permission === 'notifications';
+  });
+
+  ses.setDevicePermissionHandler((details) =>
+    details.deviceType === 'hid' &&
+    isAppOrigin(details.origin) &&
+    isSupportedHid(details.device) &&
+    grantedDevices.has(details.device.deviceId)
+  );
+
+  ses.on('select-hid-device', (event, details, callback) => {
+    event.preventDefault();
+    if (!mainWindow || !isAppOrigin(details.frame?.url || '')) {
+      callback();
+      return;
+    }
+
+    const devices = (details.deviceList || []).filter(isSupportedHid);
+    if (!devices.length) {
+      callback();
+      return;
+    }
+
+    const labels = devices.map((device) => {
+      const vendor = device.vendorId.toString(16).padStart(4, '0');
+      const product = device.productId.toString(16).padStart(4, '0');
+      return `${device.productName || 'Sony controller'} (VID ${vendor} / PID ${product})`;
+    });
+
+    dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      title: 'Select controller',
+      message: 'Choose the Sony controller to use for tilt steering.',
+      buttons: [...labels, 'Cancel'],
+      defaultId: 0,
+      cancelId: labels.length,
+      noLink: true,
+    }).then(({ response }) => {
+      const selected = devices[response];
+      if (!selected) {
+        callback();
+        return;
+      }
+      grantedDevices.add(selected.deviceId);
+      callback(selected.deviceId);
+    }).catch(() => callback());
+  });
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -248,6 +313,8 @@ function createWindow() {
       backgroundThrottling: false, // the game must not slow down when unfocused
     },
   });
+
+  configureHidPermissions();
 
   // External links open in the default browser; everything local stays in the window.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
