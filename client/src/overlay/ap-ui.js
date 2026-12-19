@@ -517,21 +517,31 @@
   let gfRows = [];
   const gfTestStep = {};
 
-  function gfSelectTarget() {
+  async function gfSelectTarget() {
     const key = $('gfTarget').value;
-    finder.begin(key);
     const t = finder.TARGETS[key];
+    $('gfCapture').disabled = true;
+    $('gfInfo').textContent = 'Loading saved captures…';
     $('gfOption').innerHTML = t.options.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('');
     $('gfHint').textContent = t.hint;
-    gfRender();
+    try {
+      await finder.begin(key);
+      gfRender();
+    } catch (e) {
+      $('gfInfo').textContent = `Could not restore saved captures: ${e.message}. Existing data was not intentionally cleared.`;
+      ui.toast(e.message, 'warn');
+    } finally {
+      $('gfCapture').disabled = false;
+    }
   }
 
   function gfRender() {
     const s = finder.session;
     if (!s) return;
     const t = s.target, r = s.last, counts = finder.counts();
+    if (s.loading) { $('gfInfo').textContent = 'Loading saved captures…'; return; }
     const captured = Object.keys(counts).map(Number).sort((a, b) => a - b).map((g) => `${esc(t.options[g])} ×${counts[g]}`).join(' · ');
-    let msg = `Captured: ${captured || 'nothing yet'}.`;
+    let msg = `Captured: ${captured || 'nothing yet'}. Saved automatically on this computer.`;
     if (!r) {
       msg += ` Capture at least ${t.min} different options.`;
     } else if (r.needMore) {
@@ -570,9 +580,19 @@
   setInterval(gfLive, 250);
 
   $('gfTarget').innerHTML = Object.entries(finder.TARGETS).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('');
-  $('gfTarget').addEventListener('change', gfSelectTarget);
-  $('gfReset').addEventListener('click', gfSelectTarget);
-  $('gfUndo').addEventListener('click', () => { finder.undo(); gfRender(); });
+  $('gfTarget').addEventListener('change', () => { gfSelectTarget(); });
+  $('gfReset').addEventListener('click', async () => {
+    const btn = $('gfReset'); btn.disabled = true;
+    try { await finder.reset(); gfRender(); ui.toast('Captures for this field were cleared.', 'info'); }
+    catch (e) { ui.toast(`Could not clear captures: ${e.message}`, 'warn'); }
+    finally { btn.disabled = false; }
+  });
+  $('gfUndo').addEventListener('click', async () => {
+    const btn = $('gfUndo'); btn.disabled = true;
+    try { await finder.undo(); gfRender(); }
+    catch (e) { ui.toast(`Undo could not be saved: ${e.message}`, 'warn'); }
+    finally { btn.disabled = false; }
+  });
   $('gfCapture').addEventListener('click', async () => {
     const btn = $('gfCapture'), label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Keep still…';
