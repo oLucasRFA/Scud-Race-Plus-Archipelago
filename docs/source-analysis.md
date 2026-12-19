@@ -38,8 +38,7 @@ pointer from the worker. The RAM pointer is re-read after engine startup by the
 The AP memory reader treats the arcade RAM as an 8 MiB region relative to that
 pointer. Its current typed reader supports big-endian and little-endian values.
 The existing project has confirmed guest byte order by finding game text in
-RAM, including `FREE PLAY` and `COURSE`; candidate fields still need to be
-mapped and tested against visible game behaviour.
+RAM, including `FREE PLAY` and `COURSE`.
 
 ## Session options and linked-race data
 
@@ -50,34 +49,6 @@ mapped and tested against visible game behaviour.
 | The control block exposes engine field counter at word 8 and linked-game phase at word 20. | `engine-host.js`, `ap-mem.js` | Confirmed for the documented linked-play layout; single-player semantics remain unverified |
 | Linked-play car records contain phase, lap/finish flags, race timer, position, progress and racing state. | `race-order.js` | Source-defined; usefulness for single-player checks is unverified |
 
-## Fields still requiring runtime mapping
+## Single-player checks
 
-The authoritative checklist and Guided finder workflow are in
-[`docs/memory-mapping.md`](memory-mapping.md). The currently exported
-`addresses.json` deliberately leaves these fields null:
-
-- `courseCursor`
-- `carCursor`
-- `carVariant`
-- `transmissionCursor`
-- `inRace`
-- `finishedFlag`
-- `finishPosition`
-
-Do not infer or hardcode offsets from linked-play records as substitutes for
-single-player RAM captures. Each candidate must be verified by changing the
-corresponding in-game state and, for cursor locks, testing whether writing the
-candidate actually moves the visible selection.
-
-## Automatic Archipelago flow
-
-Once the fields are mapped, the existing client is designed to:
-
-1. Capture course, direction, car and transmission when a race starts.
-2. Detect a legitimate finish and read the final position.
-3. Submit the matching course / podium / victory locations through
-   `LocationChecks`.
-4. Send `StatusUpdate(CLIENT_GOAL)` when the configured goal is satisfied.
-
-Until the finish and position fields are verified, automatic submission must
-remain disabled or guarded. Manual reporting remains the safe fallback.
+See the [verified offsets and check timing](memory-mapping.md). Linked-play records require separate validation.

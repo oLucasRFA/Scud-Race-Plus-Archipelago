@@ -48,7 +48,7 @@ values while the engine runs.
 - **Reverse** is an engine option of the whole session (`DAYTO_REVERSE`). The
   client disables it in the game's own menus while it is locked and, as a last
   resort, rewrites the option in the `start` message before the engine boots.
-- **Courses, cars, transmissions** (once mapped): every 100 ms `ap-game.js`
+- **Courses, cars, transmissions**: every 100 ms `ap-game.js`
   computes which cursor values are unlocked and hands "guards" to `ap-mem.js`;
   an 8 ms timer moves a cursor that lands on a locked value to the next
   unlocked one in the direction the player was navigating.
@@ -58,7 +58,7 @@ values while the engine runs.
 
 1. `inRace` goes up → the client records the course (+ session direction),
    car and transmission at the start.
-2. `finishedFlag` goes up → it reads `finishPosition`.
+2. During play the client sends cumulative milestones. At the finish it reads `finishPosition` for every placement check.
 3. It builds location names (`Medium: Finish the Race`, `Medium: Top 3`…),
    converts them to IDs through the DataPackage and sends `LocationChecks`.
 4. If the goal is reached, it sends `StatusUpdate` (CLIENT_GOAL = 30).

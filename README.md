@@ -4,15 +4,7 @@
 
 <h1 align="center">Scud Race Plus × Archipelago</h1>
 
-<p align="center">
-  <b><a href="#english">🇺🇸 English</a></b> &nbsp;·&nbsp; <b><a href="#portugues">🇧🇷 Português (Brasil)</a></b>
-</p>
-
----
-
-<a name="english"></a>
-
-## 🇺🇸 English
+Archipelago mod by **LucasRFA** and **DesertCoach**. The in-game Donate link supports the creator of the original web port.
 
 Integration of **Scud Race Plus** (Sega Model 3, 1997) with
 [Archipelago Multiworld](https://archipelago.gg), using the mobile-touch-layout fork of the web recompilation
@@ -71,13 +63,40 @@ Integration of **Scud Race Plus** (Sega Model 3, 1997) with
 </details>
 
 <details>
-<summary><b>Checks</b> — 12 (minimum) · 37 (default) · 69 (maximum)</summary>
-<br>
+<summary><b>Checks and progression settings</b></summary>
 
-For each course variant → *Finish the Race*, *Top 3*, *1st Place*; optionally
-per-car or per-course × car checks and one check per transmission.
+Each enabled course and direction has its own **Finish the Race**, **Top 20**,
+**Top 15**, **Top 10**, **Top 5**, **Top 3** and **1st Place** checks.
+Only the final position counts. Finishing eighth earns Top 20, Top 15 and
+Top 10 even if you reached fifth earlier. A win earns every remaining
+placement for that variant. Time up earns no finish or placement checks.
 
-**12** (minimum) · **37** (default; 35 with transmission off) · **69** (maximum).
+**Overtakes and completed laps** accumulate across eligible races, even
+when time runs out. The client sends checks during play and stores partial
+totals locally per seed, team and slot. The next target appears under
+**F9 → Connection**. A new computer can recover checked milestones from
+the server, but progress between milestones stays on the original device.
+Overtakes are estimated from gains in rank. Passing the same car again
+counts again. Changes between samples can be missed.
+
+Use these defaults under the game name in your player YAML.
+
+```yaml
+Scud Race Plus:
+  overtake_checks: true
+  overtake_interval: 1  # 20 cars per block
+  overtake_limit: 1000
+  lap_checks: true
+  lap_interval: 1       # 5 laps per block
+  lap_limit: 500
+```
+
+With the defaults there are 50 overtake checks and 100 lap checks.
+An interval of 2 gives checks every 40 cars or 10 laps. Only complete
+intervals at or below the limit generate checks. Set each interval low
+enough to fit at least once under its limit. Generate a new seed with the
+0.6.0 APWorld to use these options. Older seeds retain their original
+checks. Optional vehicle and transmission checks still require a finish.
 
 </details>
 
@@ -192,12 +211,9 @@ The CI already runs them on every push (`apworld-tests` job).
 
 <a name="en-contributing"></a>
 
-### Contributing the memory map
+### Memory map
 
-Follow the [guide](docs/memory-mapping.md): the **Guided finder** (F9 → Memory) finds
-each field from a few captures of the game in known states (no manual scanning),
-then export `addresses.json` from the **Memory** tab and open a Pull Request
-replacing `client/src/overlay/addresses.json`. Include the `gameRef` (game commit) used.
+See the [single-player RAM reference](docs/memory-mapping.md) for offsets and validation.
 
 <a name="en-licenses"></a>
 
@@ -208,205 +224,3 @@ This repository's code: MIT ([`LICENSE`](LICENSE)). The web game bundled in the
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 <p align="right"><a href="#top">↑ Back to top</a></p>
-
----
-
-<a name="portugues"></a>
-
-## 🇧🇷 Português (Brasil)
-
-Integração do **Scud Race Plus** (Sega Model 3, 1997) com o
-[Archipelago Multiworld](https://archipelago.gg), usando a fork mobile-touch-layout da recompilação web
-[oLucasRFA/scudrace-plus-web](https://github.com/oLucasRFA/scudrace-plus-web)
-(commit 8c0e87b) embutida num executável desktop (Electron/Chromium).
-
-<p align="center">
-  <a href="#pt-o-que-tem-aqui">O que tem aqui</a> ·
-  <a href="#pt-como-funciona">Como funciona</a> ·
-  <a href="#pt-status">Status</a> ·
-  <a href="#pt-comecando">Começando</a> ·
-  <a href="#pt-jogando">Jogando</a> ·
-  <a href="#pt-contribuindo">Contribuindo</a> ·
-  <a href="#pt-licencas">Licenças</a>
-</p>
-
-> [!WARNING]
-> **Nenhuma ROM é incluída.** Cada jogador precisa do próprio dump do conjunto
-> MAME `scudplus` (um ZIP não-mesclado). Scud Race é marca da Sega; este é um
-> projeto de fãs não oficial.
-
-<a name="pt-o-que-tem-aqui"></a>
-
-### O que tem aqui
-
-| Parte | Pasta | Função |
-|---|---|---|
-| **APWorld** | `apworld/scudrace/` | Lógica de geração: itens, locais, regras, opções do YAML |
-| **Cliente desktop** | `client/` | `ScudRaceAP.exe`: jogo web + conexão AP + travas + notificações |
-| **Ferramentas** | `tools/` | Empacotar o `.apworld`, checar nomes Python × JS |
-| **Docs** | `docs/` | [Arquitetura](docs/architecture.md), [análise do código-fonte](docs/source-analysis.md) e [guia de mapeamento de memória](docs/memory-mapping.md) (em inglês) |
-
-<a name="pt-como-funciona"></a>
-
-### Como o randomizer funciona
-
-- **Início:** 1 pista + 1 carro GT aleatórios + 1 transmissão (automática por
-  padrão). A randomização da transmissão é opcional (`randomize_transmission`).
-- **Scud Coins:** parte do filler; gaste-as no cliente (aba Items) para
-  descobrir onde está o seu próximo item de progressão.
-- **No jogo:** o Reverse (opção "Course direction" do próprio jogo) fica
-  bloqueado até você ter um item de Reverse. As pistas, carros e transmissões bloqueados são pulados na seleção. Uma
-  notificação aparece quando algo é desbloqueado (🔓) ou enviado a outro jogador (📦).
-
-<details>
-<summary><b>Itens</b></summary>
-<br>
-
-- **Pistas:** `Course: Medium`…
-- **Modo invertido:** `Reverse Courses` ou `Reverse: <pista>`
-- **Carros GT:** `Car: McLaren F1 GTR`…
-- **Veículos secretos do Super Beginner:** `Hidden Vehicle: Cat`, `Tank`, `AM2 Bus`, `Rocket Car`
-- **Transmissões:** `Transmission: Automatic`, `Transmission: Manual`
-
-</details>
-
-<details>
-<summary><b>Checks</b> — 12 (mínimo) · 37 (padrão) · 69 (máximo)</summary>
-<br>
-
-Para cada variante de pista → *Finish the Race*, *Top 3*, *1st Place*;
-opcionalmente checks por carro ou por pista × carro e um por transmissão.
-
-**12** (mínimo) · **37** (padrão; 35 sem transmissão) · **69** (máximo).
-
-</details>
-
-<details>
-<summary><b>Metas (7)</b></summary>
-<br>
-
-| Meta | Como completar |
-|---|---|
-| `win_all_courses` (padrão) | Vencer todas as pistas base |
-| `win_count` | Vencer N variantes diferentes |
-| `trophy_hunt` | Juntar X% das Trophy Pieces espalhadas pelo multiworld |
-| `grand_slam` | Vencer todas as variantes, incluindo as Reverse |
-| `podium` | Chegar ao Top 3 em N variantes diferentes |
-| `final_boss` | Vencer N outras variantes e depois o Expert Reverse no câmbio manual |
-| `check_percentage` | Completar X% dos seus checks |
-
-</details>
-
-<a name="pt-status"></a>
-
-### Status do projeto
-
-| Item | Status |
-|---|---|
-| APWorld (itens, locais, regras, opções, 7 metas, testes) | ✅ validado com stubs em 2.016 combinações de opções; a suíte oficial do Archipelago 0.6.4 roda no CI a cada push (job `apworld-tests`) |
-| Cliente AP (conexão, DataPackage, itens, checks, metas, dicas, reconexão, fila offline) | ✅ testado com servidor simulado |
-| Integração com o motor (memória, ponteiro da RAM, opções da sessão pelo `start`) | ✅ conferida com o jogo real em execução sem tela: o ponteiro da RAM só é válido depois do `main()` do motor (o cliente o relê a cada campo), a RAM está na ordem de bytes do jogo e os textos do próprio jogo aparecem nela; ⏳ ainda não conferida numa tela real |
-| Trava do Reverse (menus + opção do motor) | ✅ implementada e testada (simulação) |
-| Scanner, travas e detecção automática de corrida | ✅ testados em memória compartilhada simulada |
-| **Mapa de memória (`addresses.json`)** | [Mapa incluído para um jogador](docs/memory-mapping.md) na versão do jogo usada pelo cliente |
-| Checks de voltas e ultrapassagens | Voltas completas e ultrapassagens estimadas por ganhos de posição |
-| DeathLink | 💡 ideia futura |
-
-> [!NOTE]
-> **F9 → Connection** mostra os checks durante a corrida. Mapas salvos compatíveis têm prioridade sobre o mapa incluído.
-> Use **Manual** se precisar registrar uma corrida à mão.
->
-> A interface do cliente, as mensagens e a documentação em `docs/` estão em inglês.
-
-<a name="pt-comecando"></a>
-
-### Começando (desenvolvimento)
-
-Pré-requisitos: **Node.js 20+**, **Git**, **Python 3.12+** e o
-[Archipelago 0.6.x](https://github.com/ArchipelagoMW/Archipelago/releases).
-
-```bash
-# 1. Cliente
-cd client
-npm install
-npm run fetch-game     # baixa o jogo web (sem ROM) para client/game
-npm test               # testes das regras e do finder (sem o jogo)
-npm start              # abre o ScudRaceAP
-
-# 2. APWorld (na raiz do repositório)
-python tools/check_names.py      # garante nomes idênticos Python × JS
-python tools/build_apworld.py    # gera dist/scudrace.apworld
-```
-
-Instale o `.apworld` com duplo clique (ou copie para `Archipelago/custom_worlds`),
-gere o template do YAML no Launcher (*Generate Template Options*) ou use
-`examples/Scud Race Plus.yaml`.
-
-<details>
-<summary><b>Gerar o .exe</b></summary>
-<br>
-
-```bash
-cd client
-npm run dist           # client/dist/ScudRaceAP-<versão>-portable.exe e -setup.exe
-```
-
-O workflow `.github/workflows/build.yml` faz isso automaticamente no GitHub
-Actions; ao criar uma tag `v*`, ele publica o `.apworld` e os `.exe` na Release.
-
-</details>
-
-<details>
-<summary><b>Rodar os testes oficiais do APWorld</b></summary>
-<br>
-
-Copie `apworld/scudrace` para `worlds/scudrace` num clone do Archipelago e rode:
-
-```bash
-python -m pytest worlds/scudrace/test
-```
-
-O CI já roda esses testes a cada push (job `apworld-tests`).
-
-</details>
-
-<a name="pt-jogando"></a>
-
-### Jogando
-
-1. Abra o `ScudRaceAP.exe` e escolha seu `scudplus.zip` na página do jogo
-   (fica salvo só no seu PC).
-2. Pressione **F9**, informe servidor, slot e senha e clique em **Connect** —
-   antes de iniciar uma sessão de Single Player.
-3. Jogue! Os desbloqueios aparecem no topo da tela.
-
-<details>
-<summary><b>Variáveis de ambiente úteis</b></summary>
-<br>
-
-| Variável | Função |
-|---|---|
-| `SCUDAP_PORT` | Porta do servidor local (padrão 47811) |
-| `SCUDAP_UNSAFE_WEBGPU=1` | Para GPUs fora da lista do Chromium |
-
-</details>
-
-<a name="pt-contribuindo"></a>
-
-### Contribuindo com o mapa de memória
-
-Siga o [guia](docs/memory-mapping.md): o **Guided finder** (F9 → Memory) acha cada
-campo a partir de algumas capturas do jogo em estados conhecidos (sem varredura
-manual); depois exporte o `addresses.json` pela aba **Memory** e abra um Pull
-Request substituindo `client/src/overlay/addresses.json`. Informe o `gameRef`
-(commit do jogo) usado.
-
-<a name="pt-licencas"></a>
-
-### Licenças
-
-Código deste repositório: MIT ([`LICENSE`](LICENSE)). O jogo web embutido no
-`.exe` é Apache-2.0 e mantém seus arquivos `LICENSE`/`NOTICE` — veja
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-
-<p align="right"><a href="#top">↑ Voltar ao topo</a></p>

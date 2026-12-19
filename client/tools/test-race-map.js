@@ -125,6 +125,52 @@ assert.deepEqual(checks, [
 ]);
 console.log('ok: bundled RAM map to LocationChecks, including time up and both finish transitions');
 
+// Cumulative seeds use the thresholds supplied by the APWorld.
+const slotData = {
+  courses: D.COURSES, starting_course: 'Beginner (Day)', starting_car: 'Porsche 911 GT2',
+  starting_transmission: 'Automatic', overtake_milestones: [20, 40, 60], lap_milestones: [5, 10],
+};
+function connect(seed, slot = 1, checked = []) {
+  checks.length = 0;
+  client.roomInfo.seed_name = seed;
+  client.on_Connected({ slot, team: 0, slot_data: slotData, checked_locations: checked,
+    missing_locations: Object.values(ids).filter(id => !checked.includes(id)) });
+  client.on_ReceivedItems({ index: 0, items: [] });
+}
+ram[0x10faa4] = 0;
+ram[0x104f47] = 4;
+connect('season');
+sample(17, 39, 0);
+sample(21, 39, 0);
+sample(21, 25, 3);
+sample(26, 0, 0);
+assert.deepEqual(checks, []);
+sample(17, 39, 0);
+sample(21, 39, 0);
+sample(21, 33, 2);
+assert.deepEqual(checks, [D.locOvertakes(20), D.locLaps(5)]);
+connect('season', 1, checks.map(name => ids[name]));
+sample(21, 33, 2);
+assert.match(game.raceStatus(), /20 total .*5 total/);
+sample(21, 4, 3); // currently fifth, no placement until the finish
+assert.deepEqual(checks, [D.locOvertakes(40)]);
+sample(23, 7, 4, 7);
+sample(23, 7, 4, 7);
+sample(23, 7, 4, 7);
+assert.deepEqual(checks.slice(1), [D.locFinish('Beginner (Day)'), ...[20, 15, 10].map(n => D.locTop('Beginner (Day)', n))]);
+connect('season', 2);
+assert.match(game.raceStatus(), /0 total .*0 total/);
+connect('other');
+sample(21, 39, 0);
+sample(21, 0, 5);
+sample(23, 0, 6, 0);
+sample(23, 0, 6, 0);
+sample(23, 0, 6, 0);
+assert.match(game.raceStatus(), /39 total .*6 total/);
+assert.deepEqual(checks, [D.locOvertakes(20), D.locLaps(5), D.locFinish('Beginner (Day)'),
+  ...[20, 15, 10, 5, 3].map(n => D.locTop('Beginner (Day)', n)), D.locFirst('Beginner (Day)')]);
+console.log('ok: cumulative thresholds, time up, reconnect, slot isolation and finish-only positions');
+
 async function testSavedMaps() {
   await game.ready;
   let saved = { ...map, version: 2, fields: {} };

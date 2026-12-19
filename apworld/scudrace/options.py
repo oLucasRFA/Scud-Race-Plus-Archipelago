@@ -176,13 +176,45 @@ class TransmissionChecks(DefaultOnToggle):
     display_name = "Transmission Checks"
 
 class OvertakeChecks(DefaultOnToggle):
-    """Add checks for passing 1 through 7 opponents in a race."""
+    """Count overtakes across races for this seed and slot."""
     display_name = "Overtake Checks"
 
 
 class LapChecks(DefaultOnToggle):
-    """Add checks for completing 1 through 5 laps in a race."""
+    """Count completed laps across races for this seed and slot."""
     display_name = "Lap Checks"
+
+
+class OvertakeInterval(Range):
+    """Number of 20-car blocks per check. Use 1 for every 20 cars or 2 for every 40."""
+    display_name = "Overtake Interval (20-car blocks)"
+    range_start = 1
+    range_end = 50
+    default = 1
+
+
+class OvertakeLimit(Range):
+    """Generate overtake milestones up to this many cars."""
+    display_name = "Overtake Limit"
+    range_start = 20
+    range_end = 1000
+    default = 1000
+
+
+class LapInterval(Range):
+    """Number of five-lap blocks per check. Use 1 for every 5 laps or 2 for every 10."""
+    display_name = "Lap Interval (5-lap blocks)"
+    range_start = 1
+    range_end = 100
+    default = 1
+
+
+class LapLimit(Range):
+    """Generate lap milestones up to this many completed laps."""
+    display_name = "Lap Limit"
+    range_start = 5
+    range_end = 500
+    default = 500
 
 
 class ScudCoinPercentage(Range):
@@ -223,5 +255,9 @@ class ScudRaceOptions(PerGameCommonOptions):
     transmission_checks: TransmissionChecks
     overtake_checks: OvertakeChecks
     lap_checks: LapChecks
+    overtake_interval: OvertakeInterval
+    overtake_limit: OvertakeLimit
+    lap_interval: LapInterval
+    lap_limit: LapLimit
     scud_coin_percentage: ScudCoinPercentage
     coins_per_hint: CoinsPerHint

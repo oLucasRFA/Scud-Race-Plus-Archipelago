@@ -15,16 +15,38 @@ Single Player menu): the client only allows it once you own a Reverse item.
 
 ## What counts as a location check?
 
-For every enabled course variant (e.g. `Medium`, `Medium Reverse`):
+Each enabled course and direction has its own **Finish the Race**, **Top 20**,
+**Top 15**, **Top 10**, **Top 5**, **Top 3** and **1st Place** checks.
+Only the final position counts. Finishing eighth earns Top 20, Top 15 and
+Top 10 even if you reached fifth earlier. A win earns every remaining
+placement for that variant. Time up earns no finish or placement checks.
 
-- `<variant>: Finish the Race`
-- `<variant>: Top 3`
-- `<variant>: 1st Place`
+**Overtakes and completed laps** accumulate across eligible races, even
+when time runs out. The client sends checks during play and stores partial
+totals locally per seed, team and slot. The next target appears under
+**F9 → Connection**. A new computer can recover checked milestones from
+the server, but progress between milestones stays on the original device.
+Overtakes are estimated from gains in rank. Passing the same car again
+counts again. Changes between samples can be missed.
 
-Optionally (`car_checks`): `Finish a Race with <car>` or `<variant>: Finish with <car>`.
+Use these defaults under the game name in your player YAML.
 
-Optionally (`transmission_checks`, on by default): `Finish a Race with Automatic Transmission`
-and `Finish a Race with Manual Transmission`.
+```yaml
+Scud Race Plus:
+  overtake_checks: true
+  overtake_interval: 1  # 20 cars per block
+  overtake_limit: 1000
+  lap_checks: true
+  lap_interval: 1       # 5 laps per block
+  lap_limit: 500
+```
+
+With the defaults there are 50 overtake checks and 100 lap checks.
+An interval of 2 gives checks every 40 cars or 10 laps. Only complete
+intervals at or below the limit generate checks. Set each interval low
+enough to fit at least once under its limit. Generate a new seed with the
+0.6.0 APWorld to use these options. Older seeds retain their original
+checks. Optional vehicle and transmission checks still require a finish.
 
 ## What are Scud Coins?
 

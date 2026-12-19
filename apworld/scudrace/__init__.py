@@ -3,7 +3,7 @@ Scud Race Plus — APWorld for Archipelago.
 
 Items    : courses, Reverse mode, GT cars, hidden vehicles, transmissions,
            Trophy Pieces (trophy_hunt goal) and filler (Scud Coins = hints).
-Locations: finish / Top 3 / 1st place on each course variant, plus optional
+Locations: course positions, finishes, cumulative overtakes and laps, plus optional
            per-car and per-transmission checks.
 Client   : the desktop app (Electron) in this repository, which embeds the
            recompiled web version of the game and talks to the Archipelago server.
@@ -21,12 +21,12 @@ from .data import (
     COURSES, FILLER_ITEMS, FINAL_BOSS_TRANSMISSION, GAME_NAME, GT_CARS, HIDDEN_VEHICLES,
     ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
     SUPER_BEGINNER, TRANSMISSIONS, TROPHY_PIECE, VICTORY_ITEM, car_item, cars_allowed_on,
-    course_item, loc_car_any, loc_car_course, loc_finish, loc_first, loc_top3,
+    course_item, loc_car_any, loc_car_course, loc_finish, loc_first, loc_top,
     loc_transmission, loc_overtakes, loc_laps, reverse_item, transmission_item, variant_name,
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "0.5.2"
+WORLD_VERSION = "0.6.0"
 
 Rule = Callable[[CollectionState], bool]
 
@@ -269,6 +269,14 @@ class ScudRaceWorld(World):
         # Remember the entrance rule of the region (all regions hang off Menu).
         self.tracked_locations.append((loc, self._entrance_rules.get(region.name)))
 
+    def _overtakes(self) -> range:
+        step = 20 * self.options.overtake_interval.value
+        return range(step, self.options.overtake_limit.value + 1, step)
+
+    def _laps(self) -> range:
+        step = 5 * self.options.lap_interval.value
+        return range(step, self.options.lap_limit.value + 1, step)
+
     def create_regions(self) -> None:
         menu = Region("Menu", self.player, self.multiworld)
         self.multiworld.regions.append(menu)
@@ -287,7 +295,8 @@ class ScudRaceWorld(World):
             menu.connect(region, f"Select {vname}", drive_rule)
 
             self._add_location(region, loc_finish(vname))
-            self._add_location(region, loc_top3(vname))
+            for rank in (20, 15, 10, 5, 3):
+                self._add_location(region, loc_top(vname, rank))
             self._add_location(region, loc_first(vname))
 
             if per_course_and_car:
@@ -318,12 +327,12 @@ class ScudRaceWorld(World):
                 self._add_location(menu, loc_transmission(t),
                                    lambda state, i=item: state.has(i, self.player))
 
-        # Progress milestones are checked globally and earned during an individual race.
+        # Use the same thresholds for the location pool and the connected client.
         if self.options.overtake_checks.value:
-            for count in range(1, 8):
+            for count in self._overtakes():
                 self._add_location(menu, loc_overtakes(count))
         if self.options.lap_checks.value:
-            for count in range(1, 6):
+            for count in self._laps():
                 self._add_location(menu, loc_laps(count))
 
         # Victory event
@@ -430,6 +439,8 @@ class ScudRaceWorld(World):
                                    and bool(self.options.transmission_checks.value),
             "overtake_checks": bool(self.options.overtake_checks.value),
             "lap_checks": bool(self.options.lap_checks.value),
+            "overtake_milestones": list(self._overtakes()) if self.options.overtake_checks.value else [],
+            "lap_milestones": list(self._laps()) if self.options.lap_checks.value else [],
             "coins_per_hint": self.options.coins_per_hint.value,
             "hint_targets": self._hint_targets(),
         }

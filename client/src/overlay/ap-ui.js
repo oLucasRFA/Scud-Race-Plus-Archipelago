@@ -4,9 +4,8 @@
  * F9 opens/closes the panel. Tabs:
  *   Connection · server/slot/password, status, goal progress
  *   Items      · Scud Coins (hints) and what is unlocked/locked
- *   Manual     · report a race by hand (while memory is not mapped)
+ *   Manual     · report a race by hand (fallback)
  *   Log        · server messages + chat
- *   Memory     · engine diagnostics, scanner and address mapping (developer tool)
  *
  * The Shadow DOM isolates our styles from the game's CSS and vice versa.
  */
@@ -17,29 +16,8 @@
   const ScudAP = window.ScudAP;
   const client = ScudAP.client;
   const game = ScudAP.game;
-  const mem = ScudAP.mem;
   const LS = window.localStorage;
 
-  // Tooltips for each memory field (shown in the Memory tab).
-  const FIELD_HELP = {
-    courseCursor: 'Index of the highlighted course on the selection screen',
-    carCursor: 'Index of the highlighted car on the selection screen',
-    carVariant: 'Optional: hidden vehicle flag (Start held)',
-    transmissionCursor: 'Highlighted transmission (Automatic/Manual) on the selection screen',
-    selecting: 'Selection menu active (cursor locks enabled)',
-    inRace: '≠ 0 while the race is running',
-    finishedFlag: '≠ 0 when the player crosses the line on the final lap',
-    finishPosition: "Player's final position",
-    currentPosition: 'Live rank among up to 40 cars',
-    overtakeCounter: 'Optional cumulative pass count',
-    currentLap: 'Lap index (zero-based in the bundled map)',
-  };
-  const FIELDS = Object.keys(FIELD_HELP);
-  const TYPES = ['u8', 'u16be', 'u16le', 'u32be', 'u32le', 'i8', 'i16be', 'i16le', 'i32be', 'i32le', 'f32be', 'f32le'];
-
-  // ---------------------------------------------------------------------------
-  // Structure
-  // ---------------------------------------------------------------------------
   const host = document.createElement('div');
   host.id = 'scudap-host';
   const root = host.attachShadow({ mode: 'open' });
@@ -102,7 +80,6 @@
     <button type="button" data-tab="items">Items</button>
     <button type="button" data-tab="manual">Manual</button>
     <button type="button" data-tab="log">Log</button>
-    <button type="button" data-tab="mem">Memory</button>
   </nav>
 
   <div class="tab active" data-tab="conn">
@@ -129,7 +106,7 @@
   </div>
 
   <div class="tab" data-tab="manual">
-    <p class="muted">Use this while automatic detection (memory mode) is not configured.
+    <p class="muted">Use this if automatic detection missed your finish.
       Honour system: only report races you actually finished.</p>
     <label for="mVariant">Course</label><select id="mVariant"></select>
     <label for="mCar">Vehicle</label><select id="mCar"></select>
@@ -145,56 +122,6 @@
       <button class="btn small" id="sayBtn" type="button" style="flex:0 0 auto">Send</button></div>
   </div>
 
-  <div class="tab" data-tab="mem">
-    <h4>Engine</h4><div id="engineInfo" class="muted">—</div>
-    <div id="memStatus" class="muted"></div>
-    <h4>Mapped fields</h4><table id="fieldTable"></table>
-
-    <h4>Guided finder</h4>
-    <div class="muted" id="gfHint"></div>
-    <select id="gfTarget" aria-label="What to find" style="margin-top:6px"></select>
-    <div class="row" style="margin-top:6px"><select id="gfOption" aria-label="Option on screen right now"></select>
-      <button class="btn small" id="gfCapture" type="button" style="flex:0 0 auto">Capture</button>
-      <button class="btn small sec" id="gfUndo" type="button" style="flex:0 0 auto">Undo</button>
-      <button class="btn small sec" id="gfReset" type="button" style="flex:0 0 auto">Clear saved</button></div>
-    <div id="gfInfo" class="muted" aria-live="polite" style="margin-top:6px"></div>
-    <table id="gfResults"></table>
-    <h4>Map values</h4>
-    <div class="muted">On the selection screen, highlight a course/car/transmission and assign the current value.</div>
-    <div class="row"><span>Course = <code id="curCourseVal">?</code></span><select id="mapCourseSel"></select>
-      <button class="btn small" id="mapCourseBtn" type="button" style="flex:0 0 auto">Map</button></div>
-    <div class="row" style="margin-top:4px"><span>Car = <code id="curCarVal">?</code></span><select id="mapCarSel"></select>
-      <button class="btn small" id="mapCarBtn" type="button" style="flex:0 0 auto">Map</button></div>
-    <div class="row" style="margin-top:4px"><span>Transmission = <code id="curTransVal">?</code></span><select id="mapTransSel"></select>
-      <button class="btn small" id="mapTransBtn" type="button" style="flex:0 0 auto">Map</button></div>
-    <div class="muted" id="mapsInfo"></div>
-
-    <h4>Scanner</h4>
-    <div class="grid3">
-      <select id="scRegion" aria-label="Region"><option value="ram">Arcade RAM</option><option value="heap">Whole heap</option></select>
-      <select id="scType" aria-label="Type"></select>
-      <input id="scValue" placeholder="value, e.g. 2" aria-label="Value">
-      <input id="scStart" placeholder="start (hex)" aria-label="Start">
-      <input id="scEnd" placeholder="end (hex)" aria-label="End">
-      <button class="btn small" id="scFirst" type="button">New scan =</button>
-      <button class="btn small sec" id="scSnap" type="button">Snapshot</button>
-      <button class="btn small sec" id="scReset" type="button">Reset</button>
-      <button class="btn small sec" data-next="eq" type="button">= value</button>
-      <button class="btn small sec" data-next="neq" type="button">≠ value</button>
-      <button class="btn small sec" data-next="changed" type="button">changed</button>
-      <button class="btn small sec" data-next="unchanged" type="button">unchanged</button>
-      <button class="btn small sec" data-next="inc" type="button">increased</button>
-      <button class="btn small sec" data-next="dec" type="button">decreased</button>
-    </div>
-    <div id="scInfo" class="muted" aria-live="polite" style="margin-top:6px"></div>
-    <table id="scResults"></table>
-
-    <h4>Addresses file</h4>
-    <div class="row"><button class="btn small" id="addrSave" type="button">Save</button>
-      <button class="btn small sec" id="addrExport" type="button">Export</button>
-      <button class="btn small sec" id="addrImport" type="button">Import</button></div>
-    <textarea id="addrText" rows="4" placeholder="Paste an addresses.json here and click Import" style="margin-top:6px"></textarea>
-  </div>
 </section>`;
 
   // Small helpers
@@ -202,23 +129,6 @@
   const panel = root.querySelector('.panel');
   const toastsEl = root.querySelector('.toasts');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const hex = (n) => `0x${Number(n).toString(16).toUpperCase()}`;
-  /** Parses decimal or 0x-prefixed numbers; undefined if empty/invalid. */
-  const parseNum = (s) => {
-    const t = String(s || '').trim();
-    if (!t) return undefined;
-    const n = /^0x/i.test(t) ? parseInt(t, 16) : Number(t);
-    return Number.isFinite(n) ? n : undefined;
-  };
-  /** Parses a hex offset (with or without 0x); undefined if empty/invalid. */
-  const parseHex = (s) => {
-    const t = String(s || '').trim();
-    if (!t) return undefined;
-    const n = parseInt(t.replace(/^0x/i, ''), 16);
-    return Number.isFinite(n) && n >= 0 ? n : undefined;
-  };
-  $('scType').innerHTML = TYPES.map((t) => `<option>${t}</option>`).join('');
-
   function mount() { (document.body || document.documentElement).appendChild(host); }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 
@@ -254,14 +164,11 @@
       box.textContent = logLines.join('\n');
       if (atBottom) box.scrollTop = box.scrollHeight; // auto-scroll only if already at the bottom
     },
-    /** True when the Memory tab is visible (enables live polling). */
-    wantsLive: () => panel.classList.contains('open') && activeTab === 'mem',
     refresh() {
       renderHeader();
       renderConn();
       renderItems();
       renderManualOptions();
-      renderMemStatic();
     },
   };
   ScudAP.ui = ui;
@@ -454,284 +361,6 @@
   $('sayBtn').addEventListener('click', doSay);
 
   // ---------------------------------------------------------------------------
-  // Memory: engine diagnostics, fields, value mapping, scanner
-  // ---------------------------------------------------------------------------
-  let lastResults = [];
-  const fieldDesc = (f) => (f ? `<code>${esc(f.base)}+${hex(f.offset)} ${esc(f.type)}${f.activeValues ? ' in [' + f.activeValues.join(', ') + ']' : ''}</code>` : '<span class="muted">—</span>');
-
-  /** Renders the static parts of the Memory tab (fields and value maps). */
-  function renderMemStatic() {
-    if (activeTab !== 'mem' || !game.addresses) return;
-    const a = game.addresses;
-    $('fieldTable').innerHTML = `<tr><th>Field</th><th>Address</th><th>Value</th><th></th></tr>` + FIELDS.map((name) => `
-      <tr title="${esc(FIELD_HELP[name])}"><td>${name}</td><td>${fieldDesc(a.fields[name])}</td>
-      <td><code data-live="${name}">?</code></td>
-      <td>${a.fields[name] ? `<button class="btn small sec" type="button" data-clear="${name}">clear</button>` : ''}</td></tr>`).join('');
-    fillSelect($('mapCourseSel'), D.COURSES, (c) => c);
-    fillSelect($('mapCarSel'), D.GT_CARS.concat(D.HIDDEN_VEHICLES), (c) => c);
-    fillSelect($('mapTransSel'), D.TRANSMISSIONS, (t) => t);
-    const fmt = (obj) => Object.entries(obj).map(([k, v]) => `${esc(k)}→${esc(v)}`).join(', ') || '—';
-    $('mapsInfo').innerHTML = `Courses: ${fmt(a.courseValues)}<br>Cars: ${fmt(a.carValues)}<br>Transmissions: ${fmt(a.transmissionValues)}`;
-    $('memStatus').innerHTML = `Addresses: ${esc(game.addressesSource)} · reference game build <code>${esc(a.gameRef || '?')}</code>
-      ${game.memoryError ? `<br><span class="bad">${esc(game.memoryError)}</span>` : ''}`;
-  }
-
-  /** Live values and engine diagnostics (4×/s) while the Memory tab is open. */
-  function renderLive() {
-    if (!ui.wantsLive() || !game.addresses) return;
-    const info = mem.info();
-    if (!info.ready) {
-      $('engineInfo').innerHTML = '<span class="warn">Engine memory not captured yet: load the ROM and start a session.</span>';
-    } else {
-      const p = mem.phase(), env = info.env || {};
-      const phaseText = p ? (p.valid ? `valid · phase ${p.phase} · racing ${p.racing} · attract byte ${p.attractByte}` : 'not reported (0)') : '—';
-      $('engineInfo').innerHTML = `RAM at <code>${hex(info.ram)}</code> · ${(info.ramSize / 1048576).toFixed(1)} MiB scanned (assumed 8 MiB) · heap ${(info.heapSize / 1048576).toFixed(0)} MiB<br>
-        Field counter: <code>${p ? p.field : '?'}</code> · session: ${env.DAYTO_REVERSE === undefined ? 'not started' : `reverse=${esc(env.DAYTO_REVERSE)}, secret cars=${esc(env.DAYTO_SECRET_CARS)}`}<br>
-        Link phase (ctl 20): ${phaseText}<br>
-        Engine "racing" reports: ${info.racingEvents ? `${info.racingEvents} (last: ${info.racing ? 'racing' : 'not racing'})` : 'none yet'}`;
-    }
-    root.querySelectorAll('[data-live]').forEach((el) => {
-      const v = game.live[el.dataset.live];
-      el.textContent = v === undefined || v === null ? '?' : String(v);
-    });
-    $('curCourseVal').textContent = game.live.courseCursor ?? '?';
-    const carKey = game.addresses.fields.carVariant ? `${game.live.carCursor}:${game.live.carVariant}` : game.live.carCursor;
-    $('curCarVal').textContent = carKey ?? '?';
-    $('curTransVal').textContent = game.live.transmissionCursor ?? '?';
-  }
-  setInterval(renderLive, 250);
-
-  $('fieldTable').addEventListener('click', (e) => {
-    const name = e.target.dataset && e.target.dataset.clear;
-    if (!name) return;
-    game.addresses.fields[name] = null;
-    renderMemStatic();
-  });
-
-  function mapValue(fieldName, sel, target, key) {
-    const v = game.live[fieldName];
-    if (v === undefined || v === null) { ui.toast(`Map the ${fieldName} field first.`, 'warn'); return; }
-    game.addresses[target][key ? key(v) : String(v)] = sel.value;
-    renderMemStatic();
-  }
-  $('mapCourseBtn').addEventListener('click', () => mapValue('courseCursor', $('mapCourseSel'), 'courseValues'));
-  $('mapCarBtn').addEventListener('click', () => mapValue('carCursor', $('mapCarSel'), 'carValues',
-    (v) => (game.addresses.fields.carVariant ? `${v}:${game.live.carVariant}` : String(v))));
-  $('mapTransBtn').addEventListener('click', () => mapValue('transmissionCursor', $('mapTransSel'), 'transmissionValues'));
-
-  // --- Guided finder (ap-finder.js) ---
-  // Put the game in a known state, say which one, press Capture. The finder keeps
-  // only the RAM bytes that behave like the field. "Use" maps it and saves.
-  const finder = ScudAP.finder;
-  let gfRows = [];
-  const gfTestStep = {};
-
-  async function gfSelectTarget() {
-    const key = $('gfTarget').value;
-    const t = finder.TARGETS[key];
-    ['gfCapture', 'gfUndo', 'gfReset', 'gfTarget'].forEach((id) => { $(id).disabled = true; });
-    $('gfInfo').textContent = 'Loading saved captures…';
-    $('gfOption').innerHTML = t.options.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('');
-    $('gfHint').textContent = t.hint;
-    try {
-      if (game.ready) await game.ready;
-      if (window.navigator.storage && window.navigator.storage.persist) {
-        try { await window.navigator.storage.persist(); } catch (_) { /* Chromium may deny persistent quota. */ }
-      }
-      await finder.begin(key);
-      gfRender();
-    } catch (e) {
-      $('gfInfo').textContent = `Could not restore saved captures: ${e.message}. Existing data was not intentionally cleared.`;
-      ui.toast(e.message, 'warn');
-    } finally {
-      ['gfCapture', 'gfUndo', 'gfReset', 'gfTarget'].forEach((id) => { $(id).disabled = false; });
-    }
-  }
-
-  function gfRender() {
-    const s = finder.session;
-    if (!s) return;
-    const t = s.target, r = s.last, counts = finder.counts();
-    if (s.loading) { $('gfInfo').textContent = 'Loading saved captures…'; return; }
-    const captured = Object.keys(counts).map(Number).sort((a, b) => a - b).map((g) => `${esc(t.options[g])} ×${counts[g]}`).join(' · ');
-    let msg = `Captured: ${captured || 'nothing yet'}. Saved automatically on this computer.`;
-    if (!r) {
-      msg += ` Capture at least ${t.min} different options.`;
-    } else if (r.needMore) {
-      msg += ` Capture ${r.needMore} more different option${r.needMore > 1 ? 's' : ''}.`;
-    } else {
-      msg += ` <b>${r.total}</b> byte${r.total === 1 ? '' : 's'} match${r.truncated ? ' (list truncated)' : ''}.`;
-      if (r.total === 0) msg += ' <span class="warn">None: check that each name matched the game and nothing moved during Capture. Clear saved captures and try again.</span>';
-      else if (!r.hasRepeat) msg += ' <span class="warn">Capture one option a second time to rule out timers.</span>';
-      else if (r.total > 8) msg += ' Capture more options to narrow it down.';
-      msg += `<br>Values follow the order: ${r.groups.map((g) => esc(t.options[g])).join(' · ')}.`;
-    }
-    $('gfInfo').innerHTML = msg;
-    gfRows = r && !r.needMore ? r.candidates.slice(0, 15) : [];
-    $('gfResults').innerHTML = gfRows.length
-      ? `<tr><th>Offset</th><th>Values</th><th>Live</th><th></th></tr>` + gfRows.map((c, i) => `
-        <tr><td><code>${hex(c.off)}</code>${c.copies ? `<br><span class="muted">+${c.copies} copies</span>` : ''}</td>
-        <td>${c.vals.join(' · ')}</td><td><code data-gf-live="${i}">?</code>${c.tested === 'kept' ? '<br><span class="muted">stays when written</span>' : c.tested === 'reverted' ? '<br><span class="warn">game overwrites it</span>' : ''}</td>
-        <td class="row"><button class="btn small" type="button" data-gf-use="${i}" style="flex:0 0 auto">Use</button>
-        ${t.kind === 'values' ? `<button class="btn small sec" type="button" data-gf-test="${i}" style="flex:0 0 auto" title="Writes the next option's value there: the on-screen highlight should move">Test</button>` : ''}</td></tr>`).join('')
-      : '';
-  }
-
-  /** Live value of each listed candidate, with the option it corresponds to. */
-  function gfLive() {
-    if (!ui.wantsLive() || !mem.ready() || !gfRows.length) return;
-    const t = finder.session.target, groups = finder.session.last.groups;
-    root.querySelectorAll('[data-gf-live]').forEach((el) => {
-      const c = gfRows[Number(el.dataset.gfLive)];
-      if (!c) return;
-      try {
-        const v = mem.read('ram', c.off, 'u8'), k = c.vals.indexOf(v);
-        el.textContent = k >= 0 ? `${v} (${t.options[groups[k]]})` : String(v);
-      } catch (_) { el.textContent = '?'; }
-    });
-  }
-  setInterval(gfLive, 250);
-
-  $('gfTarget').innerHTML = Object.entries(finder.TARGETS).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('');
-  $('gfTarget').addEventListener('change', () => { gfSelectTarget(); });
-  $('gfReset').addEventListener('click', async () => {
-    const btn = $('gfReset'); btn.disabled = true;
-    try { await finder.reset(); gfRender(); ui.toast('Captures for this field were cleared.', 'info'); }
-    catch (e) { ui.toast(`Could not clear captures: ${e.message}`, 'warn'); }
-    finally { btn.disabled = false; }
-  });
-  $('gfUndo').addEventListener('click', async () => {
-    const btn = $('gfUndo'); btn.disabled = true;
-    try { await finder.undo(); gfRender(); }
-    catch (e) { ui.toast(`Undo could not be saved: ${e.message}`, 'warn'); }
-    finally { btn.disabled = false; }
-  });
-  $('gfCapture').addEventListener('click', async () => {
-    const btn = $('gfCapture'), label = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Keep still…';
-    $('gfTarget').disabled = true;
-    try { await finder.capture(Number($('gfOption').value)); gfRender(); }
-    catch (e) { ui.toast(e.message, 'warn'); }
-    finally { btn.disabled = false; btn.textContent = label; $('gfTarget').disabled = false; }
-  });
-  $('gfResults').addEventListener('click', async (e) => {
-    const d = e.target.dataset || {};
-    if (d.gfTest !== undefined) {
-      const i = Number(d.gfTest), c = gfRows[i];
-      gfTestStep[i] = ((gfTestStep[i] ?? -1) + 1) % c.vals.length;
-      try {
-        const w = await finder.testWrite(c, gfTestStep[i]);
-        ui.toast(w.kept
-          ? `Wrote ${w.value} (${w.option}) at ${hex(c.off)} and it stayed. Did the highlight on the screen move? If not, this byte is not what the game reads.`
-          : `Wrote ${w.value} (${w.option}) at ${hex(c.off)} but the game put ${w.after} back: it is a copy the game recomputes. Try another candidate.`, w.kept ? 'info' : 'warn');
-        gfRender();
-      } catch (err) { ui.toast(err.message, 'warn'); }
-    } else if (d.gfUse !== undefined) {
-      const c = gfRows[Number(d.gfUse)];
-      const notes = finder.use(c, game);
-      if (c.tested === 'reverted') notes.push('Test showed the game overwrites this byte: locks written there will not hold. Prefer a candidate that "stays when written".');
-      renderMemStatic();
-      try { await game.saveAddresses(); ui.toast(`${finder.session.target.field} = ram+${hex(c.off)} (u8). Mapped and saved.`, 'success'); renderConn(); }
-      catch (err) { ui.toast(`Mapped, but saving failed: ${err.message}. Click Save.`, 'warn'); }
-      notes.forEach((n) => ui.toast(n, 'warn'));
-    }
-  });
-  gfSelectTarget();
-
-  // --- Scanner (runs on the page thread: large scans take a moment) ---
-  function scanArgs() {
-    return {
-      base: $('scRegion').value,
-      type: $('scType').value,
-      value: parseNum($('scValue').value),
-      start: parseHex($('scStart').value) || 0,
-      end: parseHex($('scEnd').value),
-    };
-  }
-  function runScan(op, args) {
-    if (!mem.ready()) {
-    const i = mem.info();
-    ui.toast(i.ready
-       ? 'Arcade RAM pointer not reported yet (0x0). Start a session (ENTER ARCADE) and wait for the first field.'
-      : 'Engine memory not available yet. Load the ROM and start a session.', 'warn');
-    return;
-    }
-    $('scInfo').textContent = 'scanning…';
-    const buttons = root.querySelectorAll('[data-tab="mem"] button');
-    buttons.forEach((b) => { b.disabled = true; });
-    setTimeout(() => { // let the "scanning…" text paint first
-      try {
-        const r = mem[op](args);
-        if (r === true) { lastResults = []; $('scInfo').textContent = 'scan reset'; renderResults(); return; }
-        lastResults = r.sample || [];
-        $('scInfo').textContent = r.snapshot
-          ? `snapshot saved (${r.count.toLocaleString()} positions). Change something in the game, then filter.`
-          : `${r.count.toLocaleString()} candidate(s)${r.count > lastResults.length ? ` — showing ${lastResults.length}` : ''}`;
-        renderResults();
-      } catch (e) {
-        $('scInfo').innerHTML = `<span class="bad">${esc(e.message)}</span>`;
-      } finally {
-        buttons.forEach((b) => { b.disabled = false; });
-      }
-    }, 20);
-  }
-  function renderResults() {
-    const opts = FIELDS.map((f) => `<option>${f}</option>`).join('');
-    $('scResults').innerHTML = lastResults.length
-      ? `<tr><th>Offset</th><th>Value</th><th>Before</th><th>Assign to</th></tr>` + lastResults.map((r, i) => `
-        <tr><td><code>${hex(r.off)}</code></td><td>${r.value}</td><td class="muted">${r.prev}</td>
-        <td class="row"><select data-assign-sel="${i}" aria-label="Field">${opts}</select>
-        <button class="btn small" type="button" data-assign="${i}" style="flex:0 0 auto">ok</button></td></tr>`).join('')
-      : '';
-  }
-  // Assign a scan result to a field.
-  $('scResults').addEventListener('click', (e) => {
-    const i = e.target.dataset && e.target.dataset.assign;
-    if (i === undefined) return;
-    const r = lastResults[Number(i)];
-    const name = root.querySelector(`[data-assign-sel="${i}"]`).value;
-    game.addresses.fields[name] = { base: $('scRegion').value, offset: r.off, type: $('scType').value };
-    ui.toast(`Field ${name} = ${$('scRegion').value}+${hex(r.off)} (${$('scType').value}). Remember to Save.`, 'success');
-    renderMemStatic();
-  });
-
-  $('scFirst').addEventListener('click', () => {
-    const a = scanArgs();
-    if (a.value === undefined) { ui.toast('Enter a value.', 'warn'); return; }
-    runScan('scanFirst', a);
-  });
-  $('scSnap').addEventListener('click', () => runScan('scanSnapshot', scanArgs()));
-  $('scReset').addEventListener('click', () => runScan('scanReset', {}));
-  root.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', () => {
-    const mode = b.dataset.next;
-    const value = parseNum($('scValue').value);
-    if ((mode === 'eq' || mode === 'neq') && value === undefined) { ui.toast('Enter a value.', 'warn'); return; }
-    runScan('scanNext', { mode, value });
-  }));
-
-  // --- Addresses file ---
-  $('addrSave').addEventListener('click', async () => {
-    try { await game.saveAddresses(); ui.toast('addresses.json saved.', 'success'); renderMemStatic(); renderConn(); }
-    catch (e) { ui.toast(`Save failed: ${e.message}`, 'warn'); }
-  });
-  $('addrExport').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(game.addresses, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'addresses.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  });
-  $('addrImport').addEventListener('click', () => {
-    try {
-      const obj = JSON.parse($('addrText').value);
-      if (!obj.fields) throw new Error('missing "fields"');
-      game.addresses = game.normalizeAddresses(obj);
-      ui.toast('Imported. Click Save to persist it.', 'success');
-      renderMemStatic();
-    } catch (e) { ui.toast(`Invalid JSON: ${e.message}`, 'warn'); }
-  });
-
   // First render
   Promise.resolve(game.ready).then(() => ui.refresh());
   ui.log('Archipelago layer loaded. Press F9 to open the panel.');

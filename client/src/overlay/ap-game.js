@@ -255,7 +255,9 @@
     if (!(pos >= 1 && pos <= 40)) return fail(`Invalid position: ${position}`);
 
     const names = [D.locFinish(variant)];
-    if (pos <= 3) names.push(D.locTop3(variant));
+    for (const rank of cumulative() ? [20, 15, 10, 5, 3] : [3]) {
+      if (pos <= rank) names.push(D.locTop(variant, rank));
+    }
     if (pos === 1) names.push(D.locFirst(variant));
     if (sd().car_checks === 'per_car') names.push(D.locCarAny(car));
     if (sd().car_checks === 'per_course_and_car') names.push(D.locCarCourse(variant, car));
@@ -542,7 +544,7 @@
       const blocked = reasons.join(', ');
       game.race = { variant, car, transmission, valid, blocked, finishedSeen: finished, pending: null,
         lastPosition: null, lastOvertakeCounter: null, overtakes: 0, lastLap: null, completedLaps: 0,
-        reportedOvertakes: new Set(), reportedLaps: new Set() };
+      };
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
       if (!valid && client.isConnected) {
         log(`Checks blocked: ${blocked}`);
@@ -571,25 +573,40 @@
     return match ? Number(match[1]) : null;
   }
 
-  function sendRaceMilestone(kind, count, race) {
-    const enabled = kind === 'overtakes' ? sd().overtake_checks !== false : sd().lap_checks !== false;
-    if (!enabled || !Number.isInteger(count) || count < 1) return;
-    const reported = kind === 'overtakes' ? race.reportedOvertakes : race.reportedLaps;
-    const max = kind === 'overtakes' ? 7 : 5;
-    const makeName = kind === 'overtakes' ? D.locOvertakes : D.locLaps;
-    for (let n = 1; n <= Math.min(count, max); n++) {
-      if (reported.has(n)) continue;
-      reported.add(n);
-      const id = client.locationId(makeName(n));
-      if (id !== undefined && client.missing.has(id)) {
-        const sent = client.sendChecks([id]);
-        if (sent) {
-          const message = kind === 'overtakes' ? `🏁 Overtake milestone: ${n}` : `🏁 Lap milestone: ${n}`;
-          log(message);
-          notify(message, 'success');
-        }
-      }
+  // Older seeds supplied toggles only and counted milestones per race.
+  const cumulative = () => Array.isArray(sd().overtake_milestones) && Array.isArray(sd().lap_milestones);
+  const milestones = kind => kind === 'overtakes' ? sd().overtake_milestones : sd().lap_milestones;
+  const progressKey = kind => client.saveKey(`progress.${client.team || 0}.${kind}`);
+  const totals = { overtakes: 0, laps: 0 };
+
+  function restoreTotals() {
+    if (!cumulative()) return;
+    for (const kind of ['overtakes', 'laps']) {
+      const name = kind === 'overtakes' ? D.locOvertakes : D.locLaps;
+      const saved = Number(LS.getItem(progressKey(kind)));
+      const confirmed = milestones(kind).filter(n => isChecked(name(n)));
+      totals[kind] = Math.max(Number.isSafeInteger(saved) ? saved : 0, 0, ...confirmed);
+      sendRaceMilestone(kind, 0, 0);
     }
+  }
+
+  function sendRaceMilestone(kind, count, delta) {
+    const passing = kind === 'overtakes';
+    if ((passing ? sd().overtake_checks : sd().lap_checks) === false) return;
+    const name = passing ? D.locOvertakes : D.locLaps;
+    let steps;
+    if (cumulative()) {
+      totals[kind] += delta;
+      LS.setItem(progressKey(kind), String(totals[kind]));
+      steps = milestones(kind).filter(n => n <= totals[kind]);
+    } else {
+      steps = Array.from({ length: Math.min(count, passing ? 7 : 5) }, (_, i) => i + 1);
+    }
+    const earned = steps.map(name).filter(n => client.missing.has(client.locationId(n)));
+    if (!earned.length || !client.sendChecks(earned.map(n => client.locationId(n)))) return;
+    const message = '🏁 ' + earned.join(' · ');
+    log(message);
+    notify(message, 'success');
   }
 
   // Counter mode is exact when the game exposes a real overtake statistic.
@@ -604,28 +621,32 @@
         nativeCounterReadable = true;
         if (race.lastOvertakeCounter !== null && total > race.lastOvertakeCounter) {
           race.overtakes += total - race.lastOvertakeCounter;
-          sendRaceMilestone('overtakes', race.overtakes, race);
+          sendRaceMilestone('overtakes', race.overtakes, total - race.lastOvertakeCounter);
         }
         race.lastOvertakeCounter = total;
       }
     }
-    if (!nativeCounterReadable && field('currentPosition') && Object.keys(game.addresses.positionValues).length) {
+    if (!v.finishedFlag && !nativeCounterReadable && field('currentPosition') && Object.keys(game.addresses.positionValues).length) {
       const position = mappedOrdinal(game.addresses.positionValues, v.currentPosition);
       if (position >= 1 && position <= 40) {
         if (race.lastPosition !== null && position < race.lastPosition) {
           race.overtakes += race.lastPosition - position;
-          sendRaceMilestone('overtakes', race.overtakes, race);
+          sendRaceMilestone('overtakes', race.overtakes, race.lastPosition - position);
         }
         race.lastPosition = position;
       }
     }
     if (field('currentLap') && Object.keys(game.addresses.lapValues).length) {
-      const lap = mappedOrdinal(game.addresses.lapValues, v.currentLap);
-      if (lap >= 1 && lap <= 6) {
+      // Six completed laps can appear on the final crossing of Super Beginner.
+      const lap = v.finishedFlag && v.currentLap === 6 && game.addresses.lapValues[0] === 'Lap 1'
+        ? 7 : mappedOrdinal(game.addresses.lapValues, v.currentLap);
+      if (lap >= 1 && lap <= 7) {
         if (race.lastLap === null || lap > race.lastLap) {
+          // Reconnecting mid-race must not re-credit laps already observed.
+          const delta = lap - (race.lastLap ?? (cumulative() ? lap : 1));
           race.lastLap = lap;
-          race.completedLaps = lap - 1;
-          sendRaceMilestone('laps', race.completedLaps, race);
+          race.completedLaps += delta;
+          if (delta) sendRaceMilestone('laps', race.completedLaps, delta);
         }
       }
     }
@@ -652,7 +673,7 @@
     const prefix = `Map v${map.version || '?'} · `;
     if (!client.isConnected) return prefix + 'Connect to Archipelago to send checks';
     if (!mem.ready()) return prefix + 'Waiting for game RAM';
-    if (!game.capabilities().autoRace) return prefix + 'Incomplete RAM map. Check the Memory tab.';
+    if (!game.capabilities().autoRace) return prefix + 'Incomplete RAM map. Restore the bundled addresses.json.';
     const race = game.race;
     if (race && !race.valid) return prefix + 'Checks blocked: ' + race.blocked;
     if (!race && client.inventoryReady === false) return prefix + 'Waiting for inventory';
@@ -661,9 +682,15 @@
     function progress(enabled, mapped, makeName, max, count) {
       if (enabled === false) return 'off in slot';
       if (!mapped) return 'unmapped';
-      const ids = Array.from({ length: max }, (_, i) => client.locationId(makeName(i + 1)));
+      const kind = makeName === D.locOvertakes ? 'overtakes' : 'laps';
+      const steps = cumulative() ? milestones(kind) : Array.from({ length: max }, (_, i) => i + 1);
+      const ids = steps.map(n => client.locationId(makeName(n)));
       const present = ids.filter(id => id !== undefined && (client.missing.has(id) || client.checked.has(id)));
       if (!present.length) return 'absent from slot';
+      if (cumulative()) {
+        const next = steps.find(n => n > totals[kind]);
+        return `${totals[kind]} total · ${next ? 'next at ' + next : 'complete'}`;
+      }
       return `${count || 0} this race, ${present.filter(id => client.checked.has(id)).length}/${present.length} checked`;
     }
     const passes = (field('currentPosition') && Object.keys(map.positionValues).length)
@@ -677,7 +704,7 @@
     try {
       if (!game.addresses || !mem.ready()) return;
       const caps = game.capabilities();
-      if (caps.lockCourses || caps.lockCars || caps.lockTransmission || caps.autoRace || (ScudAP.ui && ScudAP.ui.wantsLive())) {
+      if (caps.lockCourses || caps.lockCars || caps.lockTransmission || caps.autoRace) {
         const v = readFields();
         game.live = v;
         game.memoryError = null;
@@ -720,6 +747,7 @@
   client.on('connected', ({ slotData }) => {
     game.race = game.lastSelection = null;
     refreshHeld();
+    restoreTotals();
     const trans = slotData.starting_transmission || 'both transmissions';
     log(`Connected. Start: ${slotData.starting_course} + ${slotData.starting_car} + ${trans}. Goal: ${slotData.goal}.`);
     if (game.engineReverse() === true && !game.reverseAllowed()) {

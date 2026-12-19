@@ -109,6 +109,10 @@ def loc_finish(variant: str) -> str:
     return f"{variant}: Finish the Race"
 
 
+def loc_top(variant: str, rank: int) -> str:
+    return f"{variant}: Top {rank}"
+
+
 def loc_top3(variant: str) -> str:
     return f"{variant}: Top 3"
 
@@ -190,6 +194,10 @@ def all_location_names() -> List[str]:
     # New IDs are appended to preserve every previously generated seed.
     names += [loc_overtakes(n) for n in range(1, 8)]
     names += [loc_laps(n) for n in range(1, 6)]
+    # The existing 5-lap location keeps its original ID.
+    names += [loc_overtakes(n) for n in range(20, 1001, 20)]
+    names += [loc_laps(n) for n in range(10, 501, 5)]
+    names += [loc_top(v, rank) for v in all_variants() for rank in (20, 15, 10, 5)]
     return names
 
 

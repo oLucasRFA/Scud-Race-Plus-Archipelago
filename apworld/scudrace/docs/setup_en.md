@@ -21,8 +21,8 @@ Press **F9** to open the Archipelago panel, type the server (`archipelago.gg:382
 your slot name and password, then click **Connect**. Connect **before** starting a
 Single Player session, so the client can enforce the Reverse option.
 
-## Manual mode
+## Race reporting
 
-While the memory addresses of the game are not mapped yet (see
-`docs/memory-mapping.md` in the repository), use the **Manual** tab to report a
-finished race. This is an honour system meant for testing.
+Open **F9 → Connection** to check your current totals. If automatic reporting
+missed a finish, use **Manual** to submit its final position. A manual report
+does not add laps or overtakes.
