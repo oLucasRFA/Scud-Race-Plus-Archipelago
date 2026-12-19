@@ -22,6 +22,13 @@ The 546-byte Bluetooth path is accepted only when the bytes after the standard
 the Prism Dazz troubleshooting, but it does not by itself prove that every
 controller firmware emits valid sensor data or calibration reports.
 
+The Electron main process now configures the WebHID permission check, restricts
+device access to the local application origin and supported Sony product IDs,
+and handles `select-hid-device` with a native controller picker. This closes
+the permission/selection gap between browser WebHID and the packaged desktop
+client. Runtime testing is still required to confirm that the controller emits
+usable motion reports after selection.
+
 ## Memory access
 
 The AP client captures the shared `WebAssembly.Memory` and the arcade RAM
