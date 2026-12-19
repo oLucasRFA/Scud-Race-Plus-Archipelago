@@ -263,7 +263,7 @@
     if (!session) throw new Error('choose what to find first');
     if (!mem.ready()) throw new Error(mem.info().ready ? 'arcade RAM pointer not reported yet: start a session (ENTER ARCADE)' : 'engine memory not available: load the ROM and start a session');
     if (session.busy) throw new Error('a capture is already running');
-    if (session.caps.length >= MAX_CAPTURES) throw new Error(`at most ${MAX_CAPTURES} captures: press Restart`);
+    if (session.caps.length >= MAX_CAPTURES) throw new Error(`at most ${MAX_CAPTURES} captures: use Clear saved`);
     session.busy = true;
     try {
       await sleep(SETTLE_MS);
