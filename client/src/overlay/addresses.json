@@ -3,20 +3,66 @@
   "version": 2,
   "gameRef": "8c0e87b9e846fc14cb1e6c2f6568bdc50120c925",
   "fields": {
-    "courseCursor": null,
-    "carCursor": null,
-    "carVariant": null,
-    "transmissionCursor": null,
-    "inRace": null,
-    "finishedFlag": null,
-    "finishPosition": null,
+    "courseCursor": {
+      "base": "ram",
+      "offset": 1112740,
+      "type": "u8"
+    },
+    "carCursor": {
+      "base": "ram",
+      "offset": 1068871,
+      "type": "u8"
+    },
+    "carVariant": {
+      "base": "ram",
+      "offset": 1013461,
+      "type": "u8"
+    },
+    "transmissionCursor": {
+      "base": "ram",
+      "offset": 1068870,
+      "type": "u8"
+    },
+    "inRace": {
+      "base": "ram",
+      "offset": 1013437,
+      "type": "u8"
+    },
+    "finishedFlag": {
+      "base": "ram",
+      "offset": 917859,
+      "type": "u8"
+    },
+    "finishPosition": {
+      "base": "ram",
+      "offset": 932409,
+      "type": "u8"
+    },
     "currentPosition": null,
     "overtakeCounter": null,
     "currentLap": null
   },
-  "courseValues": {},
-  "carValues": {},
-  "transmissionValues": {},
+  "courseValues": {
+    "0": "Beginner (Day)",
+    "1": "Medium",
+    "2": "Beginner (Night)",
+    "3": "Expert",
+    "4": "Super Beginner"
+  },
+  "carValues": {
+    "0": "AM2 Bus",
+    "1": "Cat",
+    "2": "Tank",
+    "3": "Rocket Car",
+    "4": "Porsche 911 GT2",
+    "5": "Dodge Viper GTS-R",
+    "6": "Ferrari F40",
+    "7": "McLaren F1 GTR"
+  },
+  "transmissionValues": {
+    "0": "Automatic",
+    "1": "Manual"
+  },
   "positionValues": {},
   "overtakeValues": {},
   "lapValues": {},
