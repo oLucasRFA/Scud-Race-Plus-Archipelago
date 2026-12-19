@@ -132,17 +132,118 @@
     },
   };
 
-  const MAX_CAPTURES = 24;     // each capture keeps an 8 MiB copy of the RAM
+  // Keep a bounded working set. Snapshots are compressed and stored in IndexedDB
+  // after every capture, so switching tabs/reloading the app does not erase work.
+  const MAX_CAPTURES = 12;
+  const DB_NAME = 'scudap-memory-finder';
+  const DB_VERSION = 1;
+  const STORE = 'sessions';
+  let dbPromise = null;
+
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!root.indexedDB) return reject(new Error('Persistent storage (IndexedDB) is unavailable.'));
+      const req = root.indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Could not open finder storage.'));
+    });
+    return dbPromise;
+  }
+
+  async function dbGet(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(id);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('Could not read saved captures.'));
+    });
+  }
+
+  async function dbPut(record) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not persist captures.'));
+    });
+  }
+
+  async function dbDelete(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(id);
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not delete saved captures.'));
+    });
+  }
+
+  async function pack(bytes) {
+    if (typeof root.CompressionStream !== 'function') return { codec: 'raw', data: bytes.slice().buffer };
+    const stream = new Blob([bytes]).stream().pipeThrough(new root.CompressionStream('deflate'));
+    return { codec: 'deflate', data: await new Response(stream).arrayBuffer() };
+  }
+
+  async function unpack(item) {
+    if (!item || !item.data) throw new Error('A saved memory capture is incomplete.');
+    if (item.codec === 'raw') return new Uint8Array(item.data);
+    if (item.codec !== 'deflate' || typeof root.DecompressionStream !== 'function') {
+      throw new Error('This capture uses a compression format unavailable in this build.');
+    }
+    const stream = new Blob([item.data]).stream().pipeThrough(new root.DecompressionStream('deflate'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  function storageId(key) {
+    const ref = (ScudAP.game && ScudAP.game.addresses && ScudAP.game.addresses.gameRef) || 'unknown-build';
+    return ref + ':' + key;
+  }
   const SETTLE_MS = 250;       // after the click: lets a just-moved cursor finish its move
   const IDLE_MS = 350;         // between the two readings used to drop bytes that move by themselves
 
   let session = null;
 
-  function begin(key) {
+  async function persist() {
+    if (!session) return;
+    const id = storageId(session.key);
+    const captures = [];
+    for (const cap of session.caps) {
+      const packed = cap.packed || await pack(cap.snap);
+      cap.packed = packed;
+      captures.push({ group: cap.group, packed });
+    }
+    const unstable = session.unstable ? await pack(session.unstable) : null;
+    await dbPut({ id, key: session.key, version: 1, updatedAt: Date.now(), captures, unstable });
+    session.persistedAt = Date.now();
+  }
+
+  async function begin(key) {
     const target = TARGETS[key];
     if (!target) throw new Error(`unknown target: ${key}`);
-    session = { key, target, caps: [], unstable: null, last: null, busy: false };
-    return session;
+    session = { key, target, caps: [], unstable: null, last: null, busy: false, loading: true };
+    try {
+      const saved = await dbGet(storageId(key));
+      if (saved && saved.version === 1 && Array.isArray(saved.captures)) {
+        for (const item of saved.captures.slice(-MAX_CAPTURES)) {
+          const snap = await unpack(item.packed);
+          if (snap.length !== mem.snapshotRam().length) continue;
+          session.caps.push({ group: item.group, snap, packed: item.packed });
+        }
+        if (saved.unstable) session.unstable = await unpack(saved.unstable);
+        if (session.caps.length) run();
+      }
+      session.loading = false;
+      return session;
+    } catch (error) {
+      session.loading = false;
+      throw error;
+    }
   }
 
   function counts() {
@@ -172,12 +273,33 @@
       if (!session.unstable || session.unstable.length !== s1.length) session.unstable = new Uint8Array(s1.length);
       const u = session.unstable;
       for (let i = 0; i < s1.length; i++) if (s1[i] !== s2[i]) u[i] = 1;
-      session.caps.push({ group: optionIndex, snap: s1 });
-      return run();
+      session.caps.push({ group: optionIndex, snap: s1, packed: null });
+      const result = run();
+      try { await persist(); }
+      catch (error) {
+        session.caps.pop();
+        run();
+        throw new Error(`Capture was not saved, so it was rolled back: ${error.message}`);
+      }
+      return result;
     } finally { session.busy = false; }
   }
 
-  function undo() { if (session && session.caps.length) { session.caps.pop(); return session.caps.length ? run() : (session.last = null); } return null; }
+  async function undo() {
+    if (!session || !session.caps.length) return null;
+    session.caps.pop();
+    const result = session.caps.length ? run() : (session.last = null);
+    await persist();
+    return result;
+  }
+
+  async function reset() {
+    if (!session) return;
+    const key = session.key;
+    await dbDelete(storageId(key));
+    session = { key, target: TARGETS[key], caps: [], unstable: null, last: null, busy: false, loading: false };
+    return session;
+  }
 
   /** Value of each captured option for a candidate, as { optionName: value }. */
   function valuesOf(cand) {
@@ -223,8 +345,8 @@
   }
 
   ScudAP.finder = {
-    TARGETS, begin, capture, undo, use, testWrite, valuesOf, counts,
+    TARGETS, begin, capture, undo, reset, use, testWrite, valuesOf, counts,
     get session() { return session; },
-    reset() { if (session) begin(session.key); },
+    reset,
   };
 })(typeof self !== 'undefined' ? self : this);
