@@ -17,7 +17,6 @@ const D = env.g.ScudAPData;
 game.addresses = game.normalizeAddresses(map);
 const locations = D.allLocationNames();
 const ids = Object.fromEntries(locations.map((name, i) => [name, i + 1]));
-client.dataPackage[D.GAME_NAME] = { location_name_to_id: ids };
 const checks = [];
 client.send = (...packets) => {
   for (const p of packets) if (p.cmd === 'LocationChecks') checks.push(...p.locations.map(id => locations[id - 1]));
@@ -26,7 +25,11 @@ client.roomInfo = { seed_name: 'replay' };
 client.creds = { server: 'localhost', slot: 'Player' };
 client.on_Connected({ slot: 1, team: 0, missing_locations: Object.values(ids),
   slot_data: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'per_car', transmission_checks: true } });
-game.held = new Set([...D.COURSES.map(D.courseItem), ...D.GT_CARS.map(D.carItem), ...D.TRANSMISSIONS.map(D.transmissionItem)]);
+const inventory = [...D.COURSES.map(D.courseItem), ...D.GT_CARS.map(D.carItem), ...D.TRANSMISSIONS.map(D.transmissionItem)];
+client.storeGame(D.GAME_NAME, {
+  location_name_to_id: ids,
+  item_name_to_id: Object.fromEntries(inventory.map((name, i) => [name, i + 1])),
+});
 
 function sample(phase, rank, laps, result = 0) {
   ram[0x104004] = phase;
@@ -44,7 +47,12 @@ sample(17, 38, 0); // selection
 sample(19, 39, 0); // rolling start
 assert.equal(game.race, null);
 sample(21, 39, 0);
+assert.equal(game.race, null, 'the first inventory is still in flight');
+client.on_ReceivedItems({ index: 0, items: inventory.map((_, i) => ({ item: i + 1, player: 0 })) });
+sample(21, 39, 0);
 sample(21, 37, 0);
+assert.deepEqual(checks, [D.locOvertakes(1), D.locOvertakes(2)], 'passes sent before time up');
+assert.match(game.raceStatus(), /Racing .*Passes: 2 this race, 2\/7 checked/);
 sample(21, 39, 0);
 sample(26, 0, 0); // time up, ignore stale/reset rank
 sample(27, 0, 0);
@@ -66,6 +74,7 @@ sample(21, 39, 0);
 sample(21, 38, 1);
 sample(21, 37, 2);
 sample(21, 37, 3);
+assert.deepEqual(checks.slice(6), [D.locLaps(2), D.locLaps(3)], 'laps sent before the finish');
 sample(23, 37, 4, 37); // normal polling can skip phase 22
 sample(23, 1, 4, 37); // live position may drift after the line
 sample(23, 1, 4, 37);
@@ -74,6 +83,7 @@ assert.deepEqual(checks.slice(6), [D.locLaps(2), D.locLaps(3), D.locLaps(4),
   D.locFinish('Beginner (Day)'), D.locCarAny('Porsche 911 GT2')]);
 const before = checks.length;
 client.slotData.lap_checks = client.slotData.overtake_checks = false;
+assert.match(game.raceStatus(), /Laps: off in slot/);
 sample(17, 38, 0);
 sample(21, 39, 0);
 sample(21, 0, 5);
@@ -84,6 +94,7 @@ client.slotData.lap_checks = client.slotData.overtake_checks = true;
 game.held.delete(D.courseItem('Beginner (Day)'));
 sample(17, 38, 0);
 sample(21, 39, 0);
+assert.match(game.raceStatus(), /Checks blocked: locked course/);
 sample(21, 0, 5);
 sample(23, 0, 6);
 sample(27, 0, 6);
@@ -113,3 +124,20 @@ assert.deepEqual(checks, [
   D.locFinish('Super Beginner'), D.locCarAny('Dodge Viper GTS-R'), D.locTransmission('Automatic'),
 ]);
 console.log('ok: bundled RAM map to LocationChecks, including time up and both finish transitions');
+
+async function testSavedMaps() {
+  await game.ready;
+  let saved = { ...map, version: 2, fields: {} };
+  env.g.fetch = async url => ({ ok: true, json: async () => url.startsWith('/ap-user/') ? saved : map });
+  await game.loadAddresses();
+  assert(game.capabilities().autoRace, 'old user map cannot suppress the bundled phase fields');
+  assert.equal(saved.version, 2);
+  saved = { ...map, gameRef: 'different build', fields: {} };
+  await game.loadAddresses();
+  assert(game.capabilities().autoRace);
+  saved = { ...map, positionBase: 1 };
+  await game.loadAddresses();
+  assert.equal(game.addresses.positionBase, 1, 'compatible user map still wins');
+  console.log('ok: saved map compatibility');
+}
+testSavedMaps().catch(err => { console.error(err); process.exitCode = 1; });

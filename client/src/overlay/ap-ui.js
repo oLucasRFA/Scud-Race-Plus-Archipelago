@@ -112,7 +112,8 @@
     <div class="row"><button class="btn" id="connectBtn" type="button">Connect</button>
       <button class="btn sec" id="disconnectBtn" type="button">Disconnect</button></div>
     <h4>Status</h4><div id="connInfo" class="muted">—</div>
-    <h4>Game integration</h4><div id="capsInfo" class="muted">—</div>
+    <h4>ScudRaceAP v${ScudAP.version || '?'} · Game integration</h4><div id="capsInfo" class="muted">—</div>
+    <div id="raceStatus" class="muted"></div>
   </div>
 
   <div class="tab" data-tab="items">
@@ -334,7 +335,11 @@
       Session direction: <b>${rev === null ? 'not started' : rev ? 'Reverse' : 'Forward'}</b>
       · Reverse ${game.reverseAllowed() ? '<span class="ok">allowed</span>' : '<span class="warn">locked</span>'}<br>
       <span class="muted">Addresses: ${esc(game.addressesSource)}${game.memoryError ? ` · <span class="bad">${esc(game.memoryError)}</span>` : ''}</span>`;
+    $('raceStatus').textContent = game.raceStatus();
   }
+  setInterval(() => {
+    if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
+  }, 500);
 
   client.on('status', () => { renderHeader(); renderConn(); });
   client.on('connected', () => { ui.refresh(); ui.toast('✅ Connected to Archipelago', 'success'); });

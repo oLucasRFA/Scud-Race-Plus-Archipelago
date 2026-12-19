@@ -113,7 +113,7 @@ per-car or per-course × car checks and one check per transmission.
 | DeathLink | 💡 future idea |
 
 > [!NOTE]
-> The **Memory** tab shows the active map. A saved user map overrides the bundled map.
+> **F9 → Connection** shows live race checks. Compatible saved maps override the bundled map.
 > Use **Manual** if you need to report a race by hand.
 
 <a name="en-getting-started"></a>
@@ -313,7 +313,7 @@ opcionalmente checks por carro ou por pista × carro e um por transmissão.
 | DeathLink | 💡 ideia futura |
 
 > [!NOTE]
-> A aba **Memory** mostra o mapa ativo. Um mapa salvo pelo usuário tem prioridade sobre o mapa incluído.
+> **F9 → Connection** mostra os checks durante a corrida. Mapas salvos compatíveis têm prioridade sobre o mapa incluído.
 > Use **Manual** se precisar registrar uma corrida à mão.
 >
 > A interface do cliente, as mensagens e a documentação em `docs/` estão em inglês.

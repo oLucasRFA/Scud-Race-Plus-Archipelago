@@ -23,7 +23,7 @@
   'use strict';
   if (window.ScudAP) return;
 
-  const ScudAP = (window.ScudAP = { version: '0.5.1' });
+  const ScudAP = (window.ScudAP = { version: document.currentScript?.dataset.clientVersion });
 
   // What the engine announced (filled by the Worker hook below).
   ScudAP.engine = {

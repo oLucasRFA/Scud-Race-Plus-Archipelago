@@ -120,7 +120,7 @@ function serveFile(req, res, filePath) {
     // Game index.html: inject the Archipelago layer at the top of <head>.
     if (filePath.startsWith(GAME_DIR) && ext === '.html') {
       let html = fs.readFileSync(filePath, 'utf8');
-      const tag = '<script src="/ap/ap-inject.js"></script>';
+      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;

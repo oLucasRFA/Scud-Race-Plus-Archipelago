@@ -1,7 +1,9 @@
 # Memory mapping guide
 
 The client ships a single-player map for the game revision pinned in
-`client/game-source.json`. A saved user map takes precedence. Check **F9 → Memory**
+`client/game-source.json`. Saved maps from an older format or another game
+revision are ignored without changing the saved file. A compatible user map
+takes precedence. Check **F9 → Memory**
 before testing. To use the bundled map again, close the client and move the
 user's `addresses.json` to a backup location.
 
@@ -70,6 +72,14 @@ milestones. It also requires `transmissionCursor` when transmission randomizatio
 cursor and value map are complete.
 
 ## Overtake and lap checks
+
+Open **F9 → Connection** during play. The game footer identifies the web
+game. The panel identifies the desktop client and RAM map. It shows the
+detected race, passes and completed laps, or a specific reason checks are
+blocked. “Absent from slot” means the server supplied no matching locations.
+Check the APWorld and the settings used when generating that seed.
+The client polls every 100 ms and sends milestones during the race.
+Time up preserves the earned milestones and skips the finish report.
 
 The APWorld can add two independent sets of race-progress checks. Both options
 are enabled by default and can be disabled in the YAML slot settings:
