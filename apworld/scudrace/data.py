@@ -130,7 +130,7 @@ def loc_transmission(transmission: str) -> str:
 
 
 def loc_overtakes(count: int) -> str:
-    return f"Overtake {count} Cars"
+    return f"Overtake {count} " + ("Car" if count == 1 else "Cars")
 
 
 def loc_laps(count: int) -> str:
