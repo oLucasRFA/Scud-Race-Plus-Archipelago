@@ -27,6 +27,51 @@ Plus `courseValues` (cursor value → course), `carValues` (value → car) and
 `transmissionValues` (value → `Automatic`/`Manual`). Reverse needs no field: it
 is the session's "Course direction" option, which the client reads itself.
 
+## What each field unlocks in Archipelago
+
+| Memory data | Archipelago behaviour |
+|---|---|
+| `courseCursor` + `courseValues` | Identifies the selected course, enables course locks, and records the course for automatic race checks. |
+| `carCursor` + `carValues` | Identifies the selected car, enables car locks, and records the car for optional car checks. |
+| `carVariant` | Optional. Use only if a hidden vehicle shares a cursor value with a GT car; the lookup key becomes `cursor:variant`. |
+| `transmissionCursor` + `transmissionValues` | Identifies Automatic/Manual. Required for transmission locks when transmission randomization is enabled, and for the Final Boss goal. |
+| `inRace` | Detects the transition from the selection menus into an active race. |
+| `finishedFlag` | Detects crossing the final-lap finish line. It must not be triggered by time-up or by an ordinary lap. |
+| `finishPosition` + `positionBase` | Converts the game's final position value into Archipelago's 1-based position. |
+
+The automatic race capability requires `courseCursor`, `carCursor`,
+`inRace`, `finishedFlag` and `finishPosition`. It also requires
+`transmissionCursor` when transmission randomization is enabled or the goal is
+`final_boss`. Course and car locks can work independently as soon as their
+cursor and value map are complete.
+
+## Which checks are generated
+
+For each enabled course variant, the APWorld creates three base checks:
+
+- `<variant>: Finish the Race` for any valid finishing position.
+- `<variant>: Top 3` for positions 1 through 3.
+- `<variant>: 1st Place` for position 1.
+
+Depending on the YAML options, it can also create one check per car, one per
+course × car combination, and one per transmission. Transmission checks are
+only active when transmission randomization is enabled.
+
+The client caches the selected course, car and transmission while the game is
+still in its menus because those cursor values may reset while the race loads.
+When `inRace` becomes active, it validates that selection against the items
+unlocked in the current Archipelago slot. A locked or unmapped race is rejected.
+
+When `finishedFlag` changes from false to true, the client waits for a stable
+`finishPosition` reading before reporting the race. It submits only locations
+that exist in the current slot and have not already been checked. Once the
+configured goal is satisfied, the client sends `StatusUpdate(CLIENT_GOAL)`.
+
+This means the memory map is not just a list of offsets: each candidate must
+represent the correct live game state. A false positive can submit the wrong
+race result, so verify every field against the on-screen selection or result
+screen before exporting the map.
+
 ## Fastest way: the Guided finder (Memory tab)
 
 The **Guided finder** replaces the manual Snapshot/changed/unchanged routine.
