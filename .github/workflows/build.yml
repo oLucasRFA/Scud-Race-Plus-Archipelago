@@ -81,11 +81,11 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run fetch-game
-          npx electron-builder --win portable nsis --publish never
+          npx electron-builder --win portable --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: windows-client
-          path: client/dist/*.exe
+          path: client/dist/*-portable.exe
           if-no-files-found: error
 
   release:
@@ -101,7 +101,13 @@ jobs:
           path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          name: Scud Race Plus × Archipelago ${{ github.ref_name }}
+          body: |
+            Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later.
+            Bring your own Scud Race Plus ROM. No installer is needed.
+
+            Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
+            [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)
           files: |
             artifacts/apworld/scudrace.apworld
-            artifacts/windows-client/*.exe
+            artifacts/windows-client/*-portable.exe

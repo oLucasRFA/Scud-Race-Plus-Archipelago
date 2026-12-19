@@ -1,7 +1,7 @@
 {
   "name": "scudrace-ap",
   "productName": "ScudRaceAP",
-  "version": "0.6.1",
+  "version": "1.0.0",
   "description": "Scud Race Plus (web recomp) desktop client integrated with Archipelago Multiworld",
   "main": "src/main.js",
   "license": "MIT",
@@ -16,7 +16,7 @@
     "test:game": "node tools/test-game.js && node tools/test-race-map.js",
     "test:patch": "node tools/test-engine-patch.js",
     "check": "node --check src/main.js && node --check src/engine-patch.js && node --check src/overlay/ap-inject.js && node --check src/overlay/ap-mem.js && node --check src/overlay/ap-finder.js && node --check src/overlay/ap-client.js && node --check src/overlay/ap-game.js && node --check src/overlay/ap-ui.js",
-    "dist": "electron-builder --win portable nsis",
+    "dist": "electron-builder --win portable",
     "dist:dir": "electron-builder --dir"
   },
   "devDependencies": {
@@ -32,8 +32,7 @@
       { "from": "game", "to": "game", "filter": ["**/*", "!.git", "!.git/**"] },
       { "from": "../THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" }
     ],
-    "win": { "target": ["portable", "nsis"] },
-    "portable": { "artifactName": "ScudRaceAP-${version}-portable.exe" },
-    "nsis": { "artifactName": "ScudRaceAP-${version}-setup.exe", "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "win": { "target": ["portable"], "icon": "build/icon.ico" },
+    "portable": { "artifactName": "ScudRaceAP-${version}-portable.exe" }
   }
 }

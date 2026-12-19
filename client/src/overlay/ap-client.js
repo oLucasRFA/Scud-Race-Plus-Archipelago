@@ -222,6 +222,13 @@
       this.players = p.players || [];
       this.slotInfo = p.slot_info || {};
       this.slotData = p.slot_data || {};
+      const scope = this.saveKey('deathLink.' + this.team);
+      if (this.deathScope !== scope) {
+        this.deathScope = scope;
+        this.seenDeaths = new Set();
+      }
+      const preference = LS.getItem(scope);
+      this.deathLink = preference === null ? !!this.slotData.death_link : preference === 'on';
       this.checked = new Set(p.checked_locations || []);
       this.missing = new Set(p.missing_locations || []);
       this.items = [];
@@ -230,6 +237,7 @@
       const seed = this.roomInfo && this.roomInfo.seed_name;
       if (seed) LS.setItem('scudap.lastConnection', JSON.stringify({ ...last, seed }));
       this.setState('connected');
+      if (this.deathLink) this.send({ cmd: 'ConnectUpdate', tags: ['DeathLink'] });
       this.emit('connected', { slot: p.slot, team: p.team, slotData: this.slotData, seed: this.roomInfo && this.roomInfo.seed_name });
       this.emit('checked', this.checked);
       this.flushQueue();
@@ -268,7 +276,30 @@
       this.emit('print', { text, parts: p.data || [], type: p.type, data: p });
     }
 
-    on_Bounced() { /* DeathLink not implemented (yet) */ }
+    setDeathLink(enabled) {
+      if (!this.isConnected) return;
+      this.deathLink = enabled;
+      LS.setItem(this.deathScope, enabled ? 'on' : 'off');
+      this.send({ cmd: 'ConnectUpdate', tags: enabled ? ['DeathLink'] : [] });
+    }
+
+    sendDeath() {
+      if (!this.isConnected || !this.deathLink) return;
+      const source = this.creds?.slot || this.playerName(this.slot);
+      const data = { source, time: Date.now() / 1000, cause: source + ' ran out of time in Scud Race Plus.' };
+      this.send({ cmd: 'Bounce', tags: ['DeathLink'], data });
+    }
+
+    on_Bounced({ tags, data }) {
+      if (!this.isConnected || !this.deathLink || !Array.isArray(tags) || !tags.includes('DeathLink')) return;
+      if (!Number.isFinite(data?.time) || typeof data.source !== 'string' || !data.source.trim()) return;
+      if (data.source === this.creds?.slot || data.source === this.playerName(this.slot)) return;
+      const key = JSON.stringify([data.source, data.time]);
+      if (this.seenDeaths.has(key)) return;
+      this.seenDeaths.add(key);
+      if (this.seenDeaths.size > 128) this.seenDeaths.delete(this.seenDeaths.values().next().value);
+      this.emit('death', data);
+    }
 
     // ---- helpers ------------------------------------------------------------
     gameOfPlayer(slot) { return (this.slotInfo[slot] && this.slotInfo[slot].game) || null; }

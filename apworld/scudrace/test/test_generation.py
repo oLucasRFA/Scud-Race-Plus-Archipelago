@@ -7,6 +7,9 @@ from ..data import GT_CARS, HIDDEN_VEHICLES, TRANSMISSIONS, car_item, transmissi
 
 
 class TestDefault(ScudRaceTestBase):
+    def test_death_link_off(self) -> None:
+        self.assertFalse(self.multiworld.worlds[self.player].fill_slot_data()["death_link"])
+
     def test_starting_inventory(self) -> None:
         # Exactly one course, one GT car and one transmission at the start.
         precollected = [i.name for i in self.multiworld.precollected_items[self.player]]
@@ -38,7 +41,10 @@ class TestMinimal(ScudRaceTestBase):
 
 class TestMaximal(ScudRaceTestBase):
     options = {"reverse_mode": "per_course", "car_checks": "per_course_and_car",
-               "goal": "win_count", "wins_required": 9}
+               "goal": "win_count", "wins_required": 9, "death_link": True}
+
+    def test_death_link_on(self) -> None:
+        self.assertTrue(self.multiworld.worlds[self.player].fill_slot_data()["death_link"])
 
     def test_all_gt_cars_somewhere(self) -> None:
         names = {i.name for i in self.multiworld.itempool if i.player == self.player}

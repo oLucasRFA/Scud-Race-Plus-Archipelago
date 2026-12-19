@@ -16,6 +16,7 @@ user's `addresses.json` to a backup location.
 | `0x1804DB`, `0x1804DC` | Course cursor and target. The displayed value at `0x10FAA4` alone cannot change the loaded course. |
 | `0x1804DA`, `0x104F47` | Vehicle selector and vehicle ID. The selector holds 255 before initialization. |
 | `0x1804DF`, `0x104F46` | Transmission transition flag and choice. The flag changes before the car screen disappears. Zero selects Automatic and one selects Manual in the choice byte. |
+| `0x104012` | Remaining race fields (16-bit big-endian). Incoming DeathLink writes zero only in phase 21. The game decrements to 0xFFFF and enters phases 26 and 27. |
 | `0x1812D4` | Live player rank, 0 to 39. It can change during the cooldown. |
 | `0x10525C` | Rank saved at the line, 0 to 39. Time up also saves a rank, so only a finish phase can authorize a result. |
 | `0x181298` | Completed laps. Zero during lap 1, increments on the line including the final crossing. |

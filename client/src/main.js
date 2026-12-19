@@ -128,8 +128,17 @@ function serveFile(req, res, filePath) {
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;
-      html = html.replace(/<p id="projectSupportText">[^<]*<\/p>/,
-        '<p id="projectSupportText" style="white-space:normal">Donate here opens GitHub Sponsors for johannruiz, the original web port creator.<br>Archipelago mod by LucasRFA and DesertCoach.</p>');
+      html = html.replace(/<aside id="projectSupport"[^>]*>[\s\S]*?<\/aside>/, `
+        <aside id="projectSupport" class="project-support" aria-label="Support this project">
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
+            <a class="ui-button ui-secondary" href="https://github.com/sponsors/johannruiz"
+               target="_blank" rel="noopener noreferrer">Donate to johannruiz · Web port</a>
+            <a class="ui-button ui-secondary" href="https://github.com/sponsors/oLucasRFA"
+               target="_blank" rel="noopener noreferrer" style="color:#ffac59">Donate to oLucasRFA · Archipelago</a>
+          </div>
+          <p id="projectSupportText" style="white-space:normal">Original web port by johannruiz.
+            Archipelago mod by LucasRFA and DesertCoach.</p>
+        </aside>`);
       return send(res, 200, html, type);
     }
 

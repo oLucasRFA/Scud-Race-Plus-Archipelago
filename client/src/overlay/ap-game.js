@@ -28,6 +28,8 @@
 
   const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'selecting', 'inRace', 'finishedFlag', 'finishPosition', 'currentPosition', 'overtakeCounter', 'currentLap'];
   const POLL_MS = 100;
+  const PHASE = 0x104004;
+  const TIMER = 0x104012; // Remaining fields, big-endian. 0xffff follows expiration.
 
   const game = {
     addresses: null,
@@ -596,6 +598,30 @@
   const SETTLE_STABLE = 3;
   const SETTLE_MAX = 20;
 
+  function deathNotice(text) {
+    notify('DeathLink · ' + text, 'death');
+    log('DeathLink · ' + text);
+  }
+
+  client.on('death', ({ source, cause }) => {
+    const name = source.slice(0, 64);
+    let expired = false;
+    if (!ScudAP.engine.env?.DAYTO_CENTRAL_NODES && mem.ready() && game.addresses?.version === 3
+        && mem.read('ram', PHASE, 'u8') === 21) {
+      if (!game.race) pollLoop();
+      const race = game.race;
+      const timer = mem.read('ram', TIMER, 'u16be');
+      if (race && !race.finishedSeen && !race.linkedDeath && timer > 0 && timer < 0xffff
+          && mem.read('ram', PHASE, 'u8') === 21) {
+        race.linkedDeath = true;
+        mem.write('ram', TIMER, 'u16be', 0);
+        expired = true;
+      }
+    }
+    deathNotice(expired ? name + ' died. Time up!' : name + ' died. No timer changed.');
+    if (typeof cause === 'string' && cause) log(cause.slice(0, 250));
+  });
+
   /** Race state machine: start -> finish -> (settle) -> report. */
   function onRaceTick(v) {
     const inRace = !!v.inRace;
@@ -645,7 +671,16 @@
     }
     if (game.race && game.race.pending) settleFinish(v, !inRace);
 
-    if (!inRace && game.race) game.race = game.lastSelection = null;
+    if (!inRace && game.race) {
+      // Only a real Time Up transition counts. Leaving the race, finishing
+      // or receiving a DeathLink must never send a second death.
+      if (client.deathLink && !game.race.finishedSeen && !game.race.linkedDeath
+          && game.addresses.version === 3 && [26, 27].includes(mem.read('ram', PHASE, 'u8'))) {
+        client.sendDeath();
+        deathNotice('Time up! Sent to linked players.');
+      }
+      game.race = game.lastSelection = null;
+    }
   }
 
   // Finder maps raw memory values to labels such as "Overtakes 2" and "Lap 3".

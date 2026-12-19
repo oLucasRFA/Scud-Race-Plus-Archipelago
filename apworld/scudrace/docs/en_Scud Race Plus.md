@@ -45,7 +45,7 @@ With the defaults there are 50 overtake checks and 100 lap checks.
 An interval of 2 gives checks every 40 cars or 10 laps. Only complete
 intervals at or below the limit generate checks. Set each interval low
 enough to fit at least once under its limit. Generate a new seed with the
-0.6.0 APWorld to use these options. Older seeds retain their original
+1.0.0 APWorld to use these options. Older seeds retain their original
 checks. Optional vehicle and transmission checks still require a finish.
 
 ## What are Scud Coins?

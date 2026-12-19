@@ -1,0 +1,66 @@
+# Build or contribute to Scud Race Plus × Archipelago
+
+Forks and improvements are welcome under the [MIT license](../LICENSE).
+Keep the [third-party notices](../THIRD_PARTY_NOTICES.md) with redistributed
+builds. Never include a ROM, player data or credentials in a commit.
+
+## Local development
+
+Install Git, Node.js 20 or later, Python 3.12 and Archipelago 0.6.4.
+Clone your fork and run these commands from its root.
+
+```sh
+cd client
+npm install
+npm run fetch-game
+npm run check
+npm test
+npm start
+```
+
+The fetch script uses the revision in [game-source.json](../client/game-source.json).
+The fetched game is ignored by Git. Make persistent changes to the integration
+in `client/src`. A ROM is only needed to play. The client tests replay race
+samples and check that the host and worker patches still match the pinned game.
+
+The local HTTP server uses port 47811. Set `SCUDAP_PORT` to change it.
+Changing the origin can require importing the ROM again. The optional
+`SCUDAP_UNSAFE_WEBGPU=1` override bypasses Chromium's GPU allowlist.
+
+## Package the world and client
+
+From the repository root run
+
+```sh
+python tools/check_names.py
+python tools/build_apworld.py
+cd client
+npm run dist
+```
+
+The Python scripts compare item and location names across Python and JavaScript
+and produce `dist/scudrace.apworld`. Build the portable client on Windows.
+Electron Builder uses `client/build/icon.ico` for
+`client/dist/ScudRaceAP-<version>-portable.exe`.
+
+## Test the APWorld
+
+Use a fresh Archipelago 0.6.4 checkout and copy `apworld/scudrace` to its
+`worlds/scudrace` directory. From that checkout, in a Python virtual environment, run
+
+```sh
+python -m pip install colorama "websockets>=13.0.1,<14" PyYAML jellyfish jinja2 schema platformdirs certifi orjson typing_extensions pytest bsdiff4 cymem
+python -m pytest worlds/scudrace/test -q -p no:cacheprovider
+```
+
+## Submit a change
+
+Start a branch in your fork. Update the [player guide](playing.md) for user-facing
+changes. Keep existing item and location IDs stable. Add regression tests and
+describe the settings and races you tested in your pull request.
+See the [architecture](architecture.md) and [RAM reference](memory-mapping.md).
+
+The [build workflow](../.github/workflows/build.yml) tests pushes to main
+and pull requests. A maintainer can publish the two release assets by updating
+the version in `client/package.json`, `apworld/scudrace/archipelago.json`
+and `apworld/scudrace/__init__.py`, then pushing a matching `v*` tag.

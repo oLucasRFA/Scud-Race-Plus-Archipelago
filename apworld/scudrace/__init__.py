@@ -26,7 +26,7 @@ from .data import (
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "0.6.0"
+WORLD_VERSION = "1.0.0"
 
 Rule = Callable[[CollectionState], bool]
 
@@ -415,6 +415,7 @@ class ScudRaceWorld(World):
         # Everything the client needs to apply locks and compute the goal.
         return {
             "world_version": WORLD_VERSION,
+            "death_link": bool(self.options.death_link.value),
             "goal": self.options.goal.current_key,
             "wins_required": self.options.wins_required.value,
             "podium_required": self.options.podium_required.value,

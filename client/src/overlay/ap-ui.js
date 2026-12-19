@@ -64,6 +64,7 @@
     border-left: 5px solid #5aa9ff; font-size: 15px; font-weight: 600; box-shadow: 0 6px 24px rgba(0,0,0,.5);
     animation: in .25s ease-out; max-width: 100%; }
   .toast.unlock { border-color: #3ddc84; } .toast.warn { border-color: #ffc107; } .toast.success { border-color: #ff8c2a; }
+  .toast.death { border-color: #ff5269; background: #441627; font-weight: 700; }
   .toast.goal { border-color: #ffd700; font-size: 18px; }
   .toast.out { opacity: 0; transition: opacity .4s; }
   @keyframes in { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -108,6 +109,8 @@
     <label for="pass">Password (optional)</label><input id="pass" type="password" autocomplete="off">
     <div class="row"><button class="btn" id="connectBtn" type="button">Connect</button>
       <button class="btn sec" id="disconnectBtn" type="button">Disconnect</button></div>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="deathLink" style="width:auto" disabled>
+      DeathLink · Share timeouts and deaths</label>
     <h4>Status</h4><div id="connInfo" class="muted">—</div>
     <h4>ScudRaceAP v${ScudAP.version || '?'} · Game integration</h4><div id="capsInfo" class="muted">—</div>
     <div id="raceStatus" class="muted"></div>
@@ -295,7 +298,13 @@
     $('dot').className = `dot ${st === 'connected' ? 'on' : (/…/.test(st) ? 'wait' : '')}`;
   }
 
+  $('deathLink').addEventListener('change', () => {
+    client.setDeathLink($('deathLink').checked);
+    ui.toast(client.deathLink ? 'DeathLink enabled' : 'DeathLink disabled');
+  });
   function renderConn() {
+    $('deathLink').disabled = !client.isConnected;
+    $('deathLink').checked = client.isConnected && !!client.deathLink;
     if (client.isConnected) {
       const s = client.slotData || {};
       const g = game.goalProgress();

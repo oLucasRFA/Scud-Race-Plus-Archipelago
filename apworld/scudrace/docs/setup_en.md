@@ -26,3 +26,9 @@ Single Player session, so the client can enforce the Reverse option.
 Open **F9 → Connection** to check your current totals. If automatic reporting
 missed a finish, use **Manual** to submit its final position. A manual report
 does not add laps or overtakes.
+
+## DeathLink
+
+Set `death_link: true` in your YAML or toggle DeathLink under F9 > Connection.
+Running out of time sends a death. Receiving one sets the active single-player
+race timer to zero. Deaths outside races are never carried to the next start.

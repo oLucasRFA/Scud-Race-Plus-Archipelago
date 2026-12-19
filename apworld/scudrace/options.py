@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from Options import Choice, DefaultOnToggle, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, PerGameCommonOptions, Range, Toggle
 
 
 class Goal(Choice):
@@ -238,6 +238,7 @@ class CoinsPerHint(Range):
 
 @dataclass
 class ScudRaceOptions(PerGameCommonOptions):
+    death_link: DeathLink
     goal: Goal
     wins_required: WinsRequired
     trophy_pieces_total: TrophyPiecesTotal
