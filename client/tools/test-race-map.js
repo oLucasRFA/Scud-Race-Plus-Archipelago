@@ -212,6 +212,22 @@ assert.equal(menu, null);
 assert.deepEqual(input(255), [255, 255]);
 console.log('ok: card order, read-only menu locks, item delivery and disconnect');
 
+slotData.finish_race_milestones = [1, 3, 5];
+ram[0x104f46] = 0;
+connect('finishes');
+for (const phase of [23, 26, 22, 23]) {
+  sample(17, 39, 0);
+  sample(21, 39, 0);
+  for (let i = 0; i < 6; i++) sample(phase, 32, 0, 32);
+  sample(27, 32, 0);
+}
+assert.deepEqual(checks.filter(n => /^Finish [0-9]/.test(n)), ['Finish 1 Race', 'Finish 3 Races']);
+connect('finishes', 1, checks.map(n => ids[n]));
+assert.match(game.raceStatus(), /Finishes: 3 total/);
+connect('finishes', 2);
+assert.match(game.raceStatus(), /Finishes: 0 total/);
+console.log('ok: repeat finishes, cooldown, time up, reconnect and slot isolation');
+
 // DeathLink only expires the current race. Replays, finishes and menu
 // deaths cannot carry over to another race or cause an echo.
 const packets = [], notices = [];

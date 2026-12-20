@@ -23,9 +23,9 @@ Single Player session, so the client can enforce the Reverse option.
 
 ## Race reporting
 
-Open **F9 → Connection** to check your current totals. If automatic reporting
-missed a finish, use **Manual** to submit its final position. A manual report
-does not add laps or overtakes.
+Open **F9 → Connection** to check your current totals. The client reports
+finishes automatically. Use **F9 → Chat** for messages, `!hint` and `/help`.
+**F9 → YAML** exports a new player file with only the selected goal's settings.
 
 ## DeathLink
 

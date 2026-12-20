@@ -39,13 +39,20 @@ Scud Race Plus:
   lap_checks: true
   lap_interval: 1       # 5 laps per block
   lap_limit: 500
+  finish_race_checks: true
+  finish_race_interval: 5
+  finish_race_limit: 100
 ```
+
+Finish milestones count completed races, including repeats. The default
+thresholds are 1, 3, 5, 7 and 10, then every five through 100. The interval
+applies after 10. Time Up never counts as a finish.
 
 With the defaults there are 50 overtake checks and 100 lap checks.
 An interval of 2 gives checks every 40 cars or 10 laps. Only complete
 intervals at or below the limit generate checks. Set each interval low
 enough to fit at least once under its limit. Generate a new seed with the
-1.0.0 APWorld to use these options. Older seeds retain their original
+1.1.0 APWorld to use these options. Older seeds retain their original
 checks. Optional vehicle and transmission checks still require a finish.
 
 ## What are Scud Coins?

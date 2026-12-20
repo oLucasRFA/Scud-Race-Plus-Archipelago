@@ -31,7 +31,10 @@ class TestDefault(ScudRaceTestBase):
 
 class TestMinimal(ScudRaceTestBase):
     options = {"reverse_mode": "off", "car_checks": "off", "include_super_beginner": False,
-               "overtake_checks": False, "lap_checks": False}
+               "overtake_checks": False, "lap_checks": False, "finish_race_checks": False}
+
+    def test_finishes_disabled(self):
+        self.assertEqual(self.world.fill_slot_data()["finish_race_milestones"], [])
 
     def test_no_hidden_items(self) -> None:
         pool = {i.name for i in self.multiworld.itempool if i.player == self.player}
@@ -108,7 +111,7 @@ class TestTrophyHunt(ScudRaceTestBase):
 class TestTrophyHuntClamped(ScudRaceTestBase):
     options = {"goal": "trophy_hunt", "trophy_pieces_total": 50,
                "reverse_mode": "off", "car_checks": "off", "include_super_beginner": False,
-               "overtake_checks": False, "lap_checks": False}
+               "overtake_checks": False, "lap_checks": False, "finish_race_checks": False}
 
     def test_total_lowered(self) -> None:
         self.assertLess(self.world.trophy_total, 50)
@@ -135,6 +138,14 @@ class TestCheckPercentage(ScudRaceTestBase):
 
 
 class TestProgressDefaults(ScudRaceTestBase):
+    def test_finish_series(self):
+        expected = [1, 3, 5, 7, *range(10, 101, 5)]
+        self.assertEqual(self.world.fill_slot_data()["finish_race_milestones"], expected)
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertIn("Finish 1 Race", names)
+        for n in expected[1:]:
+            self.assertIn(f"Finish {n} Races", names)
+
     def test_thresholds(self):
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertEqual({f"Overtake {n} Cars" for n in range(20, 1001, 20)},
@@ -148,11 +159,13 @@ class TestProgressDefaults(ScudRaceTestBase):
 
 
 class TestCustomProgress(ScudRaceTestBase):
-    options = {"overtake_interval": 2, "overtake_limit": 101, "lap_interval": 3, "lap_limit": 31}
+    options = {"overtake_interval": 2, "overtake_limit": 101, "lap_interval": 3, "lap_limit": 31,
+               "finish_race_interval": 8, "finish_race_limit": 27}
 
     def test_custom_thresholds(self):
         data = self.world.fill_slot_data()
         self.assertEqual(data["overtake_milestones"], [40, 80])
+        self.assertEqual(data["finish_race_milestones"], [1, 3, 5, 7, 10, 18, 26])
         self.assertEqual(data["lap_milestones"], [15, 30])
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertIn("Overtake 80 Cars", names)

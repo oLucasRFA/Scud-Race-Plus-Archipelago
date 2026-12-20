@@ -19,14 +19,27 @@ overtake rivals and finish races to send items across games.
 1. Download the Windows portable executable and `scudrace.apworld` from the same
    release. The portable client runs without installation.
 2. Install the APWorld in Archipelago 0.6.4 or later. Double-click the file or
-   copy it to `custom_worlds`. Generate your template in the Launcher, choose
-   your [settings](docs/playing.md#yaml-reference) and have the host generate the multiworld.
+   copy it to `custom_worlds`. Use **F9 → YAML** in the portable client to
+   choose a goal and export a player file. Give it to the host for generation.
+   The [YAML reference](docs/playing.md#yaml-reference) covers all settings.
 3. Launch the portable client and select your own MAME `scudplus` dump
    in a single non-merged ZIP. **No ROM is included.**
 4. Press **F9 → Connection**, enter the server, slot and password, and connect
    before starting **Single Player**. The Archipelago badge marks locked choices.
 5. Check progress under **Connection** and spend Scud Coins under **Items**.
    Enable **DeathLink** if you want to share timeouts with other players.
+
+## New in 1.1.0
+
+- **Finish Races** rewards repeated finishes on any eligible course. Generate a
+  new seed with the updated APWorld for these additional checks.
+- **F9 → Chat** sends messages and commands such as `!hint`. Race reporting
+  is fully automatic.
+- **Control → Steering & feedback** supports [DSU motion](docs/playing.md#motion-steering)
+  alongside the original Sony WebHID option. Use the mouse or keyboard while
+  configuring controls so controller input goes to the bindings and meters.
+- **Experimental → GT paint studio** provides a [live 3D preview](docs/playing.md#gt-paint-studio),
+  a color picker and HEX entry. Highlight a car during selection to load its model.
 
 The [player guide](docs/playing.md) explains every item, check, goal and
 game-specific YAML option, along with automatic race reporting and DeathLink.

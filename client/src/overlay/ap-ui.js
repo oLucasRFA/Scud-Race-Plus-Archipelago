@@ -4,8 +4,8 @@
  * F9 opens/closes the panel. Tabs:
  *   Connection · server/slot/password, status, goal progress
  *   Items      · Scud Coins (hints) and what is unlocked/locked
- *   Manual     · report a race by hand (fallback)
- *   Log        · server messages + chat
+ *   Chat       · server messages and commands
+ *   YAML       · goal-aware player file export
  *
  * The Shadow DOM isolates our styles from the game's CSS and vice versa.
  */
@@ -40,6 +40,12 @@
   nav button.active { color: #fff; box-shadow: inset 0 -2px 0 #ff6a00; }
   .tab { display: none; padding: 10px; overflow: auto; }
   .tab.active { display: block; }
+  #yamlForm fieldset { margin:10px 0; padding:8px 12px; border:1px solid #39405a; border-radius:8px; }
+  #yamlForm legend { color:#ffb773; font-weight:700; padding:0 6px; }
+  #yamlForm fieldset label:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #yamlForm fieldset input { width:76px; }
+  #yamlForm input[type=checkbox] { width:auto; accent-color:#ff8c2a; }
+  #yamlForm select { width:54%; }
   label { display: block; margin: 6px 0 2px; color: #b8c0d0; font-size: 12px; }
   input, select, textarea { width: 100%; background: #1b2030; color: #fff; border: 1px solid #39405a;
     border-radius: 6px; padding: 6px 8px; font-size: 13px; }
@@ -99,8 +105,8 @@
   <nav>
     <button type="button" data-tab="conn" class="active">Connection</button>
     <button type="button" data-tab="items">Items</button>
-    <button type="button" data-tab="manual">Manual</button>
-    <button type="button" data-tab="log">Log</button>
+    <button type="button" data-tab="log">Chat</button>
+    <button type="button" data-tab="yaml">YAML</button>
   </nav>
 
   <div class="tab active" data-tab="conn">
@@ -128,20 +134,16 @@
     <div id="itemsBox" class="muted">Connect to see your items.</div>
   </div>
 
-  <div class="tab" data-tab="manual">
-    <p class="muted">Use this if automatic detection missed your finish.
-      Honour system: only report races you actually finished.</p>
-    <label for="mVariant">Course</label><select id="mVariant"></select>
-    <label for="mCar">Vehicle</label><select id="mCar"></select>
-    <label for="mTrans">Transmission</label><select id="mTrans"></select>
-    <label for="mPos">Final position</label><input id="mPos" type="number" min="1" max="40" value="1">
-    <button class="btn" id="mSend" type="button">Report race</button>
-    <div id="mResult" class="muted" aria-live="polite"></div>
+  <div class="tab" data-tab="yaml">
+    <form id="yamlForm">
+      <p class="muted">Create a new player file for generation. Your current seed stays unchanged.</p>
+      <label>Player name<input name="player" required maxlength="16" pattern=".*\\S.*" placeholder="Racer"></label>
+      <button class="btn" type="submit">Save player YAML</button>
+    </form>
   </div>
-
   <div class="tab" data-tab="log">
     <div class="log" id="logBox"></div>
-    <div class="row" style="margin-top:6px"><input id="sayInput" placeholder="Message / command (!hint ...)">
+    <div class="row" style="margin-top:6px"><input id="sayInput" placeholder="Chat, !hint or /help">
       <button class="btn small" id="sayBtn" type="button" style="flex:0 0 auto">Send</button></div>
   </div>
 
@@ -149,6 +151,7 @@
 
   // Small helpers
   const $ = (id) => root.getElementById(id);
+  ScudAP.mountYaml($('yamlForm'));
   const panel = root.querySelector('.panel');
   const toastsEl = root.querySelector('.toasts');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -244,7 +247,6 @@
       renderHeader();
       renderConn();
       renderItems();
-      renderManualOptions();
     },
   };
   ScudAP.ui = ui;
@@ -393,51 +395,14 @@
   });
 
   // ---------------------------------------------------------------------------
-  // Manual
-  // ---------------------------------------------------------------------------
-  // Rebuilds <select> options only when they actually change (keeps the selection).
-  function fillSelect(sel, values, label) {
-    const prev = sel.value;
-    const html = values.map((v) => `<option value="${esc(v)}">${esc(label(v))}</option>`).join('');
-    if (sel.innerHTML !== html) { sel.innerHTML = html; if (values.includes(prev)) sel.value = prev; }
-  }
-
-  function renderManualOptions() {
-    const s = client.slotData || {};
-    const on = client.isConnected;
-    fillSelect($('mVariant'), s.variants || D.COURSES, (v) => {
-      const p = D.parseVariant(v);
-      return (on && game.courseUnlocked(p.course, p.reverse) ? '' : '🔒 ') + v;
-    });
-    renderManualCars();
-    fillSelect($('mTrans'), D.TRANSMISSIONS, (t) => (on && game.transmissionUnlocked(t) ? '' : '🔒 ') + t);
-    // Transmission off and no Final Boss: it does not matter for checks.
-    $('mTrans').disabled = on && !game.transmissionNeeded();
-  }
-  function renderManualCars() {
-    const v = $('mVariant').value;
-    const course = v ? D.parseVariant(v).course : null;
-    const cars = course ? D.carsAllowedOn(course) : D.GT_CARS;
-    fillSelect($('mCar'), cars, (c) => (client.isConnected && game.carUnlocked(c, course) ? '' : '🔒 ') + c);
-  }
-  $('mVariant').addEventListener('change', renderManualCars);
-  $('mSend').addEventListener('click', () => {
-    const r = game.reportRace({
-      variant: $('mVariant').value, car: $('mCar').value,
-      transmission: $('mTrans').disabled ? undefined : $('mTrans').value,
-      position: $('mPos').value, source: 'manual',
-    });
-    $('mResult').innerHTML = r.error ? `<span class="warn">${esc(r.error)}</span>` : `${r.sent} check(s) sent.`;
-  });
-
-  // ---------------------------------------------------------------------------
   // Log / chat
   // ---------------------------------------------------------------------------
   function doSay() {
     const t = $('sayInput').value.trim();
     if (!t) return;
-    if (!client.isConnected) { ui.toast('Not connected.', 'warn'); return; }
-    client.say(t);
+    if (t !== '/help' && !client.isConnected) { ui.toast('Not connected.', 'warn'); return; }
+    if (t === '/help') ui.log('Send a message to chat. Use !help for server commands, !hint for hints or !players to list players.');
+    else client.say(t);
     $('sayInput').value = '';
   }
   $('sayBtn').addEventListener('click', doSay);

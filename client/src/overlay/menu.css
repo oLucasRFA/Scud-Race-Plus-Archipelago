@@ -1,0 +1,34 @@
+/* Keep the launcher's blue controls and warm neutral panels consistent. */
+#menuDialog #settingsModal { --accent:#225dcc; --line:#c8cbd1; color:#202734; font:13px/1.45 Arial,sans-serif; }
+#settingsModal .settings-tabs [role=tab], #settingsModal .controller-edit-tabs button {
+  min-height:36px; border-radius:6px; font-size:12px; font-weight:700; }
+#settingsModal [role=tab][aria-selected=true] { color:white; background:#205dcc; border-color:#1749a4; }
+#settingsModal .settings-panel h2 { font-size:17px; line-height:1.3; letter-spacing:-.3px; margin:12px 0; }
+#settingsModal .settings-panel h3 { font-size:14px; color:#202734; }
+#settingsModal .settings-panel :is(fieldset,.input-preview-card,.controller-binding-panel,.wheel-input-section,.setting-toggle),
+#menuDialog #singlePlayerPanel .single-race-option,.scud-card {
+  border:1px solid #c8cbd1; border-radius:8px; background:#fff; box-shadow:0 2px 3px #16233909; }
+#settingsModal .settings-panel :is(select,button:not(.ui-button),input[type=number]),.scud-card :is(select,input:not([type=checkbox]),button) {
+  font:600 12px/1.3 Arial,sans-serif; border:1px solid #b7c0cf; border-radius:5px; min-height:32px; }
+#settingsModal :is(input[type=checkbox],input[type=range]) { accent-color:#205dcc; }
+#settingsModal :focus-visible,.scud-card :focus-visible { outline:2px solid #205dcc; outline-offset:2px; }
+#settingsModal .input-preview-card,.scud-card { padding:12px; grid-column:1/-1; margin:8px 0; order:4; }
+#settingsModal .input-preview-card summary,.scud-card summary { font:700 14px/1.5 Arial,sans-serif; color:#204989; cursor:pointer; }
+.scud-card { color:#202734; text-align:left; font:13px/1.45 Arial,sans-serif; }
+.scud-card p { color:#536077; font:12px/1.5 Arial,sans-serif; margin:8px 0; }
+.scud-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.scud-card label { display:flex; flex-direction:column; gap:4px; font:600 12px Arial,sans-serif; }
+.scud-card :is(select,input:not([type=checkbox]),button) { color:#202734; background:#f6f8fc; padding:6px 9px; width:100%; box-sizing:border-box; }
+.scud-card input[type=color] { height:42px; padding:3px; cursor:pointer; }
+.scud-card input:invalid { outline:2px solid #c63631; }
+.scud-actions,.scud-actions label { display:flex; align-items:center; gap:10px; flex-direction:row; flex-wrap:wrap; }
+.scud-actions { margin:10px 0; }
+.scud-actions button { background:#205dcc; color:white; width:auto; cursor:pointer; }
+.scud-card meter { width:100%; }
+.garage .scud-grid { grid-template-columns:minmax(0,1.65fr) minmax(205px,1fr); }
+.studio { display:grid; place-items:center; min-height:180px; border-radius:7px; background:radial-gradient(ellipse at 50% 70%,#536986,#14223d 75%); }
+.studio canvas { width:100%; height:auto; cursor:grab; touch-action:none; }
+.studio p { color:white; padding:16px; text-align:center; }
+.studio p:empty { display:none; }
+.swatches { display:grid; gap:8px; }
+@media(max-width:720px) { .scud-grid,.garage .scud-grid { grid-template-columns:1fr; } }

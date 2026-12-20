@@ -106,6 +106,9 @@ jobs:
             Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
+            Create a player file under F9 → YAML and generate a new seed for Finish Races checks.
+            See the guide for DSU motion steering and the experimental GT paint studio.
+
             Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
             [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)
           files: |

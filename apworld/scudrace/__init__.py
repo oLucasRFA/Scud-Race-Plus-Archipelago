@@ -22,11 +22,11 @@ from .data import (
     ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
     SUPER_BEGINNER, TRANSMISSIONS, TROPHY_PIECE, VICTORY_ITEM, car_item, cars_allowed_on,
     course_item, loc_car_any, loc_car_course, loc_finish, loc_first, loc_top,
-    loc_transmission, loc_overtakes, loc_laps, reverse_item, transmission_item, variant_name,
+    loc_transmission, loc_overtakes, loc_laps, loc_races, reverse_item, transmission_item, variant_name,
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "1.0.0"
+WORLD_VERSION = "1.1.0"
 
 Rule = Callable[[CollectionState], bool]
 
@@ -273,6 +273,13 @@ class ScudRaceWorld(World):
         step = 20 * self.options.overtake_interval.value
         return range(step, self.options.overtake_limit.value + 1, step)
 
+    def _finishes(self) -> List[int]:
+        if not self.options.finish_race_checks.value:
+            return []
+        limit = self.options.finish_race_limit.value
+        return [n for n in (1, 3, 5, 7) if n <= limit] + list(
+            range(10, limit + 1, self.options.finish_race_interval.value))
+
     def _laps(self) -> range:
         step = 5 * self.options.lap_interval.value
         return range(step, self.options.lap_limit.value + 1, step)
@@ -331,6 +338,8 @@ class ScudRaceWorld(World):
         if self.options.overtake_checks.value:
             for count in self._overtakes():
                 self._add_location(menu, loc_overtakes(count))
+        for count in self._finishes():
+            self._add_location(menu, loc_races(count))
         if self.options.lap_checks.value:
             for count in self._laps():
                 self._add_location(menu, loc_laps(count))
@@ -439,6 +448,7 @@ class ScudRaceWorld(World):
             "transmission_checks": self.transmission_randomized
                                    and bool(self.options.transmission_checks.value),
             "overtake_checks": bool(self.options.overtake_checks.value),
+            "finish_race_milestones": self._finishes(),
             "lap_checks": bool(self.options.lap_checks.value),
             "overtake_milestones": list(self._overtakes()) if self.options.overtake_checks.value else [],
             "lap_milestones": list(self._laps()) if self.options.lap_checks.value else [],

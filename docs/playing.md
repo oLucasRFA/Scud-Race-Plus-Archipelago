@@ -13,7 +13,7 @@ is available. A new item takes effect as soon as the client receives it.
 A **check** is a location in your world. Completing it sends the item placed
 there to its owner, who can be playing a different game. You can earn several
 checks in a single race. Each pays out once per seed and slot. The overlay
-shows sent and received items. Check **Log** for messages and **Connection**
+shows sent and received items. Check **Chat** for messages and **Connection**
 for your goal and next milestones.
 
 ## Items
@@ -65,6 +65,7 @@ Below, replace `<variant>`, `<car>` and `<N>` with the enabled names or numbers.
 | `Finish a Race with <car>` | Finish with this vehicle on any eligible course in per-car mode. |
 | `<variant>: Finish with <car>` | Finish with that vehicle on that specific variant in per-course-and-car mode. |
 | `Finish a Race with Automatic Transmission`, `Finish a Race with Manual Transmission` | Finish with the indicated gearbox. |
+| `Finish 1 Race`, `Finish <N> Races` | Finish 1, 3, 5, 7, 10, then every 5 races through 100 by default. Repeat courses and any finishing position count. |
 | `Overtake <N> Cars` | Accumulate 20, 40, 60, …, 1,000 passes by default. |
 | `Complete <N> Laps` | Accumulate 5, 10, 15, …, 500 completed laps by default. |
 
@@ -80,8 +81,11 @@ computer per seed, team and slot. On another computer the client can recover
 the highest checked milestones from the server.
 
 With all defaults there are 63 course checks, eight vehicle checks, two
-transmission checks, 50 overtake checks and 100 lap checks, **223 in total**.
-Older seeds retain their original location lists and single-race thresholds.
+transmission checks, 50 overtake checks, 100 lap checks and 23 finish
+milestones, **246 in total**. Each valid finish adds one even if the course
+checks were already sent. A timeout, including DeathLink, adds none.
+Existing seeds retain their original location lists. Generate with 1.1.0
+or later to include finish milestones.
 
 ## Goals
 
@@ -96,7 +100,7 @@ you meet its condition. Repeat wins on one variant count once.
 | `grand_slam` | Win every enabled variant, including all enabled reverse races. |
 | `podium` | Finish third or better on the requested number of distinct variants. |
 | `final_boss` | Win the required number of other variants, then win Expert Reverse with Manual. Use forward Expert if Reverse is off. An early victory must be repeated after qualifying. |
-| `check_percentage` | Complete the specified fraction of your own enabled checks. At 70% of 223 you need 157. |
+| `check_percentage` | Complete the specified fraction of your own enabled checks. At 70% of 246 you need 173. |
 
 Percentages round up. Win, podium and prerequisite counts are capped at the
 number of eligible variants. Final Boss still requires driving Manual when
@@ -104,7 +108,14 @@ both transmissions are freely available.
 
 ## YAML reference
 
-Generate the player template through the Archipelago Launcher. These are all
+For a new player file open **F9 → YAML** before connecting. Enter a player
+name, choose a goal and select **Save player YAML**. Changing the goal hides
+irrelevant goal parameters and omits them from the exported file. This
+does not edit an existing YAML or change an active multiworld.
+
+The Archipelago Launcher also generates a static template showing all
+options. If you already have custom common settings, keep them and copy
+the desired game-specific fields into your file. These are all
 game-specific fields with their defaults. Keep the Launcher's player name,
 game selection and common Archipelago options. Generate a new seed after
 changing progression settings.
@@ -126,6 +137,9 @@ Scud Race Plus:
   randomize_transmission: true
   starting_transmission: automatic  # automatic, manual, random
   transmission_checks: true
+  finish_race_checks: true
+  finish_race_limit: 100            # 1–100 finishes
+  finish_race_interval: 5           # 1–90, spacing after 10
   overtake_checks: true
   overtake_interval: 1              # 1–50 blocks of 20 passes
   overtake_limit: 1000              # 20–1000 passes
@@ -145,7 +159,11 @@ Scud Race Plus:
   vehicle and variant combination. With transmission randomization disabled,
   both gearboxes are available and the starting gearbox and transmission
   checks are ignored. Disabling only transmission checks keeps the item locks.
-- **Milestones.** Each toggle enables one series. Multiply the interval by
+- **Finishes.** The first milestones are 1, 3, 5, 7 and 10. Only thresholds
+  at or below the limit appear. An interval of 8 and a limit of 27 give
+  1, 3, 5, 7, 10, 18 and 26. The client stores partial totals with the
+  same seed, team and slot rules as laps.
+- **Laps and overtakes.** Each toggle enables one series. Multiply the interval by
   its block size, then take all multiples up to the limit. For example,
   `overtake_interval: 2` and `overtake_limit: 100` produce 40 and 80.
   `lap_interval: 3` and `lap_limit: 45` produce 15, 30 and 45. An interval
@@ -175,7 +193,50 @@ cooldown position changes. The client maps each earned name to the server's
 location ID and sends `LocationChecks`. Archipelago distributes the items.
 
 Use single-player mode for this integration. Linked arcade sessions are
-excluded. If a real finish was missed, use **F9 → Manual** to report the
-actual result. This cannot recreate intermediate passes or laps.
+excluded. Reports are automatic. If a result is missing, check your connection,
+the race status and the messages in **Chat**.
 See the [RAM reference](memory-mapping.md) for offsets and the
 [build guide](building.md) for local tests.
+
+## Chat and commands
+
+Press **F9 → Chat** and type a message. Press Enter or click Send. Use
+`!help` for the server command list, `!hint` for server hints and `!players`
+for players. The local `/help` command works offline. Chat also shows received
+items, race results and connection problems.
+
+## Motion steering
+
+Open **Settings → Control → Steering & feedback → Motion steering**.
+Controller menu navigation pauses in Control, Keyboard and Experimental
+while you bind buttons or test input. Use the mouse or keyboard to leave.
+
+1. Start a [DSU / Cemuhook](https://v1993.github.io/cemuhook-protocol/) server on
+   this PC that supports your controller and publishes motion on UDP port
+   26760. The client listens only on 127.0.0.1. A standard gamepad driver
+   alone may expose buttons and sticks without exposing motion sensors.
+2. Select the matching DSU pad (1–4). Auto blends accelerometer tilt and
+   gyro roll. Choose accelerometer alone or gyro pitch, yaw or roll for
+   different sensor orientations. Use Invert if necessary.
+3. Hold the controller steady and press **Center**. Check the live meter.
+   Lower the full-lock angle for sharper steering. Raise the deadzone for
+   shaky hands. Recenter gyro-only steering if it drifts.
+4. A deliberate stick movement overrides tilt. If packets stop for 400 ms
+   steering returns to the stick. Set DSU to Off to use the original
+   Sony WebHID option again. Wheel input takes priority over gamepad input.
+
+## GT paint studio
+
+Start Single Player and highlight a GT car on the selection screen. The
+client reads its body geometry from your own game. Open **Settings →
+Experimental → GT paint studio** and choose that vehicle. If the preview
+asks for a car, highlight it in the current session first. Locked vehicles
+may need to be unlocked before you can load them.
+
+Drag the model to rotate it, or enable automatic rotation. Choose a color
+or enter six hexadecimal digits such as `#2366E8`. Changes are saved on this
+PC per GT model. **Factory paint** removes the override. The preview uses
+the game's body geometry with simplified wheels, lighting and materials.
+In-game paint affects matching rendered panels, so reflections, decals and
+some other instances of the same model can look different. Hidden vehicles,
+selection card images and other players' clients are unchanged.

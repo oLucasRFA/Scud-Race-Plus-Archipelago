@@ -114,6 +114,21 @@ function serveFile(req, res, filePath) {
       return send(res, 200, patchEngineHost(fs.readFileSync(filePath, 'utf8')), type);
     }
 
+    if (filePath.startsWith(GAME_DIR) && ['main.js', 'input.js', 'webgpu-renderer.js'].includes(path.basename(filePath))) {
+      const src = require('./menu-patch').patch(path.basename(filePath), fs.readFileSync(filePath, 'utf8'));
+      return send(res, 200, src, type);
+    }
+
+    if (filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
+      // Preserve the texture's shading and alpha on the selected body panels.
+      const shader = fs.readFileSync(filePath, 'utf8').replace('var c = t * col;', `
+        var c = t * col;
+        if ((flags & 0x80000000u) != 0u) {
+          c = vec4<f32>(col.rgb * max(t.r, max(t.g, t.b)), c.a);
+        }`);
+      return send(res, 200, shader, type);
+    }
+
     // Game engine-worker.js: re-report the arcade RAM pointer once main() has set it up
     // (the stock worker only sends it in 'ready', before main(), when it is still 0).
     if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'engine-worker.js') {
@@ -124,7 +139,7 @@ function serveFile(req, res, filePath) {
     // Game index.html: inject the Archipelago layer at the top of <head>.
     if (filePath.startsWith(GAME_DIR) && ext === '.html') {
       let html = fs.readFileSync(filePath, 'utf8');
-      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script>`;
+      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><script defer src="/ap/motion.js"></script><script defer src="/ap/garage.js"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;
@@ -312,8 +327,24 @@ function configureHidPermissions() {
   });
 }
 
+let stopMotion;
+function resetMotion() {
+  stopMotion?.();
+  stopMotion = null;
+}
+require('electron').ipcMain.on('scud-motion-select', (event, slot) => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== ORIGIN + '/') return;
+  resetMotion();
+  if (Number.isInteger(slot) && slot >= 0 && slot < 4) {
+    stopMotion = require('./dsu').listen(slot, sample => {
+      if (!event.sender.isDestroyed()) event.sender.send('scud-motion-data', sample);
+    });
+  }
+});
+
 function createWindow() {
   mainWindow = new BrowserWindow({
+    icon: path.join(__dirname, 'icon.png'),
     width: 1280,
     height: 820,
     minWidth: 640,
@@ -322,6 +353,7 @@ function createWindow() {
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -329,6 +361,8 @@ function createWindow() {
     },
   });
 
+  mainWindow.webContents.on('did-start-loading', resetMotion);
+  mainWindow.on('closed', resetMotion);
   configureHidPermissions();
 
   // External links open in the default browser; everything local stays in the window.

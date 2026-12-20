@@ -217,6 +217,27 @@ class LapLimit(Range):
     default = 500
 
 
+class FinishRaceChecks(DefaultOnToggle):
+    """Count all completed races, including repeats, regardless of placing."""
+    display_name = "Finish Races"
+
+
+class FinishRaceLimit(Range):
+    """Highest number of race finishes to include in the seed."""
+    display_name = "Finish Race Limit"
+    range_start = 1
+    range_end = 100
+    default = 100
+
+
+class FinishRaceInterval(Range):
+    """Spacing after the initial 1, 3, 5, 7 and 10 race milestones."""
+    display_name = "Finish Race Interval"
+    range_start = 1
+    range_end = 90
+    default = 5
+
+
 class ScudCoinPercentage(Range):
     """
     Percentage of the filler slots that become Scud Coins (the rest are
@@ -260,5 +281,8 @@ class ScudRaceOptions(PerGameCommonOptions):
     overtake_limit: OvertakeLimit
     lap_interval: LapInterval
     lap_limit: LapLimit
+    finish_race_checks: FinishRaceChecks
+    finish_race_limit: FinishRaceLimit
+    finish_race_interval: FinishRaceInterval
     scud_coin_percentage: ScudCoinPercentage
     coins_per_hint: CoinsPerHint

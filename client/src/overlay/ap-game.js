@@ -14,8 +14,7 @@
  *    arcade RAM, ap-mem.js) to
  *      * lock the selection cursors (a locked course/car/transmission is skipped);
  *      * automatically detect race start/finish and the final position.
- *  - MANUAL MODE: while addresses are not mapped yet, the player reports the
- *    race through the panel (honour system, useful for testing).
+ *  - Race results are automatic. Only a settled finish advances the finish count.
  */
 (function () {
   'use strict';
@@ -271,6 +270,7 @@
     const msg = `🏁 ${variant} · ${car} · ${transmission || 'any transmission'} · P${pos} (${source}) — ${sent} new check(s)`;
     log(msg);
     notify(msg, sent ? 'success' : 'info');
+    if (source === 'auto') sendRaceMilestone('races', 0, 1);
     checkFinalBoss(variant, transmission, pos);
     game.checkGoal();
     return { sent, names };
@@ -694,14 +694,19 @@
 
   // Older seeds supplied toggles only and counted milestones per race.
   const cumulative = () => Array.isArray(sd().overtake_milestones) && Array.isArray(sd().lap_milestones);
-  const milestones = kind => kind === 'overtakes' ? sd().overtake_milestones : sd().lap_milestones;
+  const series = {
+    overtakes: ['overtake_milestones', D.locOvertakes],
+    laps: ['lap_milestones', D.locLaps],
+    races: ['finish_race_milestones', D.locRaces],
+  };
+  const milestones = kind => sd()[series[kind][0]] || [];
   const progressKey = kind => client.saveKey(`progress.${client.team || 0}.${kind}`);
-  const totals = { overtakes: 0, laps: 0 };
+  const totals = { overtakes: 0, laps: 0, races: 0 };
 
   function restoreTotals() {
     if (!cumulative()) return;
-    for (const kind of ['overtakes', 'laps']) {
-      const name = kind === 'overtakes' ? D.locOvertakes : D.locLaps;
+    for (const kind of Object.keys(series)) {
+      const name = series[kind][1];
       const saved = Number(LS.getItem(progressKey(kind)));
       const confirmed = milestones(kind).filter(n => isChecked(name(n)));
       totals[kind] = Math.max(Number.isSafeInteger(saved) ? saved : 0, 0, ...confirmed);
@@ -711,8 +716,10 @@
 
   function sendRaceMilestone(kind, count, delta) {
     const passing = kind === 'overtakes';
-    if ((passing ? sd().overtake_checks : sd().lap_checks) === false) return;
-    const name = passing ? D.locOvertakes : D.locLaps;
+    if (kind === 'races' && !milestones(kind).length) return;
+    if (passing && sd().overtake_checks === false) return;
+    if (kind === 'laps' && sd().lap_checks === false) return;
+    const name = series[kind][1];
     let steps;
     if (cumulative()) {
       totals[kind] += delta;
@@ -801,7 +808,7 @@
     function progress(enabled, mapped, makeName, max, count) {
       if (enabled === false) return 'off in slot';
       if (!mapped) return 'unmapped';
-      const kind = makeName === D.locOvertakes ? 'overtakes' : 'laps';
+      const kind = Object.keys(series).find(key => series[key][1] === makeName);
       const steps = cumulative() ? milestones(kind) : Array.from({ length: max }, (_, i) => i + 1);
       const ids = steps.map(n => client.locationId(makeName(n)));
       const present = ids.filter(id => id !== undefined && (client.missing.has(id) || client.checked.has(id)));
@@ -816,7 +823,8 @@
       || (field('overtakeCounter') && Object.keys(map.overtakeValues).length);
     const laps = field('currentLap') && Object.keys(map.lapValues).length;
     return prefix + state + ' · Passes: ' + progress(sd().overtake_checks, passes, D.locOvertakes, 7, race?.overtakes)
-      + ' · Laps: ' + progress(sd().lap_checks, laps, D.locLaps, 5, race?.completedLaps);
+      + ' · Laps: ' + progress(sd().lap_checks, laps, D.locLaps, 5, race?.completedLaps)
+      + (milestones('races').length ? ' · Finishes: ' + progress(true, true, D.locRaces, 0) : '');
   };
 
   function pollLoop() {

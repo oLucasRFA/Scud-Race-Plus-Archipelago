@@ -137,6 +137,10 @@ def loc_overtakes(count: int) -> str:
     return f"Overtake {count} " + ("Car" if count == 1 else "Cars")
 
 
+def loc_races(count: int) -> str:
+    return f"Finish {count} Race" + ("" if count == 1 else "s")
+
+
 def loc_laps(count: int) -> str:
     return f"Complete {count} Laps"
 
@@ -198,6 +202,7 @@ def all_location_names() -> List[str]:
     names += [loc_overtakes(n) for n in range(20, 1001, 20)]
     names += [loc_laps(n) for n in range(10, 501, 5)]
     names += [loc_top(v, rank) for v in all_variants() for rank in (20, 15, 10, 5)]
+    names += [loc_races(n) for n in [1, 3, 5, 7, *range(10, 101)]]
     return names
 
 

@@ -36,6 +36,7 @@
   const locCarCourse = (v, car) => `${v}: Finish with ${car}`;
   const locTransmission = (t) => `Finish a Race with ${t} Transmission`;
   const locOvertakes = (n) => `Overtake ${n} Car${n === 1 ? '' : 's'}`;
+  const locRaces = n => `Finish ${n} Race${n === 1 ? '' : 's'}`;
   const locLaps = (n) => `Complete ${n} Laps`;
 
   const carsAllowedOn = (course) =>
@@ -82,6 +83,8 @@
     for (const v of COURSES.concat(REVERSIBLE_COURSES.map(c => variantName(c, true)))) {
       for (const rank of [20, 15, 10, 5]) out.push(locTop(v, rank));
     }
+    for (const n of [1, 3, 5, 7]) out.push(locRaces(n));
+    for (let n = 10; n <= 100; n++) out.push(locRaces(n));
     return out;
   }
 
@@ -89,7 +92,7 @@
     GAME_NAME, COURSES, REVERSIBLE_COURSES, SUPER_BEGINNER, GT_CARS, HIDDEN_VEHICLES,
     FILLER_ITEMS, REVERSE_SINGLE_ITEM, TRANSMISSIONS, TROPHY_PIECE,
     courseItem, reverseItem, carItem, transmissionItem, variantName, parseVariant,
-    locFinish, locTop, locTop3, locFirst, locCarAny, locCarCourse, locTransmission, locOvertakes, locLaps, carsAllowedOn,
+    locFinish, locTop, locTop3, locFirst, locCarAny, locCarCourse, locTransmission, locOvertakes, locLaps, locRaces, carsAllowedOn,
     allItemNames, allLocationNames,
   };
 
