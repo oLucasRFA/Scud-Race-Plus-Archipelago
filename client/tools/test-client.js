@@ -15,8 +15,8 @@ const connected = (seed, missing) => {
   c.on_Connected({ slot: 1, team: 0, players: [], slot_info: {}, slot_data: {}, checked_locations: [], missing_locations: missing });
 };
 const checkPackets = () => sent.filter((p) => p.cmd === 'LocationChecks');
-assert.deepStrictEqual(c.constructor.candidateUrls('archipelago.gg:38281'), ['wss://archipelago.gg:38281']);
-assert.deepStrictEqual(c.constructor.candidateUrls('192.168.1.20:38281'), ['ws://192.168.1.20:38281']);
+assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('archipelago.gg:38281')), ['wss://archipelago.gg:38281']);
+assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('192.168.1.20:38281')), ['ws://192.168.1.20:38281']);
 const retries=[];
 c.scheduleReconnect=()=>retries.push('retry');
 c.manualClose=false;
