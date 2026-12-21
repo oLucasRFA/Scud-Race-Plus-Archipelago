@@ -27,7 +27,8 @@ const sentIds = [];
 const client = {
   isConnected: true, items: [], checked: new Set(), missing: new Set(ids.values()), slot: 1,
   slotData: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'none', transmission_checks: false, overtake_checks: true, lap_checks: true, reverse_mode: 'off', hidden_locked: false, transmission_randomized: true },
-  itemName: (id) => `Item ${id}`, playerName: () => 'Me', locationId: (n) => ids.get(n),
+  itemName: (id) => `Item ${id}`, playerName: () => 'Me', gameOfPlayer: () => 'Scud Race Plus',
+  locationName: (id) => `Location ${id}`, locationId: (n) => ids.get(n),
   saveKey: (s) => `test.${s}`, on() {}, sendGoal() {},
   sendChecks(list) { sentIds.push(...list); list.forEach((id) => { this.checked.add(id); this.missing.delete(id); }); return list.length; },
   createdHints: [],
