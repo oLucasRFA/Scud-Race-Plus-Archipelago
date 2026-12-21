@@ -63,12 +63,19 @@ class TrophyPiecesPercentage(Range):
 
 
 class PodiumRequired(Range):
-    """How many different course variants you must finish in the Top 3
-    (only for goal = podium). Automatically lowered if it exceeds the number of variants."""
+    """How many distinct course variants must meet the configured podium position."""
     display_name = "Podium Required"
     range_start = 1
     range_end = 9
     default = 5
+
+
+class PodiumPosition(Range):
+    """Best finishing position that counts for the Podium goal: 1 (win) through 5."""
+    display_name = "Podium Position (Top N)"
+    range_start = 1
+    range_end = 5
+    default = 3
 
 
 class FinalBossWinsRequired(Range):
@@ -265,6 +272,7 @@ class ScudRaceOptions(PerGameCommonOptions):
     trophy_pieces_total: TrophyPiecesTotal
     trophy_pieces_percentage: TrophyPiecesPercentage
     podium_required: PodiumRequired
+    podium_position: PodiumPosition
     final_boss_wins_required: FinalBossWinsRequired
     check_percentage_required: CheckPercentageRequired
     reverse_mode: ReverseMode
