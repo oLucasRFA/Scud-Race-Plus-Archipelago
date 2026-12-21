@@ -25,6 +25,6 @@ assert(result.find(x=>x.id==='hundred-races').complete,'race milestone achieveme
 assert(result.find(x=>x.id==='hundred-laps').complete,'lap milestone achievements use synchronized totals');
 assert(result.find(x=>x.id==='thousand-overtakes').complete,'overtake milestone achievements use synchronized totals');
 assert(result.find(x=>x.id==='first-win').complete,'win achievement reads a race result');
-assert(result.find(x=>x.id==='all-gt-cars').progress===2,'car variety counts distinct recorded cars');
+assert(result.find(x=>x.id==='all-gt-cars').progress===3,'car variety counts distinct recorded cars');
 assert.throws(()=>E.dailyChallenges('not-a-date'));
 console.log('ok: daily challenges and local achievement calculations');
