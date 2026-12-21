@@ -110,7 +110,7 @@ jobs:
 
             Changes in v1.1.1:
             - Fixed the Podium goal: it now requires Top 3 checks on the configured number of distinct course variants.
-            - Added internal Podium event items so Archipelago server completion matches the client's checked locations.
+            - Added Podium progression items that are awarded only when the player checks a Top 3 location.
             - Updated the player guide and YAML reference to explain that podium_required counts distinct variants, not finishing position.
 
             See the guide for all goals, checks, YAML settings, DSU motion steering and the experimental GT paint studio.

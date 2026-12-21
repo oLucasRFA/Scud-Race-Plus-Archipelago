@@ -132,7 +132,7 @@ class TestPodium(ScudRaceTestBase):
             location = self.multiworld.get_location(f"{variant}: Top 3", self.player)
             self.assertIsNotNone(location.item)
             self.assertEqual(location.item.name, "Podium")
-            self.assertIsNone(location.item.code)
+            self.assertIsNotNone(location.item.code)
         pool_names = [item.name for item in self.multiworld.itempool if item.player == self.player]
         self.assertNotIn("Podium", pool_names)
 

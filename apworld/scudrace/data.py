@@ -175,6 +175,8 @@ def all_item_names() -> List[str]:
     names += [transmission_item(t) for t in TRANSMISSIONS]
     # Added in 0.4.0.
     names.append(TROPHY_PIECE)
+    # Added in 1.1.1: awarded only when a Top 3 location is checked.
+    names.append("Podium")
     return names
 
 

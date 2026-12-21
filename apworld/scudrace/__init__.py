@@ -157,7 +157,7 @@ class ScudRaceWorld(World):
         return ItemClassification.useful
 
     def create_item(self, name: str) -> ScudRaceItem:
-        if name in (VICTORY_ITEM, "Podium"):
+        if name == VICTORY_ITEM:
             # Podium is an event item placed on each variant's Top 3 location.
             # The server evaluates the goal from checked locations.
             return ScudRaceItem(name, ItemClassification.progression, None, self.player)

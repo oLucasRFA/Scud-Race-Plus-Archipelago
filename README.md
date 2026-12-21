@@ -32,8 +32,8 @@ overtake rivals and finish races to send items across games.
 ## New in 1.1.1
 
 - **Podium goal fix:** `podium_required` now counts actual Top 3 results on
-  distinct course variants. The server awards one internal Podium event for
-  each checked Top 3 location, so unlocking courses or repeating a podium on
+  distinct course variants. The server awards one Podium progression item
+  only when each Top 3 location is checked, so unlocking courses or repeating a podium on
   the same variant cannot complete the goal. Generate a new seed with the
   updated APWorld.
 
