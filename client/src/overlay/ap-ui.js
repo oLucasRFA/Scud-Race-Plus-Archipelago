@@ -516,7 +516,14 @@
     }
     if (activeTab === 'items') renderItems();
   });
-  client.on('progress', () => { if (activeTab === 'stats') renderStats(); });
+  let statsRefreshTimer = null;
+  client.on('progress', () => {
+    if (activeTab !== 'stats' || statsRefreshTimer) return;
+    statsRefreshTimer = setTimeout(() => {
+      statsRefreshTimer = null;
+      if (activeTab === 'stats') renderStats();
+    }, 500);
+  });
   for (const name of ['Races','Items','Goals']) {
     const key = 'scudap.notify.' + name.toLowerCase();
     const input = $('notify' + name);
