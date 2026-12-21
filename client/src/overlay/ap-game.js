@@ -266,7 +266,10 @@
     }
 
     const names = [D.locFinish(variant)];
-    for (const rank of cumulative() ? [20, 15, 10, 5, 3] : [3]) {
+    const podiumPosition = Number(sd().podium_position) || 3;
+    const thresholds = cumulative() ? [20, 15, 10, 5, 4, 3, 2] : [3];
+    if (podiumPosition > 1 && !thresholds.includes(podiumPosition)) thresholds.push(podiumPosition);
+    for (const rank of thresholds) {
       if (pos <= rank) names.push(D.locTop(variant, rank));
     }
     if (pos === 1) names.push(D.locFirst(variant));
