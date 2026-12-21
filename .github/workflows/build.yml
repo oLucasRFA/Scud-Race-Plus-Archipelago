@@ -60,12 +60,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Get Archipelago ${{ env.AP_REF }} and add the world
+      - name: Get Archipelago ${{ matrix.ap_ref }} and add the world
         run: |
           git clone --depth 1 --branch "${{ matrix.ap_ref }}" https://github.com/ArchipelagoMW/Archipelago.git ap
           cp -r apworld/scudrace ap/worlds/scudrace
       - name: Install the server-side requirements (no GUI packages)
-        run: pip install colorama "websockets>=13.0.1,<14" PyYAML jellyfish jinja2 schema platformdirs certifi orjson typing_extensions pytest bsdiff4 cymem
+        run: pip install colorama "websockets>=13.0.1,<14" PyYAML jellyfish jinja2 schema platformdirs certifi orjson typing_extensions pytest bsdiff4 cymem pathspec
       - name: Run the world's tests
         working-directory: ap
         run: python -m pytest worlds/scudrace/test -q -p no:cacheprovider
