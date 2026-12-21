@@ -99,6 +99,8 @@
     box-shadow: inset 0 -2px 0 var(--race-orange), inset 0 1px #ffffff38;
   }
   .tab { display: none; flex: 1 1 auto; min-height: 0; padding: 13px 14px 15px; overflow: auto; }
+  /* Keep every inactive view hidden even if one of its child layouts uses display:flex. */
+  .tab:not(.active) { display: none !important; }
   .tab.active { display: block; }
   .tab::-webkit-scrollbar, .log::-webkit-scrollbar { width: 8px; }
   .tab::-webkit-scrollbar-track, .log::-webkit-scrollbar-track { background: #090c10; }
