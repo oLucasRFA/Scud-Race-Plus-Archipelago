@@ -485,10 +485,12 @@
     if (client.isConnected) {
       const s = client.slotData || {};
       const g = game.goalProgress();
+      const pendingChecks = client.readPendingChecks ? client.readPendingChecks().size : 0;
       $('connInfo').innerHTML = `<span class="ok">Connected</span> as <b>${esc(client.playerName(client.slot))}</b><br>
         Goal: <b>${esc(s.goal)}</b> — ${esc(g.text)} ${g.done ? '🏆' : ''}<br>
         ${g.detail ? `<span class="muted">${esc(g.detail)}</span><br>` : ''}
-        Checks: ${client.checked.size}/${client.checked.size + client.missing.size}`;
+        Checks confirmed: ${client.checked.size}/${client.checked.size + client.missing.size}
+        ${pendingChecks ? ` · Pending confirmation: ${pendingChecks}` : ''}`;
     } else {
       $('connInfo').textContent = client.state;
     }
