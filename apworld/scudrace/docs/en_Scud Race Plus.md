@@ -74,6 +74,13 @@ shared in the server chat; it does not use the server's hint points.
 | `final_boss` | Win `final_boss_wins_required` other variants, then win Expert Reverse (Expert if Reverse is off) with the Manual transmission |
 | `check_percentage` | Complete `check_percentage_required`% of your own checks |
 
+For the `podium` goal, `podium_required` means the number of **distinct course
+variants** where you must finish in 1st, 2nd or 3rd place. A repeat podium on
+the same variant counts only once. Each enabled variant's **Top 3** location
+contains one `Podium` progression item, which is awarded when that location is
+checked. Existing seeds do not contain these items, so generate a new seed
+with the 1.1.1 APWorld to use the corrected goal.
+
 ## What does another world's item look like in Scud Race Plus?
 
 The desktop client shows a notification on top of the game every time you send or
