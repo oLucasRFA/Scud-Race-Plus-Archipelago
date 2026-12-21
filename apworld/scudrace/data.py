@@ -204,7 +204,7 @@ def all_location_names() -> List[str]:
     # The existing 5-lap location keeps its original ID.
     names += [loc_overtakes(n) for n in range(20, 1001, 20)]
     names += [loc_laps(n) for n in range(10, 501, 5)]
-    names += [loc_top(v, rank) for v in all_variants() for rank in (20, 15, 10, 5)]
+    names += [loc_top(v, rank) for v in all_variants() for rank in (20, 15, 10, 5, 4, 3, 2)]
     names += [loc_races(n) for n in [1, 3, 5, 7, *range(10, 101)]]
     return names
 
