@@ -18,10 +18,12 @@ npm test
 npm start
 ```
 
-The fetch script uses the revision in [game-source.json](../client/game-source.json).
-The fetched game is ignored by Git. Make persistent changes to the integration
-in `client/src`. A ROM is only needed to play. The client tests replay race
-samples and check that the host and worker patches still match the pinned game.
+The fetch script uses the revision in [game-source.json](../client/game-source.json)
+and fetches only that pinned commit, not the entire upstream Git history. The
+fetched game is ignored by Git. CI caches it using the source manifest as the
+cache key. Make persistent changes to the integration in `client/src`. A ROM
+is only needed to play. The client tests replay race samples and check that
+the host and worker patches still match the pinned game.
 
 The local HTTP server uses port 47811. Set `SCUDAP_PORT` to change it.
 Changing the origin can require importing the ROM again. The optional
@@ -33,13 +35,15 @@ From the repository root run
 
 ```sh
 python tools/check_names.py
+python tools/check_versions.py
 python tools/build_apworld.py --container-version 7
 cd client
 npm run dist
 ```
 
-The Python scripts compare item and location names across Python and JavaScript
-and produce `dist/scudrace.apworld`. The `--container-version 7` flag adds the APContainer metadata required by Archipelago 0.6.4. Use the container version supported by the Archipelago release you target. Build the portable client on Windows.
+The Python scripts compare item and location names across Python and JavaScript,
+verify that `VERSION`, the desktop package and both APWorld version declarations
+match, and produce `dist/scudrace.apworld`. The `--container-version 7` flag adds the APContainer metadata required by Archipelago 0.6.4. Use the container version supported by the Archipelago release you target. Build the portable client on Windows.
 The window uses `client/src/icon.png`. Keep the transparent padding when
 regenerating the Windows icon. Electron Builder uses `client/build/icon.ico` for
 `client/dist/ScudRaceAP-<version>-portable.exe`.
@@ -63,9 +67,11 @@ See the [architecture](architecture.md) and [RAM reference](memory-mapping.md).
 
 ## Publish a release
 
-Update the version consistently in `client/package.json`,
+Update `VERSION`, `client/package.json`,
 `apworld/scudrace/archipelago.json` (`world_version`) and
-`apworld/scudrace/__init__.py` (`WORLD_VERSION`). The client UI reads its
+`apworld/scudrace/__init__.py` (`WORLD_VERSION`) to the same release number.
+Run `python tools/check_versions.py` before packaging. The CI workflow runs
+this check automatically. The client UI reads its
 version from Electron's `app.getVersion()`, so it follows `client/package.json`
 without a separate hard-coded UI constant.
 
@@ -75,7 +81,7 @@ version. For example:
 ```sh
 git switch main
 git pull --ff-only origin main
-git tag -a v1.2.0 -m "Scud Race Plus × Archipelago v1.2.0"
+git tag -a v1.5.0 -m "Scud Race Plus × Archipelago v1.2.0"
 git push origin v1.2.0
 ```
 
