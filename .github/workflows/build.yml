@@ -119,23 +119,26 @@ jobs:
         with:
           name: Scud Race Plus × Archipelago ${{ github.ref_name }}
           body: |
-            Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later. CI also tests the APWorld against the current Archipelago development branch.
+            Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later. CI tests the APWorld against Archipelago 0.6.4 and the current development branch.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
-            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with the client-side features; changing the Podium position requires a newly generated seed.
+            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics. To shuffle GT paint scheme items, generate a new seed with `paint_unlocks: true`.
 
-            Changes in v1.2.0:
-            - Added a configurable Podium goal, allowing players to choose a finishing threshold from Top 1 to Top 5 and the number of distinct course variants required.
-            - Added cross-computer synchronization for race history, cumulative progress and personal statistics through Archipelago DataStorage. No external sync service is required.
-            - Added a Stats dashboard showing races, wins, podium finishes, laps, overtakes, distinct course variants, best and average finishing position, recent races and checked-location completion.
-            - Added configurable local notifications for race results and milestones, received and sent items, and goal progress.
-            - Added automatic update checks on startup and a manual check for the latest published GitHub release.
-            - Added YAML presets for Balanced, Casual, Challenge, Podium Top 5, Trophy Hunt, Grand Slam, Final Boss and Check Percentage.
-            - Expanded CI compatibility checks to cover Archipelago 0.6.4 and the current development branch.
+            Changes in v1.5.0:
+            - Added an optional in-race HUD with course, position, lap, overtakes, goal progress and upcoming milestones.
+            - Added shared multiworld championships with configurable points and standings stored in Archipelago DataStorage.
+            - Added CSV and JSON export for available race history, including car, transmission, position, laps, overtakes and client-observed session duration.
+            - Added multiworld race comparisons for Scud Race slots in the same team.
+            - Added eight optional GT paint scheme items that unlock palette colors in GT paint studio. The YAML option is disabled by default.
+            - Added local YAML preset management with save, load, delete, import and export.
+            - Added exportable memory diagnostics and stricter validation and atomic persistence for custom memory maps.
+            - Improved WebSocket reconnection during handshakes and kept location checks queued until server acknowledgement.
+            - Added per-installation synchronized history and mergeable cumulative counters with a bounded history.
+            - Added pinned game source caching, shallow fetching and automated release version consistency checks.
 
-            See the guide for all goals, checks, YAML settings, DSU motion steering and the experimental GT paint studio.
+            Session duration is measured by the client wall clock and is not the game's official timer. The HUD and Stats features are client-side. GT paint item randomization requires a new seed.
 
-            Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
+            See the guide for goals, checks, YAML settings, HUD and statistics. Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
             [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)
           draft: true
           files: |
