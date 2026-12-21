@@ -349,7 +349,9 @@
     }
 
     persistSharedProgress() {
-      if (!this.sharedProgressKeyValue) return;
+      // Save immediately even before the first DataStorage Retrieved packet.
+      // A race finished during that window is uploaded when the initial Get returns.
+      if (this.slot === null || this.slot === undefined) return;
       try {
         LS.setItem(this.saveKey('sharedProgress'), JSON.stringify(this.sharedProgress || {}));
       } catch (_) { /* storage quota */ }
