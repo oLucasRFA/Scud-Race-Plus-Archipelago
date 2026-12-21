@@ -59,11 +59,22 @@
 
   /** A mapped field must be {base: 'ram'|'heap', offset, type}; anything else is dropped. */
   function cleanField(f) {
-    if (!f || typeof f !== 'object') return null;
-    if (!['ram', 'heap'].includes(f.base) || !(f.offset >= 0) || !mem.TYPE_SIZE[f.type]) return null;
-    const result = { base: f.base, offset: Number(f.offset), type: f.type };
-    if (Array.isArray(f.activeValues)) result.activeValues = f.activeValues.filter(Number.isInteger);
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+    const offset = Number(f.offset);
+    if (!['ram', 'heap'].includes(f.base) || !Number.isSafeInteger(offset) || offset < 0
+        || !mem.TYPE_SIZE[f.type]) return null;
+    if (f.activeValues !== undefined && (!Array.isArray(f.activeValues)
+        || !f.activeValues.every(Number.isFinite))) return null;
+    if (f.base === 'ram' && offset + mem.TYPE_SIZE[f.type] > 8 * 1024 * 1024) return null;
+    const result = { base: f.base, offset, type: f.type };
+    if (Array.isArray(f.activeValues)) result.activeValues = f.activeValues.filter(Number.isFinite);
     return result;
+  }
+
+  function cleanValueMap(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(([key,label]) =>
+      typeof key === 'string' && key.length > 0 && typeof label === 'string' && label.length > 0));
   }
 
   function normalizeAddresses(a) {
@@ -74,12 +85,14 @@
     // engine ran (see ap-inject.js), so they are dropped with a note.
     const legacy = Object.values(fields).filter((f) => f && f.worker).length;
     if (legacy) log(`addresses.json: ${legacy} field(s) from the old worker format were dropped; map them again.`);
-    out.courseValues = (a && a.courseValues) || {};
-    out.carValues = (a && a.carValues) || {};
-    out.transmissionValues = (a && a.transmissionValues) || {};
-    out.positionValues = (a && a.positionValues) || {};
-    out.overtakeValues = (a && a.overtakeValues) || {};
-    out.lapValues = (a && a.lapValues) || {};
+    out.courseValues = cleanValueMap(a && a.courseValues);
+    out.carValues = cleanValueMap(a && a.carValues);
+    out.transmissionValues = cleanValueMap(a && a.transmissionValues);
+    out.positionValues = cleanValueMap(a && a.positionValues);
+    out.overtakeValues = cleanValueMap(a && a.overtakeValues);
+    out.lapValues = cleanValueMap(a && a.lapValues);
+    const invalid = Object.entries(fields).filter(([name,value]) => value && FIELD_NAMES.includes(name) && !out.fields[name]).length;
+    if (invalid) log(`addresses.json: ignored ${invalid} invalid memory field(s).`);
     out.positionBase = Number.isFinite(Number(a && a.positionBase)) ? Number(a.positionBase) : 1;
     return out;
   }
@@ -90,14 +103,48 @@
       fetchJson('/ap/addresses.json'),
       fetchJson('/ap-user/addresses.json').catch(() => null),
     ]);
-    const outdated = user && ((Number(user.version) || 0) < bundled.version
-      || (user.gameRef && user.gameRef !== bundled.gameRef));
+    const outdated = user && (Number(user.version) !== Number(bundled.version)
+      || user.gameRef !== bundled.gameRef);
     game.addresses = normalizeAddresses(user && !outdated ? user : bundled);
     game.addressesSource = outdated ? 'package (older user map ignored)' : user ? 'user (%APPDATA%)' : 'package default';
     if (outdated) log('Using the bundled RAM map. Your old addresses.json was left unchanged.');
     return game.addresses;
   };
   game.normalizeAddresses = normalizeAddresses;
+
+  game.getDiagnostics = function () {
+    const map = game.addresses || {};
+    const capabilities = game.capabilities();
+    const mapped = {};
+    for (const name of FIELD_NAMES) {
+      const f = map.fields && map.fields[name];
+      mapped[name] = f ? { base: f.base, offset: f.offset, type: f.type } : null;
+    }
+    return {
+      clientVersion: ScudAP.version || 'unknown',
+      gameRef: map.gameRef || null,
+      mapVersion: map.version || null,
+      mapSource: game.addressesSource,
+      memoryReady: !!mem.ready(),
+      memoryError: game.memoryError || null,
+      phase: mem.ready() ? mem.phase() : null,
+      sessionDirection: game.engineReverse(),
+      capabilities,
+      fields: mapped,
+      counts: {
+        courses: Object.keys(map.courseValues || {}).length,
+        cars: Object.keys(map.carValues || {}).length,
+        transmissions: Object.keys(map.transmissionValues || {}).length,
+        positions: Object.keys(map.positionValues || {}).length,
+        overtakes: Object.keys(map.overtakeValues || {}).length,
+        laps: Object.keys(map.lapValues || {}).length,
+      },
+      raceStatus: game.raceStatus(),
+      connected: !!client.isConnected,
+      seed: client.roomInfo && client.roomInfo.seed_name || null,
+      slot: client.creds && client.creds.slot || null,
+    };
+  };
 
   game.saveAddresses = async function () {
     const r = await fetch('/ap-user/addresses.json', {
