@@ -181,8 +181,8 @@ client.slotData = { courses: D.COURSES, variants: D.COURSES, goal: 'podium',
 const customPodium = game.reportRace({ variant: 'Medium', car: 'Porsche 911 GT2',
   transmission: 'Automatic', position: 4, source: 'manual' });
 assert.equal(customPodium.error, undefined);
-assert(sentIds.includes(ids.get(D.locTop('Medium', 5))), '4th place checks Top 5');
-assert(sentIds.includes(ids.get(D.locTop3('Medium'))), 'Top 3 check remains available');
+assert.deepStrictEqual(sentIds, [ids.get(D.locFinish('Medium')), ids.get(D.locTop('Medium', 5))],
+  '4th place checks the finish and configured Top 5 location only');
 console.log('ok 11: configurable Top 5 podium accepts 4th place');
 
 console.log('all game tests passed');
