@@ -31,20 +31,20 @@ overtake rivals and finish races to send items across games.
 
 ## New in 1.5.0
 
-- **In-race HUD:** an optional Scud Race themed overlay shows course, position, lap, overtakes, goal progress and upcoming milestones. Size and screen placement use a compact fixed layout, and it can be hidden without disconnecting.
-- **Shared multiworld championships:** start, finish or reset a points championship. The schedule and status are stored in Archipelago DataStorage and are shared with Scud Race slots in the same seed and team.
+- **Customizable in-race HUD:** choose which widgets appear, drag to reorder them, add or remove elements, set two custom colors and display the nearest unfinished race milestones with progress bars. Completed entries fade away as new checks move into view.
 - **Race history exports:** export available results to CSV or JSON, including car, transmission, position, laps, overtakes and client-observed session duration.
 - **Multiworld standings:** compare race totals, wins, Top 3 finishes, laps and overtakes across Scud Race players in the same team.
-- **GT paint progression:** optionally shuffle eight cosmetic paint scheme items into the multiworld. The setting is disabled by default and existing item IDs remain unchanged.
-- **Custom YAML presets:** save, load, delete, import and export local configuration presets.
-- **Memory diagnostics and profiles:** inspect mapped fields and feature availability, export a support report without the server password, and keep up to 20 named RAM maps tied to exact game revisions. Matching profiles can be switched, imported and exported.
-- **Settings backup:** export and restore local interface, controller, paint, preset and memory-map preferences without including credentials, pending checks or race progress.
-- **Daily challenges and local achievements:** three date-based UTC objectives and a separate achievement collection, independent from Archipelago progression.
+- **Global Scud Coin hints:** spend coins to create official Archipelago priority hints. The server distributes them to the multiworld chat and records them in the tracker.
+- **GT paint progression:** optionally shuffle eight cosmetic paint scheme items into the multiworld. The setting is disabled by default and existing item IDs remain unchanged. Custom paint changes the dominant primary body color while preserving secondary materials and trim.
+- **Custom YAML presets:** save, load, delete, import and export local configuration presets. The Podium YAML generator preserves the selected Top 1 through Top 5 threshold.
+- **Settings backup:** export and restore local interface, resizable panel, customizable HUD, controller, paint, preset and game memory-map preferences without including credentials, pending checks or race progress.
+- **Checks progress:** track completed and remaining Archipelago locations in collapsible groups instead of separate daily challenges and local achievements.
 - **Interface themes:** Scud Race, Night Circuit, Retro Arcade and High Contrast color schemes for the Archipelago panel.
+- **Chat styling:** player names, progression/useful/filler/trap items, locations and official hints receive distinct colors and labels.
 - **Connection and progress reliability:** unexpected WebSocket drops during the handshake reconnect automatically; location checks remain queued until acknowledged; DataStorage histories are bounded per installation and cumulative progress uses per-device mergeable counters.
 - **Memory map validation and build improvements:** stricter and atomic user-map saves, shallow fetching of the pinned game revision, source caching in CI, and version consistency checks.
 
-The HUD, history tools, multiworld standings, diagnostics and local presets are client-side features. The optional paint items require a newly generated seed with `paint_unlocks: true`. Session duration is measured by the client and is not the game's official timer.
+The HUD, history tools and multiworld standings are client-side features. The optional paint items require a newly generated seed with `paint_unlocks: true`. Session duration is measured by the client and is not the game's official timer.
 
 ## New in 1.2.0
 

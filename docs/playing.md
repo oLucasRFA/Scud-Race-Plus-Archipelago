@@ -42,16 +42,16 @@ always runs forward.
 
 ### Scud Coins
 
-Open **F9 → Items → Use coins for a hint**. The default cost is two coins.
-With five coins you can buy two hints and keep one coin. The generator records
-where your progression items were placed. The client selects a missing item
-at a location it has not already revealed and names the location and player.
-Goal requirements such as Manual for Final Boss get priority.
+Open **F9 → Items → Create global Archipelago hint**. The default cost is two
+coins. With five coins you can buy two hints and keep one coin. The generator
+records where progression items were placed. The client chooses an eligible
+location, prioritizes goal requirements such as Manual for Final Boss, and
+asks the Archipelago server to create an official priority hint. The server
+announces the hint in the multiworld chat and records it for the tracker.
 
-Hints and spending are saved locally for this seed and slot. Uncheck the
-chat-sharing option before purchase to keep your hint private. Scud Coins
-are independent of Archipelago server hint points. When no eligible target
-remains, the client leaves your coins untouched.
+Hint purchases are synchronized between computers for this seed and slot.
+They use Archipelago's real hint system rather than a private message or a
+custom chat line. When no eligible target remains, your coins are untouched.
 
 ## Checks
 
@@ -248,31 +248,20 @@ progress made on two computers can be added without overwriting either side.
 Each installation keeps its most recent 200 race records, and the Stats view
 shows up to 500 combined records.
 
-**Championship** uses the point values entered in the Stats tab, in order from
-P1 onward. Start, finish or reset a championship while connected. Its active
-state, starting time and point schedule are shared with the other Scud Race
-slots in the same seed and team. Standings are calculated from race records
-after the shared start time.
-
-The **Connection** tab also includes an exportable memory diagnostic report.
-It includes the map version, mapped offsets, feature availability and current
-connection context. It does not include the server password.
-
-**Daily challenges** rotate at 00:00 UTC and are selected deterministically by
-date, so players see the same three objectives on that date. Progress is
-calculated from the race records available to the client. **Local achievements**
-are separate from Archipelago checks and items. Once unlocked, they are saved
-on this computer for the current seed and slot.
+**Checks** in the Stats tab groups completed and remaining Archipelago locations
+into expandable sections. The overview shows total completion and the sections
+keep location types separate without a daily challenge or achievement layer.
 
 **Interface theme** offers Scud Race blue and orange, Night Circuit, Retro
 Arcade and High Contrast palettes. The choice applies only to the Archipelago
 panel and can be included in Settings backup.
 
 **Settings backup** in the Stats tab exports or restores local interface
-preferences, DSU configuration, GT paint colors, custom YAML presets and the
-current memory map. Credentials, pending checks, race progress and synchronized
-history are excluded. The memory map can only be restored when it targets the
-same game revision and map version.
+preferences, resizable panel dimensions, HUD widgets and colors, DSU
+configuration, GT paint colors, custom YAML presets and the current game
+memory map. Credentials, pending checks, race progress and synchronized history
+are excluded. The memory map can only be restored when it targets the same
+game revision and map version.
 
 ## Chat and commands
 
@@ -313,8 +302,9 @@ Drag the model to rotate it, or enable automatic rotation. Choose a color
 or enter six hexadecimal digits such as `#2366E8`. Changes are saved on this
 PC per GT model. **Factory paint** removes the override. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
-In-game paint affects matching rendered panels, so reflections, decals and
-some other instances of the same model can look different. Hidden vehicles,
+In-game paint changes the dominant primary body-color material while keeping
+secondary body colors, trim, glass and decals unchanged. Reflections and some
+other instances of the same model can still look different. Hidden vehicles,
 selection card images and other players' clients are unchanged.
 
 By default the paint colors are local cosmetic settings. If the generated
