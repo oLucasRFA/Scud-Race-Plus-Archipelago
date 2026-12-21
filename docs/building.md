@@ -6,12 +6,12 @@ builds. Never include a ROM, player data or credentials in a commit.
 
 ## Local development
 
-Install Git, Node.js 20 or later, Python 3.12 and an Archipelago checkout. CI validates the world against 0.6.4 and the current development branch.
+Install Git, Node.js 22, Python 3.12 and an Archipelago checkout. The committed `client/package-lock.json` pins desktop dependencies; use `npm ci` for reproducible installs. CI validates the world against 0.6.4 and the current development branch.
 Clone your fork and run these commands from its root.
 
 ```sh
 cd client
-npm install
+npm ci
 npm run fetch-game
 npm run check
 npm test
