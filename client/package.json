@@ -1,7 +1,7 @@
 {
   "name": "scudrace-ap",
   "productName": "ScudRaceAP",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Scud Race Plus (web recomp) desktop client integrated with Archipelago Multiworld",
   "main": "src/main.js",
   "license": "MIT",
@@ -26,13 +26,37 @@
   "build": {
     "appId": "io.github.scudrace-ap",
     "productName": "ScudRaceAP",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["src/**/*", "package.json"],
-    "extraResources": [
-      { "from": "game", "to": "game", "filter": ["**/*", "!.git", "!.git/**"] },
-      { "from": "../THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" }
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
     ],
-    "win": { "target": ["portable"], "icon": "build/icon.ico" },
-    "portable": { "artifactName": "ScudRaceAP-${version}-portable.exe" }
+    "extraResources": [
+      {
+        "from": "game",
+        "to": "game",
+        "filter": [
+          "**/*",
+          "!.git",
+          "!.git/**"
+        ]
+      },
+      {
+        "from": "../THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      }
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "ScudRaceAP-${version}-portable.exe"
+    }
   }
 }
