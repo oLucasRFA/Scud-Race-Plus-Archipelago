@@ -262,6 +262,8 @@
         variant, car, transmission: transmission || null, position: pos, source,
         laps: game.race && Number(game.race.completedLaps) || 0,
         overtakes: game.race && Number(game.race.overtakes) || 0,
+        // Client-observed elapsed duration, not the arcade's official lap/race clock.
+        durationMs: game.race && game.race.startedAt ? Math.max(0, Date.now() - game.race.startedAt) : null,
       });
     }
 
@@ -673,7 +675,8 @@
       const valid = reasons.length === 0;
       const blocked = reasons.join(', ');
       game.race = { variant, car, transmission, valid, blocked, finishedSeen: finished, pending: null,
-        lastPosition: null, lastOvertakeCounter: null, overtakes: 0, lastLap: null, completedLaps: 0,
+        startedAt: Date.now(), lastPosition: null, lastOvertakeCounter: null, overtakes: 0,
+        lastLap: null, completedLaps: 0,
       };
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
       if (!valid && client.isConnected) {
@@ -722,16 +725,18 @@
   const milestones = kind => sd()[series[kind][0]] || [];
   const progressKey = kind => client.saveKey(`progress.${client.team || 0}.${kind}`);
   const totals = { overtakes: 0, laps: 0, races: 0 };
+  const localTotals = { overtakes: 0, laps: 0, races: 0 };
 
   function restoreTotals() {
     if (!cumulative()) return;
     for (const kind of Object.keys(series)) {
       const name = series[kind][1];
       const saved = Number(LS.getItem(progressKey(kind)));
+      localTotals[kind] = Number.isSafeInteger(saved) ? Math.max(0, saved) : 0;
+      if (client.updateSharedTotals) client.updateSharedTotals(kind, localTotals[kind]);
       const shared = client.getSharedProgress ? client.getSharedProgress().totals : {};
       const confirmed = milestones(kind).filter(n => isChecked(name(n)));
-      totals[kind] = Math.max(Number.isSafeInteger(saved) ? saved : 0, Number(shared && shared[kind]) || 0, 0, ...confirmed);
-      if (client.updateSharedTotals) client.updateSharedTotals(kind, totals[kind]);
+      totals[kind] = Math.max(Number(shared && shared[kind]) || 0, 0, ...confirmed);
       sendRaceMilestone(kind, 0, 0);
     }
   }
@@ -744,9 +749,11 @@
     const name = series[kind][1];
     let steps;
     if (cumulative()) {
-      totals[kind] += delta;
-      LS.setItem(progressKey(kind), String(totals[kind]));
-      if (client.updateSharedTotals) client.updateSharedTotals(kind, totals[kind]);
+      localTotals[kind] += delta;
+      LS.setItem(progressKey(kind), String(localTotals[kind]));
+      if (client.updateSharedTotals) client.updateSharedTotals(kind, localTotals[kind]);
+      const shared = client.getSharedProgress ? client.getSharedProgress().totals : {};
+      totals[kind] = Math.max(Number(shared && shared[kind]) || 0, totals[kind]);
       steps = milestones(kind).filter(n => n <= totals[kind]);
     } else {
       steps = Array.from({ length: Math.min(count, passing ? 7 : 5) }, (_, i) => i + 1);
