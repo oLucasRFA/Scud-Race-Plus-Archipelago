@@ -29,15 +29,25 @@
     '<label class="toggle-row"><input id="hudEnabled" type="checkbox"> Show race HUD</label>' +
     '<label class="toggle-row"><input id="hudSound" type="checkbox"> Play sounds for important events</label>' +
     '<label class="toggle-row"><input id="hudQuiet" type="checkbox"> Hide low-priority notifications</label>' +
+    '<label>HUD position<select id="hudPosition"><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option><option value="top-left">Top left</option><option value="top-right">Top right</option></select></label>' +
+    '<label>HUD size<select id="hudSize"><option value="0.85">Small</option><option value="1" selected>Normal</option><option value="1.15">Large</option></select></label>' +
+    '<label>HUD opacity <input id="hudOpacity" type="range" min="35" max="100" step="5" value="92"></label>' +
     '<small class="muted">These preferences apply only to this computer.</small>';
   statsTab.appendChild(settings);
 
   const enabled = settings.querySelector('#hudEnabled');
   const sound = settings.querySelector('#hudSound');
   const quiet = settings.querySelector('#hudQuiet');
+  const position = settings.querySelector('#hudPosition');
+  const size = settings.querySelector('#hudSize');
+  const opacity = settings.querySelector('#hudOpacity');
   enabled.checked = LS.getItem('scudap.hud.enabled') === 'on';
   sound.checked = LS.getItem('scudap.notify.sound') === 'on';
   quiet.checked = LS.getItem('scudap.notify.quiet') === 'on';
+  position.value = LS.getItem('scudap.hud.position') || 'bottom-left';
+  if (!['bottom-left','bottom-right','top-left','top-right'].includes(position.value)) position.value='bottom-left';
+  size.value = ['0.85','1','1.15'].includes(LS.getItem('scudap.hud.size')) ? LS.getItem('scudap.hud.size') : '1';
+  opacity.value = String(Math.max(35,Math.min(100,Number(LS.getItem('scudap.hud.opacity')) || 92)));
   hud.hidden = !enabled.checked;
   enabled.addEventListener('change', () => {
     LS.setItem('scudap.hud.enabled',enabled.checked ? 'on' : 'off');
@@ -46,6 +56,24 @@
   });
   sound.addEventListener('change', () => LS.setItem('scudap.notify.sound',sound.checked ? 'on' : 'off'));
   quiet.addEventListener('change', () => LS.setItem('scudap.notify.quiet',quiet.checked ? 'on' : 'off'));
+  function applyLayout() {
+    const positions = {
+      'bottom-left': {left:'18px',right:'auto',top:'auto',bottom:'18px',origin:'bottom left'},
+      'bottom-right': {left:'auto',right:'18px',top:'auto',bottom:'18px',origin:'bottom right'},
+      'top-left': {left:'18px',right:'auto',top:'18px',bottom:'auto',origin:'top left'},
+      'top-right': {left:'auto',right:'18px',top:'18px',bottom:'auto',origin:'top right'},
+    };
+    const p=positions[position.value] || positions['bottom-left'];
+    hud.style.left=p.left;hud.style.right=p.right;hud.style.top=p.top;hud.style.bottom=p.bottom;
+    hud.style.transformOrigin=p.origin;
+    hud.style.transform='scale(' + size.value + ')';
+    hud.style.opacity=String(Number(opacity.value)/100);
+    LS.setItem('scudap.hud.position',position.value);
+    LS.setItem('scudap.hud.size',size.value);
+    LS.setItem('scudap.hud.opacity',opacity.value);
+  }
+  for(const control of [position,size,opacity]) control.addEventListener('input',applyLayout);
+  applyLayout();
 
   let audioContext = null;
   function beep() {
