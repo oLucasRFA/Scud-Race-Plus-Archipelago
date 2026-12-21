@@ -80,6 +80,8 @@
   }
   function refreshVisibleControls() {
     AP.ui?.refresh?.();
+    AP.refreshPresets?.();
+    AP.refreshGarage?.();
     for(const name of ['Races','Items','Goals']){
       const input=root.querySelector('#notify'+name);
       if(input)input.checked=localStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
