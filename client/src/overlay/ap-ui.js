@@ -508,7 +508,14 @@
   }, 500);
 
   client.on('status', () => { renderHeader(); renderConn(); });
-  client.on('connected', () => { ui.refresh(); ui.toast('✅ Connected to Archipelago', 'success'); });
+  client.on('connected', () => { ui.refresh(); ui.toast('Connected to Archipelago', 'success'); });
+  client.on('items', ({ fresh }) => {
+    if (fresh && fresh.length) {
+      const names = fresh.slice(0, 3).map((item) => client.itemName(item.item)).join(', ');
+      ui.toast(`📦 Received ${fresh.length} item(s): ${names}${fresh.length > 3 ? '…' : ''}`, 'success');
+    }
+    if (activeTab === 'items') renderItems();
+  });
   client.on('progress', () => { if (activeTab === 'stats') renderStats(); });
   for (const name of ['Races','Items','Goals']) {
     const key = 'scudap.notify.' + name.toLowerCase();
