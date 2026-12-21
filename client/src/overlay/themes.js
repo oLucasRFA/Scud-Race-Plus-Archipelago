@@ -40,7 +40,7 @@
       '.panel[data-scudap-theme="'+id+'"] h4::before{background:'+t.accent+'}' +
       '.panel[data-scudap-theme="'+id+'"] .brand-copy b span{color:'+t.accent+'}' +
       '.panel[data-scudap-theme="'+id+'"] .brand-mark{border-color:'+t.border+';background:radial-gradient(circle at 50% 42%,'+t.blueDark+',#101722 72%)}' +
-      '.panel[data-scudap-theme="'+id+'"] input:focus,.panel[data-scudap-theme="'+id+'"] select:focus,.panel[data-scudap-theme="'+id+'"] textarea:focus,.panel[data-scudap-theme="'+id+'"] button:focus-visible{outline-color:'+t.blue}' +
+      '.panel[data-scudap-theme="'+id+'"] input:focus,.panel[data-scudap-theme="'+id+'"] select:focus,.panel[data-scudap-theme="'+id+'"] textarea:focus,.panel[data-scudap-theme="'+id+'"] button:focus-visible{outline-color:'+t.blue+'}' +
       '.panel[data-scudap-theme="'+id+'"] input[type=checkbox]{accent-color:'+t.blue+'}';
     select.value=id;
     localStorage.setItem(key,id);
