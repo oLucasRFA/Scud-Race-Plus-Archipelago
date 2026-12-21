@@ -133,7 +133,8 @@ Scud Race Plus:
   wins_required: 4                  # 1–9, win_count
   trophy_pieces_total: 10           # 1–50, trophy_hunt
   trophy_pieces_percentage: 70      # 1–100, trophy_hunt
-  podium_required: 5                # 1–9 distinct variants with a Top 3 finish
+  podium_required: 5                # 1–9 distinct variants meeting the position threshold
+  podium_position: 3                # 1–5 (Top N) that counts for the Podium goal
   final_boss_wins_required: 3       # 0–8 other wins
   check_percentage_required: 70    # 10–100, check_percentage
   reverse_mode: single_item         # "off", single_item, per_course
