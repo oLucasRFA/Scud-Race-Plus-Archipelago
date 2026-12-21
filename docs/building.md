@@ -61,7 +61,31 @@ changes. Keep existing item and location IDs stable. Add regression tests and
 describe the settings and races you tested in your pull request.
 See the [architecture](architecture.md) and [RAM reference](memory-mapping.md).
 
-The [build workflow](../.github/workflows/build.yml) tests pushes to main
-and pull requests. A maintainer can publish the two release assets by updating
-the version in `client/package.json`, `apworld/scudrace/archipelago.json`
-and `apworld/scudrace/__init__.py`, then pushing a matching `v*` tag.
+## Publish a release
+
+Update the version consistently in `client/package.json`,
+`apworld/scudrace/archipelago.json` (`world_version`) and
+`apworld/scudrace/__init__.py` (`WORLD_VERSION`). The client UI reads its
+version from Electron's `app.getVersion()`, so it follows `client/package.json`
+without a separate hard-coded UI constant.
+
+After the checks on `main` pass, create and push an annotated tag for that
+version. For example:
+
+```sh
+git switch main
+git pull --ff-only origin main
+git tag -a v1.1.1 -m "Scud Race Plus × Archipelago v1.1.1"
+git push origin v1.1.1
+```
+
+The workflow runs checks on normal pushes to `main`, but the **Publish the
+release** job is intentionally skipped for those runs. It runs only when a tag
+matching `v*` is pushed. That tag push starts a new workflow run; after the
+APWorld tests, client checks and Windows build all pass, the job creates the
+GitHub Release and uploads `scudrace.apworld` and the portable Windows `.exe`.
+Do not create the GitHub Release manually before pushing the tag, because this
+workflow is triggered by the tag push, not by the `release` event.
+
+The [build workflow](../.github/workflows/build.yml) also runs for pull
+requests and supports manual validation through `workflow_dispatch`.
