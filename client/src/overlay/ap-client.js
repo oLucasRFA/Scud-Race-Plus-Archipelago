@@ -222,6 +222,9 @@
       this.players = p.players || [];
       this.slotInfo = p.slot_info || {};
       this.slotData = p.slot_data || {};
+      this.sharedProgress = {};
+      try { this.sharedProgress = JSON.parse(LS.getItem(this.saveKey('sharedProgress')) || '{}') || {}; } catch (_) { this.sharedProgress = {}; }
+      this.sharedProgressKeyValue = null;
       const scope = this.saveKey('deathLink.' + this.team);
       if (this.deathScope !== scope) {
         this.deathScope = scope;
@@ -241,6 +244,67 @@
       this.emit('connected', { slot: p.slot, team: p.team, slotData: this.slotData, seed: this.roomInfo && this.roomInfo.seed_name });
       this.emit('checked', this.checked);
       this.flushQueue();
+      this.loadSharedProgress();
+    }
+
+    /** Archipelago DataStorage: one shared record per seed/team/slot. */
+    sharedProgressKey() {
+      const seed = (this.roomInfo && this.roomInfo.seed_name) || 'noseed';
+      return 'scudrace_progress_' + seed + '_' + this.team + '_' + this.slot;
+    }
+
+    loadSharedProgress() {
+      if (!this.isConnected) return;
+      this.sharedProgressKeyValue = this.sharedProgressKey();
+      this.send({ cmd: 'Get', keys: [this.sharedProgressKeyValue] });
+    }
+
+    on_Retrieved(p) {
+      const key = this.sharedProgressKeyValue;
+      if (!key || !p.keys || !Object.prototype.hasOwnProperty.call(p.keys, key)) return;
+      const remote = p.keys[key] && typeof p.keys[key] === 'object' ? p.keys[key] : {};
+      const local = this.sharedProgress || {};
+      this.sharedProgress = { ...remote, ...local };
+      this.persistSharedProgress();
+      this.emit('progress', this.getSharedProgress());
+    }
+
+    getSharedProgress() {
+      const records = Object.values(this.sharedProgress || {});
+      return {
+        records,
+        races: records.length,
+        wins: records.filter((r) => Number(r.position) === 1).length,
+        podiums: records.filter((r) => Number(r.position) <= 3).length,
+        laps: records.reduce((n, r) => n + (Number(r.laps) || 0), 0),
+        overtakes: records.reduce((n, r) => n + (Number(r.overtakes) || 0), 0),
+      };
+    }
+
+    persistSharedProgress() {
+      if (!this.sharedProgressKeyValue) return;
+      try {
+        LS.setItem(this.saveKey('sharedProgress'), JSON.stringify(this.sharedProgress || {}));
+      } catch (_) { /* storage quota */ }
+    }
+
+    recordRace(record) {
+      if (!record || !Number.isFinite(Number(record.position))) return;
+      const id = String(record.id || (Date.now() + '-' + Math.random().toString(36).slice(2)));
+      this.sharedProgress = this.sharedProgress || {};
+      if (this.sharedProgress[id]) return;
+      this.sharedProgress[id] = { ...record, id, recordedAt: Date.now() };
+      this.persistSharedProgress();
+      if (this.isConnected && this.sharedProgressKeyValue) {
+        this.send({
+          cmd: 'Set',
+          key: this.sharedProgressKeyValue,
+          default: {},
+          want_reply: false,
+          operations: [{ operation: 'update', value: { [id]: this.sharedProgress[id] } }],
+        });
+      }
+      this.emit('progress', this.getSharedProgress());
     }
 
     on_ReceivedItems(p) {
