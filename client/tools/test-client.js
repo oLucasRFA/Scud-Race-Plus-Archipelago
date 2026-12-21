@@ -15,6 +15,8 @@ const connected = (seed, missing) => {
   c.on_Connected({ slot: 1, team: 0, players: [], slot_info: {}, slot_data: {}, checked_locations: [], missing_locations: missing });
 };
 const checkPackets = () => sent.filter((p) => p.cmd === 'LocationChecks');
+assert.deepStrictEqual(c.constructor.candidateUrls('archipelago.gg:38281'), ['wss://archipelago.gg:38281']);
+assert.deepStrictEqual(c.constructor.candidateUrls('192.168.1.20:38281'), ['ws://192.168.1.20:38281']);
 
 // Connected to seed A, then the connection drops and two checks are made offline.
 connected('AAA', [10, 11, 12]);
@@ -34,7 +36,9 @@ c.setState('disconnected');
 sent.length = 0;
 connected('AAA', [10, 11, 12]);
 assert.strictEqual(JSON.stringify(checkPackets().map((p) => p.locations)), '[[10,11]]', 'seed A receives its own checks');
-assert(!env.store.has('scudap.pending.AAA.Player'), 'queue cleared after sending');
+assert(env.store.has('scudap.pending.AAA.Player'), 'checks remain pending until server acknowledgement');
+c.on_RoomUpdate({ checked_locations: [10, 11] });
+assert(!env.store.has('scudap.pending.AAA.Player'), 'queue clears only after server acknowledgement');
 console.log('ok: offline queue is per seed and slot');
 
 // The v0.5 global queue is discarded, never replayed into another seed.
@@ -72,8 +76,16 @@ assert.strictEqual(c.getSharedProgress().races, 3);
 assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].operation === 'update'), 'new race is uploaded with idempotent dictionary update');
 c.updateSharedTotals('overtakes', 125);
 assert.equal(c.getSharedProgress().totals.overtakes, 125);
-assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].value._total_overtakes === 125),
-  'cumulative totals are uploaded as independent DataStorage keys');
+assert(sent.some((p) => p.cmd === 'Set' && Object.keys(p.operations[0].value).some(k => k.startsWith('_device_') && k.endsWith('_overtakes'))),
+  'cumulative totals are uploaded under a per-device counter key');
+c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
+  _device_remote_overtakes: 50,
+  _device_remote_laps: 7,
+  _device_remote_races: 2,
+} } });
+assert.equal(c.getSharedProgress().totals.overtakes, 175, 'per-device counters add concurrent progress instead of taking max');
+assert.equal(c.getSharedProgress().totals.laps, 7);
+assert.equal(c.getSharedProgress().totals.races, 2);
 c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
   remote1: { id: 'remote1', variant: 'Expert', position: 1, laps: 2, overtakes: 3, recordedAt: 100 },
   remote2: { id: 'remote2', variant: 'Medium', position: 4, laps: 5, overtakes: 8, recordedAt: 200 },
