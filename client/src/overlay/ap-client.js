@@ -317,8 +317,11 @@
         const legacy = Math.max(Number(remote['_total_' + kind]) || 0,
           Number(local['_total_' + kind]) || 0, Number(remote._totals && remote._totals[kind]) || 0,
           Number(local._totals && local._totals[kind]) || 0);
-        merged[baseKey] = Math.max(Number.isFinite(remoteBase) ? remoteBase : 0,
-          Number.isFinite(localBase) ? localBase : 0, legacy);
+        const hasMigrationMarker = Object.prototype.hasOwnProperty.call(remote, baseKey)
+          || Object.prototype.hasOwnProperty.call(local, baseKey);
+        merged[baseKey] = hasMigrationMarker
+          ? Math.max(Number.isFinite(remoteBase) ? remoteBase : 0, Number.isFinite(localBase) ? localBase : 0)
+          : legacy;
         // When the server has no legacy aggregate, a saved local total belongs
         // in this device's new counter. If a legacy aggregate exists, the local
         // value is already represented by that max-merged value and stays a baseline.
