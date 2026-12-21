@@ -61,7 +61,7 @@ Below, replace `<variant>`, `<car>` and `<N>` with the enabled names or numbers.
 | Location name | Requirement |
 |---|---|
 | `<variant>: Finish the Race` | Cross the finish line in any position. |
-| `<variant>: Top 20`, `Top 15`, `Top 10`, `Top 5`, `Top 3` | Finish at or above the indicated placing. Each threshold is a separate check on that variant. |
+| `<variant>: Top 20`, `Top 15`, `Top 10`, `Top 5`, `Top 4`, `Top 3`, `Top 2` | Finish at or above the indicated placing. Each threshold is a separate check on that variant. |
 | `<variant>: 1st Place` | Win that race. |
 | `Finish a Race with <car>` | Finish with this vehicle on any eligible course in per-car mode. |
 | `<variant>: Finish with <car>` | Finish with that vehicle on that specific variant in per-course-and-car mode. |
