@@ -210,6 +210,11 @@ function startServer() {
         if (p.startsWith('/ap-user/')) return handleUserRoute(req, res, p.slice('/ap-user/'.length));
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
 
+        // Reuse the same app icon shown by the Windows executable and window.
+        if (p === '/ap/arcade-wheel.png') {
+          return serveFile(req, res, path.join(__dirname, 'icon.png'));
+        }
+
         if (p.startsWith('/ap/')) {
           const f = safeJoin(OVERLAY_DIR, p.slice(4));
           return f ? serveFile(req, res, f) : send(res, 403, 'Forbidden');
