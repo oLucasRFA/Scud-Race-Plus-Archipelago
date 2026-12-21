@@ -262,7 +262,14 @@
   client.on('connected',()=>{remote.clear();sharedChampionship=null;requestPlayerStats();renderComparison();renderSeason();});
   client.on('disconnected',renderComparison);
   client.on('retrieved',ingestSeason);
-  client.on('progress',()=>{renderComparison();ingestSeason();});
+  let statsRefreshTimer=null;
+  client.on('progress',()=>{
+    if(statsRefreshTimer)return;
+    statsRefreshTimer=setTimeout(()=>{
+      statsRefreshTimer=null;
+      renderComparison();ingestSeason();
+    },500);
+  });
   client.on('items',renderComparison);
   setInterval(()=>{requestPlayerStats();ingestSeason();},30000);
   renderComparison();
