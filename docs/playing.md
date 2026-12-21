@@ -258,6 +258,12 @@ The **Connection** tab also includes an exportable memory diagnostic report.
 It includes the map version, mapped offsets, feature availability and current
 connection context. It does not include the server password.
 
+**Settings backup** in the Stats tab exports or restores local interface
+preferences, DSU configuration, GT paint colors, custom YAML presets and the
+current memory map. Credentials, pending checks, race progress and synchronized
+history are excluded. The memory map can only be restored when it targets the
+same game revision and map version.
+
 ## Chat and commands
 
 Press **F9 → Chat** and type a message. Press Enter or click Send. Use
