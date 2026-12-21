@@ -33,13 +33,13 @@ From the repository root run
 
 ```sh
 python tools/check_names.py
-python tools/build_apworld.py
+python tools/build_apworld.py --container-version 7
 cd client
 npm run dist
 ```
 
 The Python scripts compare item and location names across Python and JavaScript
-and produce `dist/scudrace.apworld`. Build the portable client on Windows.
+and produce `dist/scudrace.apworld`. The `--container-version 7` flag adds the APContainer metadata required by Archipelago 0.6.4. Use the container version supported by the Archipelago release you target. Build the portable client on Windows.
 The window uses `client/src/icon.png`. Keep the transparent padding when
 regenerating the Windows icon. Electron Builder uses `client/build/icon.ico` for
 `client/dist/ScudRaceAP-<version>-portable.exe`.
