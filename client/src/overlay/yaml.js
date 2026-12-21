@@ -26,6 +26,54 @@ window.ScudAP.mountYaml = form => {
     },
     'Multiworld': { scud_coin_percentage:[40,0,100], coins_per_hint:[2,1,5], death_link:false },
   };
+  const presets = {
+    balanced: { goal:'win_count', wins_required:4, reverse_mode:'single_item', car_checks:'per_car',
+      include_super_beginner:true, hidden_vehicles:true, randomize_transmission:true,
+      starting_transmission:'automatic', transmission_checks:true, finish_race_checks:true,
+      finish_race_limit:100, finish_race_interval:5, overtake_checks:true, overtake_limit:1000,
+      overtake_interval:1, lap_checks:true, lap_limit:500, lap_interval:1, scud_coin_percentage:40,
+      coins_per_hint:2, death_link:false },
+    casual: { goal:'win_count', wins_required:3, reverse_mode:'off', car_checks:'off',
+      include_super_beginner:true, hidden_vehicles:false, randomize_transmission:false,
+      starting_transmission:'automatic', transmission_checks:false, finish_race_checks:true,
+      finish_race_limit:50, finish_race_interval:10, overtake_checks:false, overtake_limit:200,
+      overtake_interval:2, lap_checks:false, lap_limit:50, lap_interval:2, scud_coin_percentage:25,
+      coins_per_hint:2, death_link:false },
+    challenge: { goal:'podium', podium_required:7, podium_position:2, reverse_mode:'per_course',
+      car_checks:'per_course_and_car', include_super_beginner:true, hidden_vehicles:true,
+      randomize_transmission:true, starting_transmission:'manual', transmission_checks:true,
+      finish_race_checks:true, finish_race_limit:100, finish_race_interval:3,
+      overtake_checks:true, overtake_limit:1000, overtake_interval:1, lap_checks:true,
+      lap_limit:500, lap_interval:1, scud_coin_percentage:50, coins_per_hint:2, death_link:true },
+    podium_top5: { goal:'podium', podium_required:5, podium_position:5, reverse_mode:'single_item',
+      car_checks:'per_car', include_super_beginner:true, hidden_vehicles:true,
+      randomize_transmission:true, starting_transmission:'automatic', transmission_checks:true,
+      finish_race_checks:true, finish_race_limit:100, finish_race_interval:5,
+      overtake_checks:true, overtake_limit:1000, overtake_interval:1, lap_checks:true,
+      lap_limit:500, lap_interval:1, scud_coin_percentage:40, coins_per_hint:2, death_link:false },
+  };
+  const preset = document.createElement('label');
+  preset.append('Configuration preset');
+  const presetSelect = document.createElement('select');
+  presetSelect.name = 'preset';
+  presetSelect.add(new Option('Custom (keep current values)', 'custom'));
+  presetSelect.add(new Option('Balanced', 'balanced'));
+  presetSelect.add(new Option('Casual', 'casual'));
+  presetSelect.add(new Option('Challenge', 'challenge'));
+  presetSelect.add(new Option('Podium Top 5', 'podium_top5'));
+  preset.append(presetSelect);
+  form.querySelector('button').before(preset);
+  presetSelect.addEventListener('change', () => {
+    const values = presets[presetSelect.value];
+    if (!values) return;
+    for (const [name, value] of Object.entries(values)) {
+      const field = form.elements.namedItem(name);
+      if (!field) continue;
+      if (field.type === 'checkbox') field.checked = !!value;
+      else field.value = String(value);
+    }
+    filter();
+  });
   const labels = { finish_race_interval:'Finish interval after 10', overtake_interval:'Interval in 20-car blocks',
     lap_interval:'Interval in 5-lap blocks', scud_coin_percentage:'Scud Coin chance (%)' };
   const title = key => labels[key] || key.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
