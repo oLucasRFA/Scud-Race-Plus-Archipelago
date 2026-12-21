@@ -266,6 +266,14 @@
       const local = this.sharedProgress || {};
       this.sharedProgress = { ...remote, ...local };
       this.persistSharedProgress();
+      // Upload locally cached records that were created while offline or before
+      // the first DataStorage response arrived. Dictionary update is idempotent.
+      if (Object.keys(local).length) {
+        this.send({
+          cmd: 'Set', key, default: {}, want_reply: false,
+          operations: [{ operation: 'update', value: local }],
+        });
+      }
       this.emit('progress', this.getSharedProgress());
     }
 
