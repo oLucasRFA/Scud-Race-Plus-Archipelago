@@ -894,7 +894,9 @@
         const next = steps.find(n => n > totals[kind]);
         return `${totals[kind]} total · ${next ? 'next at ' + next : 'complete'}`;
       }
-      return `${count || 0} this race, ${present.filter(id => client.checked.has(id)).length}/${present.length} checked`;
+      const confirmed = present.filter(id => client.checked.has(id)).length;
+      const pending = client.readPendingChecks ? present.filter(id => client.readPendingChecks().has(id)).length : 0;
+      return `${count || 0} this race, ${confirmed}/${present.length} confirmed, ${pending} pending`;
     }
     const passes = (field('currentPosition') && Object.keys(map.positionValues).length)
       || (field('overtakeCounter') && Object.keys(map.overtakeValues).length);
