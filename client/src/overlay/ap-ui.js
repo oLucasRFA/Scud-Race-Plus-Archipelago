@@ -33,8 +33,9 @@
     position: fixed; top: 14px; right: 14px;
     width: min(472px, calc(100vw - 28px));
     height: min(650px, calc(100vh - 28px));
-    max-height: calc(100vh - 28px);
-    display: none; flex-direction: column; overflow: hidden;
+    min-width: min(320px, calc(100vw - 28px)); min-height: min(360px, calc(100vh - 28px));
+    max-width: calc(100vw - 28px); max-height: calc(100vh - 28px);
+    resize: both; display: none; flex-direction: column; overflow: hidden;
     z-index: 2147483646;
     background: linear-gradient(145deg, rgba(25,29,36,.985), rgba(8,10,14,.99));
     color: #e9edf2; border: 1px solid #7f8791; border-radius: 5px;
@@ -87,11 +88,13 @@
     background: #0b0e12; border-bottom: 1px solid #343b45;
   }
   nav button {
-    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px;
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
     background: linear-gradient(#20262e, #15191f); border: 1px solid #343c47;
-    border-radius: 3px; color: #9ba5b2; padding: 8px 4px; cursor: pointer;
-    font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    border-radius: 3px; color: #9ba5b2; padding: 8px 2px; cursor: pointer;
+    font-size: 9px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
   }
+  nav button span { flex: 0 0 auto; opacity: .72; font-size: 9px; letter-spacing: 0; }
+  nav button[data-tab="conn"] { flex: 1.12; }
   nav button:hover { color: #fff; border-color: #697686; }
   nav button.active {
     color: #fff; border-color: #477bd3;
@@ -147,7 +150,6 @@
   #coinBox h4 { margin-top: 0; color: #e8c36b; }
   #coinInfo { line-height: 1.65; }
   #coinHintBtn { width: 100%; }
-  #coinShare { margin-right: 3px; }
   #yamlForm p { line-height: 1.6; }
   #yamlForm fieldset { margin: 12px 0; padding: 9px 11px; border: 1px solid #3e4854; border-radius: 3px; background: #11161d; }
   #yamlForm legend { color: #8fb7f7; font-weight: 800; font-size: 10px; letter-spacing: .13em; text-transform: uppercase; padding: 0 6px; }
@@ -167,6 +169,37 @@
     white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: inset 0 1px 8px #0008;
     scroll-behavior: auto;
   }
+  .log-line { display:block; padding:2px 0; border-bottom:1px solid #ffffff08; }
+  .log-time { color:#68798d; margin-right:7px; font-size:9px; }
+  .log-kind { display:inline-block; margin-right:6px; padding:1px 4px; border-radius:3px; color:#d4e6ff; background:#24436a; font:700 8px Arial,sans-serif; letter-spacing:.08em; }
+  .chat-player { font-weight:800; }
+  .chat-item { display:inline-block; padding:0 3px; border-radius:3px; font-weight:700; }
+  .chat-item-progression { color:#80e1a9; background:#153d2b; }
+  .chat-item-useful { color:#8fc7ff; background:#183957; }
+  .chat-item-filler { color:#b7c0cb; background:#303844; }
+  .chat-item-trap { color:#ff929e; background:#51202b; }
+  .chat-location { color:#efc477; font-weight:700; }
+  .chat-hint { color:#f2cb76; }
+  .chat-color-red { color:#ff777e; } .chat-color-green { color:#67d99a; }
+  .chat-color-blue { color:#82b9ff; } .chat-color-yellow { color:#f3d16f; }
+  .chat-color-purple { color:#c3a0ff; } .chat-color-orange { color:#ffad6b; }
+  .chat-color-cyan { color:#75dce6; } .chat-color-white { color:#fff; }
+  .chat-color-magenta { color:#ec9de9; } .chat-color-black { color:#9aa7b7; }
+  .stats-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .stats-tile { display:flex; align-items:center; gap:9px; min-width:0; padding:9px; border:1px solid var(--tile-border); border-left:3px solid var(--tile-accent); border-radius:5px; background:var(--tile-bg); }
+  .stats-icon { flex:0 0 30px; width:30px; height:30px; display:grid; place-items:center; border-radius:7px; color:var(--tile-accent); background:var(--tile-icon-bg); font-size:16px; font-weight:800; }
+  .stats-tile-copy { min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .stats-tile-copy small { color:#cad5e2; font-size:9px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+  .stats-tile-copy strong { color:#fff; font-size:18px; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .stats-tile-copy em { color:#9eacbc; font-size:9px; font-style:normal; }
+  .stats-races { --tile-accent:#73b8ff; --tile-border:#294c70; --tile-bg:#14263a; --tile-icon-bg:#1c3d60; }
+  .stats-wins { --tile-accent:#f3d16f; --tile-border:#655329; --tile-bg:#2b2618; --tile-icon-bg:#51411e; }
+  .stats-podiums { --tile-accent:#ca9cff; --tile-border:#4c376a; --tile-bg:#241c32; --tile-icon-bg:#3b2853; }
+  .stats-laps { --tile-accent:#65d6ba; --tile-border:#285b52; --tile-bg:#142d2b; --tile-icon-bg:#1e4d46; }
+  .stats-overtakes { --tile-accent:#ffa66c; --tile-border:#69452e; --tile-bg:#332317; --tile-icon-bg:#57341f; }
+  .stats-checks { --tile-accent:#83d99c; --tile-border:#345a3c; --tile-bg:#192d1f; --tile-icon-bg:#294d32; }
+  .stats-footline { display:flex; flex-wrap:wrap; gap:7px 15px; padding:8px 2px 2px; color:#aab8c8; font-size:9px; }
+  .stats-footline b { color:#e5edf6; font-variant-numeric:tabular-nums; }
   .tab[data-tab=log] .row { flex: 0 0 auto; margin: 0 !important; }
   .tab[data-tab=log] #sayInput { min-height: 36px; }
   .tab[data-tab=log] #sayBtn { min-width: 70px; min-height: 36px; }
@@ -205,13 +238,14 @@
   #selection img { height: 1.4em; width: 1.4em; }
   .hint { position: fixed; bottom: 8px; right: 10px; z-index: 2147483645; color: #ffffff73; font-size: 10px; pointer-events: none; letter-spacing: .08em; text-transform: uppercase; }
   @media (max-width: 520px) {
-    .panel { top: 8px; right: 8px; width: calc(100vw - 16px); height: calc(100vh - 16px); max-height: calc(100vh - 16px); }
+    .panel { top: 8px; right: 8px; min-width: min(320px, calc(100vw - 16px)); min-height: min(360px, calc(100vh - 16px)); max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
     .panel-header { gap: 7px; padding: 13px 9px 10px; }
     .brand-copy b { font-size: 14px; } .brand-copy small { font-size: 7px; letter-spacing: .12em; }
     .brand-mark { width: 36px; height: 36px; flex-basis: 36px; }
     .connection-state { padding: 5px 6px; } .connection-state small { max-width: 76px; font-size: 9px; }
     nav { gap: 3px; padding: 7px 7px; }
-    nav button { gap: 3px; padding: 8px 2px; font-size: 9px; letter-spacing: .02em; }
+    nav button { gap: 2px; padding: 8px 1px; font-size: 8px; letter-spacing: 0; }
+    nav button[data-tab="conn"] { flex: 1.2; }
     .tab { padding: 11px 10px 13px; }
   }
   @media (max-height: 560px) {
@@ -269,9 +303,8 @@
     <div id="coinBox" style="display:none">
       <h4>🪙 Scud Coins</h4>
       <div id="coinInfo" class="muted"></div>
-      <div class="row"><button class="btn" id="coinHintBtn" type="button">Use coins for a hint</button></div>
-      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="coinShare" style="width:auto" checked>
-        Share the hint in the server chat (so the other player knows)</label>
+      <div class="row"><button class="btn" id="coinHintBtn" type="button">Create global Archipelago hint</button></div>
+      <small class="muted">Hints created here are real priority hints. Archipelago broadcasts them to the server chat and records them for the multiworld tracker.</small>
       <ul class="list" id="coinHintList"></ul>
     </div>
     <div id="itemsBox" class="muted">Connect to see your items.</div>
@@ -321,6 +354,31 @@
   ScudAP.mountYaml($('yamlForm'));
   const panel = root.querySelector('.panel');
   const toastsEl = root.querySelector('.toasts');
+  function clampPanelSize() {
+    const maxWidth = Math.max(260, window.innerWidth - 28);
+    const maxHeight = Math.max(280, window.innerHeight - 28);
+    try {
+      const saved = JSON.parse(LS.getItem('scudap.panel.size') || 'null');
+      if (saved && Number.isFinite(saved.width) && Number.isFinite(saved.height)) {
+        panel.style.width = Math.min(maxWidth, Math.max(Math.min(320, maxWidth), saved.width)) + 'px';
+        panel.style.height = Math.min(maxHeight, Math.max(Math.min(360, maxHeight), saved.height)) + 'px';
+      }
+    } catch (_) { /* ignore invalid saved size */ }
+  }
+  clampPanelSize();
+  const panelResizeObserver = new ResizeObserver(() => {
+    if (!panel.classList.contains('open')) return;
+    const rect = panel.getBoundingClientRect();
+    if (rect.width < 100 || rect.height < 100) return;
+    LS.setItem('scudap.panel.size', JSON.stringify({ width: Math.round(rect.width), height: Math.round(rect.height) }));
+  });
+  panelResizeObserver.observe(panel);
+  window.addEventListener('resize', () => {
+    const rect = panel.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    if (rect.width > window.innerWidth - 16) panel.style.width = (window.innerWidth - 16) + 'px';
+    if (rect.height > window.innerHeight - 16) panel.style.height = (window.innerHeight - 16) + 'px';
+  });
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function mount() { (document.body || document.documentElement).appendChild(host); }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
@@ -330,6 +388,66 @@
   // ---------------------------------------------------------------------------
   let activeTab = 'conn';
   const logLines = [];
+  const playerPalette = ['#76b7ff','#e9bd72','#79d6a6','#c49aff','#ff927f','#65d3dc','#e9a7d8','#c1d38a'];
+  const logPart = (container, part) => {
+    const span = document.createElement('span');
+    const raw = String(part && part.text !== undefined ? part.text : '');
+    const numeric = Number(raw);
+    switch (part && part.type) {
+      case 'player_id': {
+        const slot = Number.isFinite(numeric) ? numeric : 0;
+        span.className = 'chat-player';
+        span.style.color = playerPalette[Math.abs(slot) % playerPalette.length];
+        span.textContent = client.playerName(slot);
+        break;
+      }
+      case 'item_id': {
+        const gameName = client.gameOfPlayer(Number(part.player)) || undefined;
+        const flags = Number(part.flags) || 0;
+        span.className = 'chat-item ' + ((flags & 4) ? 'chat-item-trap'
+          : (flags & 1) ? 'chat-item-progression' : (flags & 2) ? 'chat-item-useful' : 'chat-item-filler');
+        span.textContent = client.itemName(numeric, gameName);
+        break;
+      }
+      case 'location_id': {
+        const gameName = client.gameOfPlayer(Number(part.player)) || undefined;
+        span.className = 'chat-location';
+        span.textContent = client.locationName(numeric, gameName);
+        break;
+      }
+      case 'color': {
+        const color = String(part.color || '').toLowerCase();
+        if (/^(red|green|blue|yellow|purple|orange|cyan|white|magenta|black)$/.test(color))
+          span.className = 'chat-color-' + color;
+        span.textContent = raw;
+        break;
+      }
+      default: span.textContent = raw;
+    }
+    container.appendChild(span);
+  };
+  function createLogLine(entry) {
+    const line = document.createElement('div');
+    line.className = 'log-line' + (entry.type === 'Hint' ? ' chat-hint' : '');
+    const time = document.createElement('span');
+    time.className = 'log-time';
+    time.textContent = '[' + entry.time + ']';
+    line.appendChild(time);
+    if (entry.type === 'Hint' || entry.type === 'ItemSend') {
+      const badge = document.createElement('span');
+      badge.className = 'log-kind';
+      badge.textContent = entry.type === 'Hint' ? 'HINT' : 'ITEM';
+      line.appendChild(badge);
+    }
+    if (Array.isArray(entry.parts) && entry.parts.length) {
+      for (const part of entry.parts) logPart(line, part);
+    } else {
+      const content = document.createElement('span');
+      content.textContent = entry.text;
+      line.appendChild(content);
+    }
+    return line;
+  }
 
   // Positions in the original 496 x 384 tile layer. Widescreen adds scenery
   // on both sides while the menu stays centered at the same scale.
@@ -406,12 +524,13 @@
       setTimeout(() => el.classList.add('out'), ms);
       setTimeout(() => el.remove(), ms + 500);
     },
-    log(text) {
+    log(text, meta = {}) {
       const t = new Date().toLocaleTimeString();
-      logLines.push(`[${t}] ${text}`);
+      logLines.push({ time: t, text: String(text), parts: meta.parts || null,
+        type: meta.type || (meta.data && meta.data.type) || null });
       if (logLines.length > 300) logLines.shift();
       const box = $('logBox');
-      box.textContent = logLines.join('\n');
+      box.replaceChildren(...logLines.map(createLogLine));
       // Always follow the newest server message, even when the user was
       // reading older chat history before the next message arrived.
       box.scrollTop = box.scrollHeight;
@@ -572,8 +691,8 @@
     if (!$('checkUpdatesBtn').disabled) $('checkUpdatesBtn').click();
   }, 5000);
   client.on('refused', (errs) => { ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
-  client.on('print', ({ text, data }) => {
-    ui.log(text);
+  client.on('print', ({ text, data, parts, type }) => {
+    ui.log(text, { data, parts, type });
     // Notify when YOU sent an item to another player.
     if (data.type === 'ItemSend' && data.item && data.item.player === client.slot && data.receiving !== client.slot) {
       ui.toast(`📦 ${text}`, 'success');
@@ -632,11 +751,11 @@
     $('coinHintBtn').disabled = st.available < 1 || remaining < 1;
     const hints = game.coinHints();
     $('coinHintList').innerHTML = hints.length
-      ? hints.map((h) => `<li><span>💡 ${esc(h.text)}</span>${game.has(h.item) ? '<span class="ok">✔</span>' : ''}</li>`).join('')
-      : '<li class="muted">No hints bought yet</li>';
+      ? hints.map((h) => `<li><span>${esc(h.text)}</span>${game.has(h.item) ? '<span class="ok">FOUND</span>' : '<span class="warn">HINTED</span>'}</li>`).join('')
+      : '<li class="muted">No global hints created yet</li>';
   }
   $('coinHintBtn').addEventListener('click', () => {
-    const r = game.useCoinHint({ share: $('coinShare').checked });
+    const r = game.useCoinHint();
     if (!r.ok) ui.toast(r.error, 'warn');
   });
 
