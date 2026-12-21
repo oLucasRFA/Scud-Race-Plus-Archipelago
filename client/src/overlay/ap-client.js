@@ -280,6 +280,12 @@
       const remote = p.keys[key] && typeof p.keys[key] === 'object' ? p.keys[key] : {};
       const local = this.sharedProgress || {};
       this.sharedProgress = { ...remote, ...local };
+      const remoteTotals = remote._totals && typeof remote._totals === 'object' ? remote._totals : {};
+      const localTotals = local._totals && typeof local._totals === 'object' ? local._totals : {};
+      this.sharedProgress._totals = {};
+      for (const kind of ['overtakes', 'laps', 'races']) {
+        this.sharedProgress._totals[kind] = Math.max(0, Number(remoteTotals[kind]) || 0, Number(localTotals[kind]) || 0);
+      }
       this.persistSharedProgress();
       // Upload locally cached records that were created while offline or before
       // the first DataStorage response arrived. Dictionary update is idempotent.
@@ -293,7 +299,10 @@
     }
 
     getSharedProgress() {
-      const records = Object.values(this.sharedProgress || {});
+      const data = this.sharedProgress || {};
+      const records = Object.entries(data).filter(([key, value]) =>
+        key !== '_totals' && value && typeof value === 'object').map(([, value]) => value);
+      const totals = data._totals || {};
       return {
         records,
         races: records.length,
@@ -301,7 +310,23 @@
         podiums: records.filter((r) => Number(r.position) <= 3).length,
         laps: records.reduce((n, r) => n + (Number(r.laps) || 0), 0),
         overtakes: records.reduce((n, r) => n + (Number(r.overtakes) || 0), 0),
+        totals: { overtakes: Number(totals.overtakes) || 0, laps: Number(totals.laps) || 0, races: Number(totals.races) || 0 },
       };
+    }
+
+    updateSharedTotals(kind, value) {
+      if (!['overtakes', 'laps', 'races'].includes(kind) || !Number.isFinite(Number(value))) return;
+      this.sharedProgress = this.sharedProgress || {};
+      this.sharedProgress._totals = this.sharedProgress._totals || {};
+      const total = Math.max(Number(this.sharedProgress._totals[kind]) || 0, Number(value) || 0);
+      this.sharedProgress._totals[kind] = total;
+      this.persistSharedProgress();
+      if (this.isConnected && this.sharedProgressKeyValue) {
+        this.send({
+          cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
+          operations: [{ operation: 'update', value: { _totals: { [kind]: total } } }],
+        });
+      }
     }
 
     persistSharedProgress() {
