@@ -116,6 +116,26 @@
     }
     const colors = paintColors;
     if (!showroom && !colors.some(Boolean)) return;
+    // Reflective panels use a separate render pass from the body's static
+    // geometry. Identify each model's dominant opaque source color first.
+    const panelColorCounts = new Map();
+    for (let i=0; i<scene.length; i+=60) {
+      const tex = scene[i+9];
+      const id = showroom ? textureIds.indexOf(tex & 0xfffffe00)
+        : (tex & 0xfffffe00) === 0x4a00400 ? driver : -1;
+      if (id < 0 || (tex & 511) > 256 || (scene[i+10] & 0x500) !== 0x500
+          || (scene[i+8] >>> 24) !== 255) continue;
+      const rgb = scene[i+8] & 0x00ffffff;
+      const key = id + ':' + rgb;
+      panelColorCounts.set(key, (panelColorCounts.get(key) || 0) + 1);
+    }
+    const primaryPanelColors = new Map();
+    for (const [key, count] of panelColorCounts) {
+      const split = key.indexOf(':');
+      const id = Number(key.slice(0, split)), rgb = Number(key.slice(split + 1));
+      const previous = primaryPanelColors.get(id);
+      if (!previous || count > previous.count) primaryPanelColors.set(id, { rgb, count });
+    }
     let copy, model = -1;
     for (let i=0; i<scene.length; i+=60) {
       const tex=scene[i+9];
@@ -124,7 +144,9 @@
       if (id<0 || (tex & 511)>256 || (scene[i+10]&0x500)!==0x500) continue;
       if (showroom) model=id;
       const hex=colors[id];
-      if (!hex || !valid(hex) || (scene[i+8]>>>24)!==255) continue;
+      const primary = primaryPanelColors.get(id);
+      if (!hex || !valid(hex) || !primary || (scene[i+8]>>>24)!==255
+          || (scene[i+8] & 0x00ffffff) !== primary.rgb) continue;
       if (!copy) copy=scene.slice();
       const color=parseInt(hex.slice(1),16);
       for (let k=i;k<i+60;k+=20) {
@@ -178,7 +200,7 @@
         <div id="paintPalette" class="paint-palette" role="group" aria-label="Archipelago paint unlocks"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
-        <p>Drag to turn the model. Local paint applies to matching GT body panels. Preview lighting and decals differ from the race.</p>
+        <p>Drag to turn the model. Local paint changes the primary body color while preserving secondary materials, trim, glass and decals.</p>
       </div>
     </div>`;
   document.getElementById('experimentalPanel').prepend(card);

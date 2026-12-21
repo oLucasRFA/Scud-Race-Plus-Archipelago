@@ -623,6 +623,9 @@
         // sends Hint PrintJSON to receiving/finding slots. Mirror its exact
         // server-rendered wording through normal room chat for every player.
         const listKey = '_coin_hints_' + this.deviceId;
+        // Both the receiving player and the finding player may receive the
+        // official Hint packet. Suppress their later room-chat echo.
+        if (text) this.recentHintMessages.set(text, Date.now());
         const purchases = this.sharedProgress && Array.isArray(this.sharedProgress[listKey])
           ? this.sharedProgress[listKey] : [];
         const purchase = purchases.find(hint => hint
@@ -632,7 +635,6 @@
           purchase.announced = true;
           this.persistSharedProgress();
           this.scheduleSharedProgressWrite({ [listKey]: purchases });
-          this.recentHintMessages.set(text, Date.now());
           this.say(text);
         }
       }
