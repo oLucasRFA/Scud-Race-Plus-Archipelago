@@ -153,4 +153,22 @@ assert.strictEqual(game.race.overtakes, 2);
 assert.deepStrictEqual(sentIds.slice().sort((a,b) => a-b), [1, 2].map((n) => ids.get(D.locOvertakes(n))).sort((a,b) => a-b));
 console.log('ok 9: native overtake counter is preferred');
 
+// 10) Podium goal items are suggested before ordinary course unlocks.
+client.items = [{ item: 1 }];
+client.itemName = (id) => id === 1 ? 'Scud Coin' : `Item ${id}`;
+client.locationName = (id) => `Location ${id}`;
+client.slotData = {
+  goal: 'podium',
+  coins_per_hint: 1,
+  hint_targets: [
+    { item: D.courseItem('Medium'), player: 1, location: 7001 },
+    { item: D.PODIUM_ITEM, player: 1, location: 7002 },
+  ],
+};
+game.held.clear();
+const podiumHint = game.useCoinHint();
+assert(podiumHint.ok, 'a Scud Coin hint should be available');
+assert(podiumHint.text.startsWith('Podium is '), 'Podium progression should be hinted first');
+console.log('ok 10: Podium goal items receive hint priority');
+
 console.log('all game tests passed');
