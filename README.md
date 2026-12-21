@@ -29,6 +29,14 @@ overtake rivals and finish races to send items across games.
 5. Check progress under **Connection** and spend Scud Coins under **Items**.
    Enable **DeathLink** if you want to share timeouts with other players.
 
+## New in 1.1.2
+
+- **F9 interface refresh:** the Archipelago panel now follows Scud Race Plus's blue and orange arcade palette and uses the desktop application's icon.
+- **Chat improvements:** the chat history and message field appear only in the Chat tab, and new messages automatically scroll into view.
+- **Command hint:** the chat now points players to the correct Archipelago help command, `!help`.
+
+This is a client and interface update. Existing seeds do not need to be regenerated.
+
 ## New in 1.1.1
 
 - **Podium goal fix:** `podium_required` now counts actual Top 3 results on
