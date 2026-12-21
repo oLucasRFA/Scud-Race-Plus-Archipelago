@@ -31,17 +31,23 @@
 
   const profileSelect = profiles.querySelector('#memoryProfileSelect');
   const profileStatus = profiles.querySelector('#memoryProfileStatus');
+  let lastProfileSignature = null;
   function renderProfiles() {
-    const selected = profileSelect.value || AP.game.activeAddressProfile || '';
     const entries = AP.game.getAddressProfiles ? AP.game.getAddressProfiles() : [];
-    profileSelect.replaceChildren(new Option('Choose a profile', ''));
-    for (const item of entries) {
-      const option = new Option(item.name + ' · v' + item.version + ' · ' + item.gameRef.slice(0, 7)
-        + (item.compatible ? '' : ' · incompatible build'), item.name);
-      option.disabled = !item.compatible;
-      profileSelect.add(option);
+    const selected = entries.some(item => item.name === profileSelect.value)
+      ? profileSelect.value : AP.game.activeAddressProfile || '';
+    const signature = JSON.stringify(entries);
+    if (signature !== lastProfileSignature) {
+      profileSelect.replaceChildren(new Option('Choose a profile', ''));
+      for (const item of entries) {
+        const option = new Option(item.name + ' · v' + item.version + ' · ' + item.gameRef.slice(0, 7)
+          + (item.compatible ? '' : ' · incompatible build'), item.name);
+        option.disabled = !item.compatible;
+        profileSelect.add(option);
+      }
+      profileSelect.value = entries.some(item => item.name === selected) ? selected : '';
+      lastProfileSignature = signature;
     }
-    profileSelect.value = entries.some(item => item.name === selected) ? selected : '';
     const chosen = entries.find(item => item.name === profileSelect.value);
     profiles.querySelector('#loadMemoryProfile').disabled = !chosen || !chosen.compatible;
     profiles.querySelector('#deleteMemoryProfile').disabled = !chosen;
@@ -49,6 +55,7 @@
       ? entries.length + ' / 20 profiles saved. Incompatible profiles are retained but cannot be loaded.'
       : 'No saved profiles. The bundled and regular user maps remain available.';
   }
+  profileSelect.addEventListener('change', renderProfiles);
   profiles.querySelector('#saveMemoryProfile').addEventListener('click', async () => {
     try {
       await AP.game.saveAddressProfile(profiles.querySelector('#memoryProfileName').value.trim());
@@ -114,6 +121,6 @@
   AP.client.on('connected',render);
   AP.client.on('disconnected',render);
   AP.game.memoryProfilesReady?.then(renderProfiles);
-  setInterval(() => { render(); renderProfiles(); }, 1000);
+  setInterval(render, 1000);
   render(); renderProfiles();
 })();

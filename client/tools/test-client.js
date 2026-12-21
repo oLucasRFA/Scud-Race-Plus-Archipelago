@@ -86,8 +86,13 @@ assert(env.store.has('scudap.SYNC-SEED.1.sharedProgress'), 'race is persisted be
 c.on_Retrieved({ keys: { [getPacket.keys[0]]: { remote1: { id: 'remote1', variant: 'Expert', position: 1, laps: 2, overtakes: 3, recordedAt: 100 } } } });
 assert.strictEqual(c.getSharedProgress().races, 2, 'early local race merges with server history');
 assert.strictEqual(c.getSharedProgress().wins, 1);
+const cachedSummary = c.getSharedProgress();
+assert.strictEqual(c.getSharedProgress(), cachedSummary, 'unchanged shared progress reuses the derived stats snapshot');
 c.recordRace({ id: 'local1', variant: 'Medium', position: 2, laps: 1, overtakes: 4 });
-assert.strictEqual(c.getSharedProgress().races, 3);
+const refreshedSummary = c.getSharedProgress();
+assert.notStrictEqual(refreshedSummary, cachedSummary, 'new race data invalidates the derived stats snapshot');
+assert.strictEqual(c.getSharedProgress(), refreshedSummary, 'the refreshed snapshot is cached until the next mutation');
+assert.strictEqual(refreshedSummary.races, 3);
 assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].operation === 'update'), 'new race is uploaded with idempotent dictionary update');
 c.updateSharedTotals('overtakes', 125);
 assert.equal(c.getSharedProgress().totals.overtakes, 125);

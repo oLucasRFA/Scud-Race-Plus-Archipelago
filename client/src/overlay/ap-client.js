@@ -57,6 +57,7 @@
       LS.setItem('scudap.deviceId', this.deviceId);
       this.pendingSharedProgress = {};
       this.sharedProgressWriteTimer = null;
+      this.sharedProgressCache = null;
     }
 
     // ---- events -------------------------------------------------------------
@@ -243,6 +244,7 @@
       this.sharedProgressLoaded = false;
       try { this.sharedProgress = JSON.parse(LS.getItem(this.saveKey('sharedProgress')) || '{}') || {}; } catch (_) { this.sharedProgress = {}; }
       this.sharedProgressKeyValue = null;
+      this.invalidateSharedProgressCache();
       const scope = this.saveKey('deathLink.' + this.team);
       if (this.deathScope !== scope) {
         this.deathScope = scope;
@@ -379,6 +381,7 @@
         }
       }
       this.sharedProgress = merged;
+      this.invalidateSharedProgressCache();
       this.sharedProgressLoaded = true;
       this.persistSharedProgress();
       // The Get response includes all local pre-response changes. Any queued
@@ -409,7 +412,10 @@
 
     deviceCounterKey(kind) { return '_device_' + this.deviceId + '_' + kind; }
 
+    invalidateSharedProgressCache() { this.sharedProgressCache = null; }
+
     getSharedProgress() {
+      if (this.sharedProgressCache) return this.sharedProgressCache;
       const data = this.sharedProgress || {};
       const records = [];
       for (const [key, value] of Object.entries(data)) {
@@ -430,7 +436,7 @@
           : Number(data['_device_' + this.deviceId + '_baseline_' + kind]) || 0;
         return Math.max(Math.max(legacy, base) + sum(kind), pendingLocal);
       };
-      return {
+      this.sharedProgressCache = {
         records: history,
         races: history.length,
         wins: history.filter((r) => Number(r.position) === 1).length,
@@ -443,6 +449,7 @@
           races: total('races'),
         },
       };
+      return this.sharedProgressCache;
     }
 
     updateSharedTotals(kind, value) {
@@ -461,6 +468,7 @@
       const baseline = Number(this.sharedProgress[baselineKey]) || 0;
       const next = Math.max(Number(this.sharedProgress[key]) || 0, Math.max(0, (Number(value) || 0) - baseline));
       this.sharedProgress[key] = next;
+      this.invalidateSharedProgressCache();
       this.persistSharedProgress();
       if (!hadBaseline || next > previousCounter) {
         this.scheduleSharedProgressWrite({ [baselineKey]: this.sharedProgress[baselineKey], [key]: next });
@@ -486,6 +494,7 @@
       if (history.some((r) => r && String(r.id) === id)) return;
       history.push({ ...record, id, deviceId: this.deviceId, recordedAt: Date.now() });
       this.sharedProgress[historyKey] = history.slice(-200);
+      this.invalidateSharedProgressCache();
       this.persistSharedProgress();
       if (this.isConnected && this.sharedProgressKeyValue) {
         this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
