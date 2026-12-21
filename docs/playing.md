@@ -99,7 +99,7 @@ you meet its condition. Repeat wins on one variant count once.
 | `win_count` | Win the requested number of distinct variants. Both directions count separately. |
 | `trophy_hunt` | Receive the required percentage of Trophy Pieces. Ten pieces at 70% require seven. The generator lowers the total to fit available filler slots. |
 | `grand_slam` | Win every enabled variant, including all enabled reverse races. |
-| `podium` | Finish in the Top 3 (1st, 2nd or 3rd) on the requested number of distinct course variants. Each variant counts once, regardless of repeat podiums. |
+| `podium` | Finish within the configured Top N (1st through 5th) on the requested number of distinct course variants. Each variant counts once. |
 | `final_boss` | Win the required number of other variants, then win Expert Reverse with Manual. Use forward Expert if Reverse is off. An early victory must be repeated after qualifying. |
 | `check_percentage` | Complete the specified fraction of your own enabled checks. At 70% of 246 you need 173. |
 
