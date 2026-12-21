@@ -6,7 +6,7 @@ builds. Never include a ROM, player data or credentials in a commit.
 
 ## Local development
 
-Install Git, Node.js 20 or later, Python 3.12 and Archipelago 0.6.4.
+Install Git, Node.js 20 or later, Python 3.12 and an Archipelago checkout. CI validates the world against 0.6.4 and the current development branch.
 Clone your fork and run these commands from its root.
 
 ```sh
@@ -46,11 +46,11 @@ regenerating the Windows icon. Electron Builder uses `client/build/icon.ico` for
 
 ## Test the APWorld
 
-Use a fresh Archipelago 0.6.4 checkout and copy `apworld/scudrace` to its
+Use an Archipelago checkout compatible with the APWorld (0.6.4 or later) and copy `apworld/scudrace` to its
 `worlds/scudrace` directory. From that checkout, in a Python virtual environment, run
 
 ```sh
-python -m pip install colorama "websockets>=13.0.1,<14" PyYAML jellyfish jinja2 schema platformdirs certifi orjson typing_extensions pytest bsdiff4 cymem
+python -m pip install colorama "websockets>=13.0.1,<14" PyYAML jellyfish jinja2 schema platformdirs certifi orjson typing_extensions pytest bsdiff4 cymem pathspec
 python -m pytest worlds/scudrace/test -q -p no:cacheprovider
 ```
 
@@ -75,8 +75,8 @@ version. For example:
 ```sh
 git switch main
 git pull --ff-only origin main
-git tag -a v1.1.2 -m "Scud Race Plus × Archipelago v1.1.2"
-git push origin v1.1.1
+git tag -a v1.2.0 -m "Scud Race Plus × Archipelago v1.2.0"
+git push origin v1.2.0
 ```
 
 The workflow runs checks on normal pushes to `main`, but the **Publish the
