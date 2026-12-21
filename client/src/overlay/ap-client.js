@@ -224,6 +224,9 @@
     on_ConnectionRefused(p) {
       this.manualClose = true; // do not keep retrying with wrong credentials
       clearTimeout(this.reconnectTimer);
+      const ws = this.ws;
+      this.ws = null;
+      if (ws) { try { ws.close(); } catch (_) { /* socket already closed */ } }
       this.setState('connection refused');
       this.emit('refused', p.errors || []);
     }
