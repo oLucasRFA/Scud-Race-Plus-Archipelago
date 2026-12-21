@@ -106,15 +106,19 @@ jobs:
         with:
           name: Scud Race Plus × Archipelago ${{ github.ref_name }}
           body: |
-            Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later.
+            Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later. CI also tests the APWorld against the current Archipelago development branch.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
-            Create a player file under F9 → YAML when generating a new world. Existing seeds do not need to be regenerated for this client and UI update.
+            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with the client-side features; the configurable Podium position requires a newly generated seed.
 
-            Changes in v1.1.2:
-            - Refreshed the F9 Archipelago panel with Scud Race Plus's blue and orange arcade palette and the desktop application's icon.
-            - Kept the chat history and message input exclusively in the Chat tab, with automatic scrolling to the newest message.
-            - Corrected the chat command hint to use `!help` for Archipelago help.
+            Changes in v1.2.0:
+            - Added a configurable Podium goal: Top 1 through Top 5 across a chosen number of distinct course variants.
+            - Synchronized race history and personal statistics between computers through Archipelago DataStorage, with periodic refresh while connected and no external sync service.
+            - Added a Stats dashboard with race totals, wins, podiums, laps, overtakes, distinct variants, best and average position, recent races and checked-location completion.
+            - Added local notification preferences for race results, received/sent items and goal updates.
+            - Added automatic startup and manual checks for the latest published GitHub release.
+            - Added YAML presets for Balanced, Casual, Challenge, Podium Top 5, Trophy Hunt, Grand Slam, Final Boss and Check Percentage.
+            - Added CI coverage for Archipelago 0.6.4 and the current development branch.
 
             See the guide for all goals, checks, YAML settings, DSU motion steering and the experimental GT paint studio.
 
