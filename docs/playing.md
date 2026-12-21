@@ -113,6 +113,15 @@ Percentages round up. Win, podium and prerequisite counts are capped at the
 number of eligible variants. Final Boss still requires driving Manual when
 both transmissions are freely available.
 
+## YAML presets
+
+The F9 → YAML tab includes starter presets for common goals and difficulty
+styles: **Balanced**, **Casual**, **Challenge**, **Podium Top 5**,
+**Trophy Hunt**, **Grand Slam**, **Final Boss** and **Check Percentage**.
+Selecting a preset fills the form, but every generated setting remains
+editable before downloading the YAML. Choose **Custom** to retain the current
+form values.
+
 ## YAML reference
 
 For a new player file open **F9 → YAML** before connecting. Enter a player
@@ -135,6 +144,9 @@ Scud Race Plus:
   trophy_pieces_percentage: 70      # 1–100, trophy_hunt
   podium_required: 5                # 1–9 distinct variants meeting the position threshold
   podium_position: 3                # 1–5 (Top N) that counts for the Podium goal
+  
+  # F9 → YAML also includes selectable presets: Balanced, Casual, Challenge,
+  # Podium Top 5, Trophy Hunt, Grand Slam, Final Boss and Check Percentage.
   final_boss_wins_required: 3       # 0–8 other wins
   check_percentage_required: 70    # 10–100, check_percentage
   reverse_mode: single_item         # "off", single_item, per_course
