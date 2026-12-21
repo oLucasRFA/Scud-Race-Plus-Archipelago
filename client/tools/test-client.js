@@ -124,6 +124,23 @@ assert.equal(c.getSharedProgress().totals.overtakes, 385,
 assert.equal(c.getSharedProgress().totals.laps, 24);
 assert.equal(c.getSharedProgress().totals.races, 12);
 
+// Local progress accumulated before the first DataStorage response must not
+// disappear when it exceeds a legacy aggregate already stored on the server.
+c.sharedProgress = {};
+c.sharedProgressLoaded = false;
+c.sharedProgressKeyValue = 'scudrace_progress_migration';
+c.updateSharedTotals('laps', 150);
+c.on_Retrieved({ keys: { scudrace_progress_migration: {
+  _legacy_base_laps: 100, _total_laps: 100, _totals: { laps: 100 },
+} } });
+assert.equal(c.getSharedProgress().totals.laps, 150,
+  'pre-response local progress above the legacy base is preserved');
+assert.equal(c.sharedProgress[c.deviceCounterKey('laps')], 50);
+assert.equal(c.sharedProgress[c.deviceCounterKey('laps').replace('laps','baseline_laps')], 100);
+c.updateSharedTotals('laps', 151);
+assert.equal(c.getSharedProgress().totals.laps, 151,
+  'subsequent local increments continue above the migrated baseline');
+
 // A device keeps a bounded recent history while preserving its own cumulative counters.
 for (let i=0;i<205;i++) c.recordRace({id:'bounded-'+i,variant:'Medium',position:5,laps:0,overtakes:0});
 assert(c.getSharedProgress().records.filter(r=>r.deviceId===c.deviceId).length<=200,
