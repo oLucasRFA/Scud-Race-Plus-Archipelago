@@ -2,6 +2,8 @@
 // Meshes stay in this process. Identify body sections by vertex count and a
 // fingerprint of model-space positions in the pinned Model 3 renderer.
 (() => {
+  const ScudAP = window.ScudAP;
+  const D = window.ScudAPData;
   const cars = [
     ['Porsche 911 GT2', '#ffd330', 1.05, 1.30, [[1230,1059512320,2833246157],[942,1028521984,3559811661],[486,3205177344,713786093]]],
     ['Dodge Viper GTS-R', '#346ddd', 1.20, 1.24, [[966,1059840000,2814099821],[387,3206717440,2819548687],[354,1027735552,3213822781]]],
@@ -148,6 +150,7 @@
         <label>Vehicle<select id="paintCar">${cars.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select></label>
         <label>Paint color<input id="paintColor" type="color"></label>
         <label>HEX<input id="paintHex" maxlength="7" placeholder="#FF831A" spellcheck="false"></label>
+        <div id="paintPalette" class="paint-palette" role="group" aria-label="Archipelago paint unlocks"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
         <p>Drag to turn the model. Local paint applies to matching GT body panels. Preview lighting and decals differ from the race.</p>
@@ -156,6 +159,39 @@
   document.getElementById('experimentalPanel').prepend(card);
   const el = suffix => card.querySelector('#paint' + suffix);
   const selected = () => +el('Car').value;
+  const paletteColors = ['#2366E8','#D93636','#F2C230','#239B68','#202936','#F2F0E8','#8056C7','#8C969F'];
+  const palette = D.PAINT_SCHEMES.map((name, i) => ({ name, hex: paletteColors[i] }));
+  const paletteBox = card.querySelector('#paintPalette');
+  const paletteStyle = document.createElement('style');
+  paletteStyle.textContent = `.paint-palette{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.paint-swatch{width:28px;height:28px;border:2px solid #9aa4b2;border-radius:3px;cursor:pointer;position:relative}.paint-swatch:disabled{opacity:.28;cursor:not-allowed;filter:grayscale(1)}.paint-swatch[aria-pressed="true"]{outline:2px solid #f28b32;outline-offset:2px}.paint-swatch:focus-visible{outline:2px solid #fff;outline-offset:3px}`;
+  card.appendChild(paletteStyle);
+  const randomizedPaints = () => !!(ScudAP.client?.isConnected && ScudAP.client.slotData?.paint_unlocks);
+  const paintUnlocked = name => !randomizedPaints() || !!ScudAP.game?.has(D.paintItem(name));
+  const canUseCustomColor = () => !randomizedPaints() || palette.some(p => paintUnlocked(p.name));
+  function renderPalette() {
+    const current = localStorage.getItem(key(selected())) || cars[selected()][1];
+    paletteBox.innerHTML = '';
+    for (const paint of palette) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'paint-swatch';
+      button.style.background = paint.hex;
+      button.title = paintUnlocked(paint.name) ? paint.name : paint.name + ' · locked';
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-pressed', current.toLowerCase() === paint.hex.toLowerCase() ? 'true' : 'false');
+      button.disabled = !paintUnlocked(paint.name);
+      button.addEventListener('click', () => { if (paintUnlocked(paint.name)) change(paint.hex); });
+      paletteBox.appendChild(button);
+    }
+    const editable = canUseCustomColor();
+    el('Color').disabled = !editable;
+    el('Hex').disabled = !editable;
+    if (randomizedPaints() && !editable) {
+      status.textContent = 'Unlock a GT paint scheme through Archipelago to customize this car.';
+    } else if (status.textContent.startsWith('Unlock a GT paint')) {
+      status.textContent = '';
+    }
+  }
   const status = card.querySelector('.studio-status');
   const canvas = card.querySelector('canvas');
   let render, rotation = .72;
@@ -169,8 +205,10 @@
     if (!status.textContent && !surfaces.has(id)) status.textContent = 'Highlight this GT car on the vehicle selection screen to load its bodywork.';
     canvas.hidden = !!status.textContent;
     if (render && !canvas.hidden) render.load(id);
+    renderPalette();
   }
   function change(hex) {
+    if (hex && randomizedPaints() && !canUseCustomColor()) return;
     paintColors[selected()] = hex;
     if (hex) localStorage.setItem(key(selected()),hex);
     else localStorage.removeItem(key(selected()));
@@ -178,6 +216,7 @@
     el('Hex').setCustomValidity('');
     el('Hex').value = (hex || cars[selected()][1]).toUpperCase();
     el('Color').value = el('Hex').value;
+    renderPalette();
   }
   el('Car').onchange = refresh;
   el('Color').oninput = e => change(e.target.value);
@@ -187,6 +226,9 @@
     else e.target.setCustomValidity('Enter six hexadecimal digits.');
   };
   el('Reset').onclick = () => change(null);
+  ScudAP.client?.on('items', refresh);
+  ScudAP.client?.on('connected', refresh);
+  ScudAP.client?.on('disconnected', refresh);
   canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); el('Spin').checked = false; };
   canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) rotation += e.movementX * .015; };
   window.ScudAP.garage = {capture, panels};
