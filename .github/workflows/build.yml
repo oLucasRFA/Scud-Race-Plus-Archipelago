@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -31,21 +31,9 @@ jobs:
         with:
           path: client/game
           key: scudrace-game-${{ hashFiles('client/game-source.json') }}
-      - name: Client - install dependencies
+      - name: Client - install locked dependencies
         working-directory: client
-        run: npm install --no-audit --no-fund
-
-      - name: Commit dependency lockfile on the implementation branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/1.3.0-1.5.0-roadmap'
-        working-directory: client
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(client): lock desktop dependencies"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+        run: npm ci --no-audit --no-fund
 
       - name: Client - download the game, syntax check and tests
         working-directory: client
@@ -110,7 +98,7 @@ jobs:
       - name: Download the game and build
         working-directory: client
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run fetch-game
           npx electron-builder --win portable --publish never
       - uses: actions/upload-artifact@v6
