@@ -29,13 +29,17 @@ overtake rivals and finish races to send items across games.
 5. Check progress under **Connection** and spend Scud Coins under **Items**.
    Enable **DeathLink** if you want to share timeouts with other players.
 
-## New in 1.1.2
+## New in 1.2.0
 
-- **F9 interface refresh:** the Archipelago panel now follows Scud Race Plus's blue and orange arcade palette and uses the desktop application's icon.
-- **Chat improvements:** the chat history and message field appear only in the Chat tab, and new messages automatically scroll into view.
-- **Command hint:** the chat now points players to the correct Archipelago help command, `!help`.
+- **Configurable Podium goal:** choose Top 1 through Top 5 and the number of distinct course variants required. The APWorld keeps existing location IDs intact and adds the missing Top 2 and Top 4 checks.
+- **Cross-computer race history:** race records are stored in Archipelago DataStorage, merged with local records and refreshed periodically while connected. No external account or synchronization service is required.
+- **Progress and personal statistics:** the Stats tab shows synchronized race totals, wins, podiums, laps, overtakes, distinct variants, best and average finishing position, recent races and checked-location completion.
+- **Notification preferences:** independently enable or disable race-result, item and goal notifications on each computer.
+- **Update checks:** the client checks the latest published GitHub release at startup and provides a manual check in Stats.
+- **YAML presets:** choose Balanced, Casual, Challenge, Podium Top 5, Trophy Hunt, Grand Slam, Final Boss or Check Percentage, then adjust the generated settings.
+- **Archipelago compatibility checks:** CI tests the APWorld against Archipelago 0.6.4 and the current development branch.
 
-This is a client and interface update. Existing seeds do not need to be regenerated.
+Existing seeds remain compatible with the client-side history, statistics, notification and update features. To use the configurable Podium position, generate a new seed with the 1.2.0 APWorld.
 
 ## New in 1.1.1
 
