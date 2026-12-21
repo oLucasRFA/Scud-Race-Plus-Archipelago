@@ -96,7 +96,7 @@
 
   // ---- 3. Load the rest of the layer ---------------------------------------
   const scripts = ['ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'yaml.js', 'ap-ui.js',
-    'stats-tools.js', 'hud.js', 'preset-manager.js'];
+    'stats-tools.js', 'hud.js', 'preset-manager.js', 'diagnostics.js'];
   for (const s of scripts) {
     const el = document.createElement('script');
     el.src = `/ap/${s}`;
