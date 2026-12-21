@@ -53,6 +53,8 @@
       this.manualClose = false;
       this.reconnectDelay = 2000;
       this.creds = null;
+      this.deviceId = LS.getItem('scudap.deviceId') || uuid();
+      LS.setItem('scudap.deviceId', this.deviceId);
     }
 
     // ---- events -------------------------------------------------------------
@@ -74,10 +76,14 @@
     static candidateUrls(server) {
       let s = (server || '').trim();
       if (!s) s = 'localhost:38281';
+      // Explicit schemes are an intentional user choice. Without a scheme,
+      // private/LAN endpoints use WS and public endpoints require TLS.
       if (/^wss?:\/\//i.test(s)) return [s];
       if (!/:\d+$/.test(s)) s += ':38281';
-      const local = /^(localhost|127\.|192\.168\.|10\.|\[::1\])/i.test(s);
-      return local ? [`ws://${s}`, `wss://${s}`] : [`wss://${s}`, `ws://${s}`];
+      const host = s.replace(/^\[([^\]]+)\].*$/, '$1').split(':')[0];
+      const local = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|::1$)/i.test(host)
+        || /\.local$/i.test(host);
+      return [`${local ? 'ws' : 'wss'}://${s}`];
     }
 
     connect({ server, slot, password }) {
@@ -109,11 +115,12 @@
         if (this.ws !== ws) return;
         this.ws = null;
         if (!opened) { this.tryUrls(urls, i + 1); return; } // try the next URL
-        const wasConnected = this.state === 'connected';
         this.stopSharedProgressSync();
         this.setState('disconnected');
         this.emit('disconnected');
-        if (!this.manualClose && wasConnected) this.scheduleReconnect();
+        // A socket can drop during RoomInfo/DataPackage/authentication too.
+        // Retry every unexpected close, not only a fully established session.
+        if (!this.manualClose) this.scheduleReconnect();
       };
     }
 
@@ -214,6 +221,7 @@
 
     on_ConnectionRefused(p) {
       this.manualClose = true; // do not keep retrying with wrong credentials
+      clearTimeout(this.reconnectTimer);
       this.setState('connection refused');
       this.emit('refused', p.errors || []);
     }
@@ -236,6 +244,7 @@
       this.deathLink = preference === null ? !!this.slotData.death_link : preference === 'on';
       this.checked = new Set(p.checked_locations || []);
       this.missing = new Set(p.missing_locations || []);
+      this.acknowledgeChecks(this.checked);
       this.items = [];
       this.inventoryReady = false;
       const last = this.lastConnection();
@@ -277,55 +286,75 @@
     on_Retrieved(p) {
       const key = this.sharedProgressKeyValue;
       if (!key || !p.keys || !Object.prototype.hasOwnProperty.call(p.keys, key)) return;
+      this.emit('retrieved', p.keys || {});
       const remote = p.keys[key] && typeof p.keys[key] === 'object' ? p.keys[key] : {};
       const local = this.sharedProgress || {};
-      this.sharedProgress = { ...remote, ...local };
-      const remoteTotals = remote._totals && typeof remote._totals === 'object' ? remote._totals : {};
-      const localTotals = local._totals && typeof local._totals === 'object' ? local._totals : {};
-      this.sharedProgress._totals = {};
-      for (const kind of ['overtakes', 'laps', 'races']) {
-        const totalKey = '_total_' + kind;
-        this.sharedProgress[totalKey] = Math.max(0, Number(remote[totalKey]) || 0,
-          Number(local[totalKey]) || 0, Number(remoteTotals[kind]) || 0, Number(localTotals[kind]) || 0);
-        this.sharedProgress._totals[kind] = this.sharedProgress[totalKey];
+      const merged = { ...remote, ...local };
+      // Merge per-device histories by record ID. Each device writes only its
+      // own history property, avoiding cross-device last-writer-wins races.
+      for ( (const historyKey of Object.keys(remote).concat(Object.keys(local)))
+        .filter((k) => k.startsWith('_history_'))) {
+        const records = new Map();
+        for (const r of [...(Array.isArray(remote[historyKey]) ? remote[historyKey] : []),
+          ...(Array.isArray(local[historyKey]) ? local[historyKey] : [])]) {
+          if (r && r.id) records.set(String(r.id), r);
+        }
+        merged[historyKey] = Array.from(records.values())
+          .sort((a, b) => (a.recordedAt || 0) - (b.recordedAt || 0)).slice(-200);
       }
+      this.sharedProgress = merged;
       this.persistSharedProgress();
-      // Upload only local records/counters absent or behind on the server.
-      // Avoid rewriting the complete history on every 30-second refresh.
+      // Per-device monotonic counters are a small grow-only counter (G-Counter):
+      // concurrent clients update distinct keys, then totals are summed.
       const delta = {};
+      for (const kind of ['overtakes', 'laps', 'races']) {
+        const deviceKey = this.deviceCounterKey(kind);
+        const localValue = Number(local[deviceKey]) || 0;
+        const remoteValue = Number(remote[deviceKey]) || 0;
+        if (localValue > remoteValue) delta[deviceKey] = localValue;
+        else if (remoteValue > localValue) this.sharedProgress[deviceKey] = remoteValue;
+      }
       for (const [entryKey, value] of Object.entries(local)) {
-        if (entryKey === '_totals') continue;
-        if (entryKey.startsWith('_total_')) {
-          if ((Number(value) || 0) > (Number(remote[entryKey]) || 0)) delta[entryKey] = value;
-        } else if (!Object.prototype.hasOwnProperty.call(remote, entryKey)) {
+        if (entryKey.startsWith('_history_')) {
+          if (JSON.stringify(value) !== JSON.stringify(remote[entryKey])) delta[entryKey] = this.sharedProgress[entryKey];
+        } else if (entryKey.startsWith('_device_')) {
+          // Counter updates are handled above, one key per device and metric.
+        } else if (entryKey !== '_totals' && !Object.prototype.hasOwnProperty.call(remote, entryKey)) {
           delta[entryKey] = value;
         }
       }
       if (Object.keys(delta).length) {
-        this.send({
-          cmd: 'Set', key, default: {}, want_reply: false,
-          operations: [{ operation: 'update', value: delta }],
-        });
+        this.send({ cmd: 'Set', key, default: {}, want_reply: false,
+          operations: [{ operation: 'update', value: delta }] });
       }
       this.emit('progress', this.getSharedProgress());
     }
 
+    deviceCounterKey(kind) { return '_device_' + this.deviceId + '_' + kind; }
+
     getSharedProgress() {
       const data = this.sharedProgress || {};
-      const records = Object.entries(data).filter(([key, value]) =>
-        key !== '_totals' && value && typeof value === 'object').map(([, value]) => value);
-      const totals = data._totals || {};
+      const records = [];
+      for (const [key, value] of Object.entries(data)) {
+        if (key.startsWith('_history_') && Array.isArray(value)) records.push(...value);
+        else if (!key.startsWith('_') && value && typeof value === 'object' && value.id) records.push(value);
+      }
+      const unique = new Map(records.filter((r) => r && r.id).map((r) => [String(r.id), r]));
+      const history = Array.from(unique.values()).sort((a, b) => (b.recordedAt || 0) - (a.recordedAt || 0)).slice(0, 500);
+      const sum = (kind) => Object.entries(data).reduce((n, [key, value]) =>
+        key.startsWith('_device_') && key.endsWith('_' + kind) ? n + Math.max(0, Number(value) || 0) : n, 0);
+      const legacyTotals = data._totals || {};
       return {
-        records,
-        races: records.length,
-        wins: records.filter((r) => Number(r.position) === 1).length,
-        podiums: records.filter((r) => Number(r.position) <= 3).length,
-        laps: records.reduce((n, r) => n + (Number(r.laps) || 0), 0),
-        overtakes: records.reduce((n, r) => n + (Number(r.overtakes) || 0), 0),
+        records: history,
+        races: history.length,
+        wins: history.filter((r) => Number(r.position) === 1).length,
+        podiums: history.filter((r) => Number(r.position) <= 3).length,
+        laps: history.reduce((n, r) => n + (Number(r.laps) || 0), 0),
+        overtakes: history.reduce((n, r) => n + (Number(r.overtakes) || 0), 0),
         totals: {
-          overtakes: Number(data._total_overtakes ?? totals.overtakes) || 0,
-          laps: Number(data._total_laps ?? totals.laps) || 0,
-          races: Number(data._total_races ?? totals.races) || 0,
+          overtakes: Math.max(sum('overtakes'), Number(data._total_overtakes) || 0, Number(legacyTotals.overtakes) || 0),
+          laps: Math.max(sum('laps'), Number(data._total_laps) || 0, Number(legacyTotals.laps) || 0),
+          races: Math.max(sum('races'), Number(data._total_races) || 0, Number(legacyTotals.races) || 0),
         },
       };
     }
@@ -333,19 +362,15 @@
     updateSharedTotals(kind, value) {
       if (!['overtakes', 'laps', 'races'].includes(kind) || !Number.isFinite(Number(value))) return;
       this.sharedProgress = this.sharedProgress || {};
-      this.sharedProgress._totals = this.sharedProgress._totals || {};
-      const totalKey = '_total_' + kind;
-      const total = Math.max(Number(this.sharedProgress[totalKey]) || 0,
-        Number(this.sharedProgress._totals[kind]) || 0, Number(value) || 0);
-      this.sharedProgress[totalKey] = total;
-      this.sharedProgress._totals[kind] = total;
+      const key = this.deviceCounterKey(kind);
+      const next = Math.max(Number(this.sharedProgress[key]) || 0, Math.max(0, Number(value) || 0));
+      this.sharedProgress[key] = next;
       this.persistSharedProgress();
       if (this.isConnected && this.sharedProgressKeyValue) {
-        this.send({
-          cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
-          operations: [{ operation: 'update', value: { [totalKey]: total } }],
-        });
+        this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
+          operations: [{ operation: 'update', value: { [key]: next } }] });
       }
+      this.emit('progress', this.getSharedProgress());
     }
 
     persistSharedProgress() {
@@ -359,19 +384,17 @@
 
     recordRace(record) {
       if (!record || !Number.isFinite(Number(record.position))) return;
-      const id = String(record.id || (Date.now() + '-' + Math.random().toString(36).slice(2)));
+      const id = String(record.id || (this.deviceId + '-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
       this.sharedProgress = this.sharedProgress || {};
-      if (this.sharedProgress[id]) return;
-      this.sharedProgress[id] = { ...record, id, recordedAt: Date.now() };
+      const historyKey = '_history_' + this.deviceId;
+      const history = Array.isArray(this.sharedProgress[historyKey]) ? this.sharedProgress[historyKey].slice() : [];
+      if (history.some((r) => r && String(r.id) === id)) return;
+      history.push({ ...record, id, deviceId: this.deviceId, recordedAt: Date.now() });
+      this.sharedProgress[historyKey] = history.slice(-200);
       this.persistSharedProgress();
       if (this.isConnected && this.sharedProgressKeyValue) {
-        this.send({
-          cmd: 'Set',
-          key: this.sharedProgressKeyValue,
-          default: {},
-          want_reply: false,
-          operations: [{ operation: 'update', value: { [id]: this.sharedProgress[id] } }],
-        });
+        this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
+          operations: [{ operation: 'update', value: { [historyKey]: this.sharedProgress[historyKey] } }] });
       }
       this.emit('progress', this.getSharedProgress());
     }
@@ -399,6 +422,7 @@
     on_RoomUpdate(p) {
       if (p.checked_locations) {
         p.checked_locations.forEach((id) => { this.checked.add(id); this.missing.delete(id); });
+        this.acknowledgeChecks(this.checked);
         this.emit('checked', this.checked);
       }
       if (p.players) this.players = p.players;
@@ -474,30 +498,41 @@
       return `scudap.pending.${seed}.${slot}`;
     }
 
-    /** Sends new location checks, or queues them while offline. Returns how many were new. */
+    readPendingChecks() {
+      try { return new Set(JSON.parse(LS.getItem(this.queueKey()) || '[]')); }
+      catch (_) { return new Set(); }
+    }
+
+    writePendingChecks(set) {
+      LS.setItem(this.queueKey(), JSON.stringify(Array.from(set)));
+    }
+
+    acknowledgeChecks(confirmed) {
+      const pending = this.readPendingChecks();
+      for (const id of confirmed || []) pending.delete(id);
+      this.writePendingChecks(pending);
+    }
+
+    /** Sends checks but keeps them durable until the server confirms them. */
     sendChecks(ids) {
-      const fresh = ids.filter((id) => id !== undefined && !this.checked.has(id));
+      const pending = this.readPendingChecks();
+      const fresh = ids.filter((id) => id !== undefined && !this.checked.has(id) && !pending.has(id));
       if (!fresh.length) return 0;
-      if (this.isConnected) {
-        this.send({ cmd: 'LocationChecks', locations: fresh });
-        // Move from "missing" to "checked" so totals (checked + missing) stay stable.
-        fresh.forEach((id) => { this.checked.add(id); this.missing.delete(id); });
-        this.emit('checked', this.checked);
-      } else {
-        const q = new Set(JSON.parse(LS.getItem(this.queueKey()) || '[]'));
-        fresh.forEach((id) => q.add(id));
-        LS.setItem(this.queueKey(), JSON.stringify(Array.from(q)));
-      }
+      fresh.forEach((id) => pending.add(id));
+      this.writePendingChecks(pending);
+      if (this.isConnected) this.send({ cmd: 'LocationChecks', locations: fresh });
       return fresh.length;
     }
 
     flushQueue() {
-      LS.removeItem('scudap.pendingChecks'); // v0.5 global queue: it cannot be attributed to a seed, so it is dropped
-      const q = JSON.parse(LS.getItem(this.queueKey()) || '[]');
-      LS.removeItem(this.queueKey());
-      // Only send IDs that belong to this slot (and are still unchecked).
-      const valid = q.filter((id) => this.missing.has(id));
-      if (valid.length) this.sendChecks(valid);
+      LS.removeItem('scudap.pendingChecks'); // legacy unscoped queue cannot be attributed safely
+      const pending = this.readPendingChecks();
+      for (const id of Array.from(pending)) {
+        if (!this.missing.has(id) || this.checked.has(id)) pending.delete(id);
+      }
+      this.writePendingChecks(pending);
+      const valid = Array.from(pending).filter((id) => this.missing.has(id));
+      if (valid.length && this.isConnected) this.send({ cmd: 'LocationChecks', locations: valid });
     }
 
     sendGoal() { this.send({ cmd: 'StatusUpdate', status: CLIENT_GOAL }); }
