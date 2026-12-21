@@ -587,7 +587,7 @@
     const average = stats.records.length
       ? (stats.records.reduce((sum, r) => sum + (Number(r.position) || 0), 0) / stats.records.length).toFixed(1) : '—';
     const uniqueCourses = new Set(stats.records.map((r) => r.variant).filter(Boolean)).size;
-    const durations = stats.records.map((r) => Number(r.durationMs)).filter(n => Number.isFinite(n) && n >= 0);
+    const durations = stats.records.filter(r => r.durationMs !== null && r.durationMs !== undefined).map((r) => Number(r.durationMs)).filter(n => Number.isFinite(n) && n >= 0);
     const formatDuration = ms => {
       const seconds = Math.floor(ms / 1000);
       return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -596,6 +596,7 @@
     const shortestDuration = durations.length ? formatDuration(Math.min(...durations)) : '—';
     const courseBest = new Map();
     for (const r of stats.records) {
+      if (r.durationMs === null || r.durationMs === undefined) continue;
       const duration = Number(r.durationMs);
       if (!Number.isFinite(duration) || duration < 0 || !r.variant) continue;
       courseBest.set(r.variant, Math.min(courseBest.get(r.variant) ?? Infinity, duration));
