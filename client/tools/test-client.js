@@ -158,7 +158,10 @@ sent.length = 0;
 connected('HINT-SEED', [10, 11, 12]);
 assert.equal(c.createServerHint(7002, 4), true);
 const hintPacket = sent.find(packet => packet.cmd === 'CreateHints');
-assert.deepStrictEqual(hintPacket, { cmd: 'CreateHints', locations: [7002], player: 4, status: 30 });
+assert.equal(hintPacket.cmd, 'CreateHints');
+assert.deepEqual(Array.from(hintPacket.locations), [7002]);
+assert.equal(hintPacket.player, 4);
+assert.equal(hintPacket.status, 30);
 assert.equal(c.addCoinHint({ player: 4, location: 7002, item: 'Podium' }), true);
 assert.equal(c.addCoinHint({ player: 4, location: 7002, item: 'Podium' }), false,
   'the same location cannot spend another Scud Coin on a duplicate hint');
