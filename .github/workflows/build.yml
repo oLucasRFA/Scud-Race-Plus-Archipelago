@@ -1,6 +1,6 @@
 name: Build
 
-# Checks and tests on every push / pull request. Pushing a tag like v1.1.1 also
+# Checks and tests on every push / pull request. Pushing a tag like v1.1.2 also
 # builds the Windows client and publishes it with the .apworld in a GitHub Release.
 
 on:
@@ -108,18 +108,18 @@ jobs:
             Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
-            Create a player file under F9 → YAML and generate a new seed for the latest checks and goal logic.
+            Create a player file under F9 → YAML when generating a new world. Existing seeds do not need to be regenerated for this client and UI update.
 
-            Changes in v1.1.1:
-            - Fixed the Podium goal: it now requires Top 3 checks on the configured number of distinct course variants.
-            - Added Podium progression items that are awarded only when the player checks a Top 3 location.
-            - Updated the player guide and YAML reference to explain that podium_required counts distinct variants, not finishing position.
-            - Scud Coin hints now prioritize missing Podium progression items when the Podium goal is selected.
+            Changes in v1.1.2:
+            - Refreshed the F9 Archipelago panel with Scud Race Plus's blue and orange arcade palette and the desktop application's icon.
+            - Kept the chat history and message input exclusively in the Chat tab, with automatic scrolling to the newest message.
+            - Corrected the chat command hint to use `!help` for Archipelago help.
 
             See the guide for all goals, checks, YAML settings, DSU motion steering and the experimental GT paint studio.
 
             Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
             [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)
+          draft: true
           files: |
             artifacts/apworld/scudrace.apworld
             artifacts/windows-client/*-portable.exe
