@@ -21,11 +21,11 @@ jobs:
     name: Checks, tests and APWorld package
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
-          node-version: 20
-      - uses: actions/setup-python@v5
+          node-version: 22
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -43,7 +43,7 @@ jobs:
       - name: Build the APWorld
         run: python tools/build_apworld.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: apworld
           path: dist/scudrace.apworld
@@ -53,8 +53,8 @@ jobs:
     name: Official Archipelago tests for the APWorld
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Get Archipelago ${{ env.AP_REF }} and add the world
@@ -72,8 +72,8 @@ jobs:
     needs: test
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
       - name: Download the game and build
@@ -82,7 +82,7 @@ jobs:
           npm install --no-audit --no-fund
           npm run fetch-game
           npx electron-builder --win portable --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-client
           path: client/dist/*-portable.exe
@@ -96,7 +96,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           path: artifacts
       - uses: softprops/action-gh-release@v2
