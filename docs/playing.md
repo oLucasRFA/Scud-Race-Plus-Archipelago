@@ -30,6 +30,7 @@ to every name in its row. Your settings determine which items exist.
 | `Hidden Vehicle: ` | Cat, Tank, AM2 Bus, Rocket Car. Super Beginner only. Enable secret cars and hold Start during selection. |
 | `Transmission: ` | Automatic, Manual. Each unlocks its corresponding gearbox. |
 | `Trophy Piece` | Counts toward Trophy Hunt. Multiple pieces can be placed across worlds. |
+| `Podium` | Goal-only progression item. Awarded when a Top 3 location is checked; one per distinct variant in the `podium` goal. |
 | `Scud Coin` | Pays for a progression hint. |
 | `Pit Crew Cheer`, `Checkered Flag Sticker` | Cosmetic filler with no gameplay effect. |
 
