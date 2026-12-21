@@ -50,7 +50,7 @@
       const legacy = Math.max(Number(data['_total_'+kind])||0,Number(data._totals?.[kind])||0);
       const base = Number.isFinite(Number(data['_legacy_base_'+kind]))
         ? Number(data['_legacy_base_'+kind]) : legacy;
-      result[kind] = Math.max(legacy,base+sum);
+      result[kind] = Math.max(legacy,base)+sum;
     }
     return result;
   }
