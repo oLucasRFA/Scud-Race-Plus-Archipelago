@@ -41,10 +41,16 @@
     const result = {overtakes:0,laps:0,races:0};
     if (!data || typeof data !== 'object') return result;
     for (const kind of Object.keys(result)) {
+      let sum = 0;
       for (const [key,value] of Object.entries(data)) {
-        if (key.startsWith('_device_') && key.endsWith('_' + kind)) result[kind] += Math.max(0,Number(value)||0);
+        if (key.startsWith('_device_') && !key.includes('_baseline_') && key.endsWith('_' + kind)) {
+          sum += Math.max(0,Number(value)||0);
+        }
       }
-      result[kind] = Math.max(result[kind],Number(data['_total_'+kind])||0,Number(data._totals?.[kind])||0);
+      const legacy = Math.max(Number(data['_total_'+kind])||0,Number(data._totals?.[kind])||0);
+      const base = Number.isFinite(Number(data['_legacy_base_'+kind]))
+        ? Number(data['_legacy_base_'+kind]) : legacy;
+      result[kind] = Math.max(legacy,base+sum);
     }
     return result;
   }
