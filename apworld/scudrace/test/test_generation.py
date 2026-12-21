@@ -2,7 +2,7 @@
 
     python -m pytest worlds/scudrace/test
 """
-from BaseClasses import CollectionState
+from BaseClasses import CollectionState, ItemClassification
 
 from . import ScudRaceTestBase
 from ..data import GT_CARS, HIDDEN_VEHICLES, TRANSMISSIONS, car_item, transmission_item, variant_name
