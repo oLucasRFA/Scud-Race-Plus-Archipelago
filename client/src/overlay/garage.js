@@ -27,7 +27,9 @@
        rgb === 0xb2b2b2 || rgb === 0x666666 || rgb === 0x545454 || rgb === 0x333333);
   }
   function paint(part) {
-    const hex = localStorage.getItem(key(part.id));
+    const locked = typeof randomizedPaints === 'function' && randomizedPaints()
+      && typeof canUseCustomColor === 'function' && !canUseCustomColor();
+    const hex = locked ? null : localStorage.getItem(key(part.id));
     const data = part.original.slice();
     if (valid(hex)) {
       const color = parseInt(hex.slice(1),16);
@@ -200,10 +202,9 @@
   let render, rotation = .72;
   function refresh() {
     const id = selected();
-    if (randomizedPaints() && !canUseCustomColor()) {
-      cars.forEach((_,i) => { localStorage.removeItem(key(i)); paintColors[i] = null; });
-      for (const part of parts) paint(part);
-    }
+    // Reapply without deleting saved colors. Locked colors are temporarily
+    // hidden from the game and restored automatically after an unlock.
+    for (const part of parts) paint(part);
     const hex = localStorage.getItem(key(id)) || cars[id][1];
     el('Hex').value = hex.toUpperCase();
     el('Hex').setCustomValidity('');
