@@ -1,110 +1,111 @@
 'use strict';
 (() => {
-  const AP=window.ScudAP;
-  const E=window.ScudAPEngagement;
-  const host=document.getElementById('scudap-host');
-  const root=host&&host.shadowRoot;
-  const tab=root&&root.querySelector('.tab[data-tab="stats"]');
-  if(!AP||!E||!tab||!AP.client)return;
-  const LS=localStorage,client=AP.client;
-
-  const style=document.createElement('style');
-  style.textContent='.engagement-list{list-style:none;margin:6px 0 12px;padding:0}.engagement-list li{padding:8px 9px;margin:5px 0;border:1px solid #303944;border-radius:3px;background:#10151b;color:#dce3eb}.engagement-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.engagement-row strong{font-size:11px}.engagement-row small{color:#9aa7b6;font-size:9px}.engagement-meter{height:5px;margin-top:7px;background:#080c11;border-radius:5px;overflow:hidden}.engagement-meter span{display:block;height:100%;background:#3478e5}.engagement-done{border-color:#387d5d!important}.engagement-done .engagement-meter span{background:#49c78b}.engagement-unlocked{color:#6fdaa4!important}.engagement-locked{color:#8793a1!important}';
+  const AP = window.ScudAP;
+  const host = document.getElementById('scudap-host');
+  const root = host && host.shadowRoot;
+  const tab = root && root.querySelector('.tab[data-tab="stats"]');
+  if (!AP || !tab || !AP.client) return;
+  const client = AP.client;
+  const style = document.createElement('style');
+  style.textContent = [
+    '.checks-overview{margin:5px 0 13px;padding:10px 11px;border:1px solid #3d5f8c;border-radius:5px;background:linear-gradient(110deg,#172a43,#101923)}',
+    '.checks-overview-row{display:flex;justify-content:space-between;gap:10px;color:#dce9fa;font-size:11px;font-weight:700}',
+    '.checks-overview strong{color:#8bc3ff;font-size:15px}',
+    '.checks-progress{height:6px;margin-top:8px;overflow:hidden;border-radius:6px;background:#080e17}',
+    '.checks-progress span{display:block;height:100%;background:linear-gradient(90deg,#3986e8,#55d3a0);transition:width .2s}',
+    '.checks-section{margin:7px 0;border:1px solid #384451;border-radius:5px;overflow:hidden;background:#111820}',
+    '.checks-section summary{display:flex;align-items:center;gap:8px;padding:10px;cursor:pointer;list-style:none;color:#edf3fa;font-weight:700;font-size:11px}',
+    '.checks-section summary::-webkit-details-marker{display:none}',
+    '.checks-section summary:before{content:"›";color:var(--section-color,#78aef1);font-size:18px;line-height:10px;transition:transform .15s}',
+    '.checks-section[open] summary:before{transform:rotate(90deg)}',
+    '.checks-section summary .checks-count{margin-left:auto;color:var(--section-color,#9dbce5);font-variant-numeric:tabular-nums}',
+    '.checks-section summary .checks-mini{width:45px;height:5px;border-radius:5px;background:#080d13;overflow:hidden}',
+    '.checks-section summary .checks-mini span{display:block;height:100%;background:var(--section-color,#78aef1)}',
+    '.checks-section ul{list-style:none;margin:0;padding:0 9px 8px}',
+    '.checks-section li{display:flex;align-items:flex-start;gap:8px;padding:6px 5px;border-top:1px solid #ffffff0d;color:#d3dce7;font-size:10px;line-height:1.4}',
+    '.checks-state{flex:0 0 17px;width:17px;height:17px;display:grid;place-items:center;border-radius:5px;background:var(--section-bg,#1c3047);color:var(--section-color,#9ac7ff);font-size:10px}',
+    '.checks-section li.complete{color:#96a5b5}.checks-section li.complete .checks-state{background:#183a31;color:#62d9a1}',
+    '.checks-empty{padding:9px;color:#95a1af;font-size:10px}'
+  ].join('');
   root.appendChild(style);
-
-  const section=document.createElement('section');
-  section.className='info-card';
-  section.innerHTML='<div class="card-heading"><h4>Daily challenges</h4><span id="challengeDate">UTC</span></div>' +
-    '<p class="muted">Three rotating objectives, shared by date across players. Progress is calculated from your available race history.</p>' +
-    '<ul id="dailyChallengeList" class="engagement-list"></ul>' +
-    '<div class="card-heading"><h4>Local achievements</h4><span id="achievementCount">0 / 10</span></div>' +
-    '<p class="muted">Independent of Archipelago checks and items. Unlocks are saved on this computer for this seed and slot.</p>' +
-    '<ul id="achievementList" class="engagement-list"></ul>';
+  const section = document.createElement('section');
+  section.className = 'info-card';
+  section.innerHTML = '<div class="card-heading"><h4>Checks</h4><span>ARCHIPELAGO LOCATIONS</span></div>' +
+    '<p class="muted">Checked and remaining locations grouped by type. Open or close each section to keep the list compact.</p>' +
+    '<div id="checksOverview" class="checks-overview"></div><div id="checksSections"></div>';
   tab.appendChild(section);
-
-  const dailyList=section.querySelector('#dailyChallengeList');
-  const achievementList=section.querySelector('#achievementList');
-
-  function parseList(value) {
-    try {
-      const parsed=JSON.parse(value||'[]');
-      return Array.isArray(parsed)?parsed.filter(x=>typeof x==='string'):[];
-    } catch (_) { return []; }
-  }
-  function scopeKey(prefix) {
-    const seed=client.roomInfo?.seed_name||'offline';
-    const slot=client.slot??client.creds?.slot??'noslot';
-    return 'scudap.'+prefix+'.'+seed+'.'+slot;
-  }
-  function recordStore() {
-    const data=client.getSharedProgress?client.getSharedProgress():{records:[],totals:{}};
-    return {records:Array.isArray(data.records)?data.records:[],totals:data.totals||{}};
-  }
-  function addMeter(li,progress,target) {
-    const meter=document.createElement('div');meter.className='engagement-meter';
-    const fill=document.createElement('span');
-    fill.style.width=Math.max(0,Math.min(100,(progress/target)*100))+'%';
-    meter.appendChild(fill);li.appendChild(meter);
-  }
-  function renderDaily(records) {
-    const day=E.utcDateKey(new Date());
-    section.querySelector('#challengeDate').textContent=day+' UTC';
-    const tasks=E.dailyProgress(records,day);
-    dailyList.replaceChildren();
-    const seen=parseList(LS.getItem(scopeKey('daily-seen'))).filter(x=>x.startsWith(day+':'));
-    const nextSeen=new Set(seen);
-    for(const task of tasks) {
-      const li=document.createElement('li');
-      if(task.complete)li.classList.add('engagement-done');
-      const row=document.createElement('div');row.className='engagement-row';
-      const title=document.createElement('strong');title.textContent=task.title;
-      const count=document.createElement('small');count.textContent=task.progress+'/'+task.target+(task.complete?' · COMPLETE':'');
-      row.append(title,count);li.appendChild(row);addMeter(li,task.progress,task.target);dailyList.appendChild(li);
-      const key=day+':'+task.id;
-      if(task.complete&&!nextSeen.has(key)) {
-        nextSeen.add(key);
-        AP.ui?.toast('Daily challenge complete: '+task.title,'success');
-      }
-    }
-    LS.setItem(scopeKey('daily-seen'),JSON.stringify(Array.from(nextSeen)));
-  }
-  function renderAchievements(records,totals) {
-    const stateKey=scopeKey('achievements');
-    const unlocked=new Set(parseList(LS.getItem(stateKey)));
-    const achievements=E.achievementProgress(records,totals);
-    const newUnlocks=[];
-    for(const item of achievements)if(item.complete&&!unlocked.has(item.id)){
-      unlocked.add(item.id);newUnlocks.push(item);
-    }
-    LS.setItem(stateKey,JSON.stringify(Array.from(unlocked)));
-    section.querySelector('#achievementCount').textContent=unlocked.size+' / '+E.ACHIEVEMENTS.length;
-    achievementList.replaceChildren();
-    for(const item of achievements) {
-      const done=unlocked.has(item.id);
-      const li=document.createElement('li');
-      if(done)li.classList.add('engagement-done');
-      const row=document.createElement('div');row.className='engagement-row';
-      const title=document.createElement('strong');title.textContent=(done?'✓ ':'')+item.title;
-      title.className=done?'engagement-unlocked':'engagement-locked';
-      const count=document.createElement('small');count.textContent=done?'UNLOCKED':item.progress+'/'+item.target;
-      row.append(title,count);li.appendChild(row);
-      const description=document.createElement('small');description.textContent=item.description;description.style.display='block';description.style.marginTop='5px';li.appendChild(description);
-      if(!done)addMeter(li,item.progress,item.target);
-      achievementList.appendChild(li);
-    }
-    for(const item of newUnlocks)AP.ui?.toast('Achievement unlocked: '+item.title,'goal');
+  const overview = section.querySelector('#checksOverview');
+  const sections = section.querySelector('#checksSections');
+  const groups = [
+    { id: 'race-results', title: 'Race results', color: '#71b1ff', background: '#1b3553' },
+    { id: 'vehicles', title: 'Cars and transmissions', color: '#e9b96a', background: '#40321e' },
+    { id: 'milestones', title: 'Race milestones', color: '#61d6a4', background: '#193b31' },
+    { id: 'other', title: 'Other checks', color: '#c19aff', background: '#35284b' },
+  ];
+  let refreshTimer = null;
+  function category(name) {
+    if (name.includes(': Finish the Race') || name.includes(': Top ') || name.includes(': 1st Place')) return 'race-results';
+    if (name.startsWith('Finish a Race with ') || name.includes(': Finish with ')) return 'vehicles';
+    if (/^(Overtake \d|Complete \d+ Laps|Finish \d+ Races?$)/.test(name)) return 'milestones';
+    return 'other';
   }
   function render() {
-    const data=recordStore();
-    renderDaily(data.records);
-    renderAchievements(data.records,data.totals);
+    if (!client.isConnected) {
+      overview.innerHTML = '<div class="checks-overview-row"><span>Connect to Archipelago</span><strong>—</strong></div>';
+      sections.innerHTML = '<div class="checks-empty">Location progress appears here after connecting.</div>';
+      return;
+    }
+    const checked = client.checked || new Set();
+    const missing = client.missing || new Set();
+    const records = [];
+    for (const id of checked) records.push({ id, checked: true, name: client.locationName(id) });
+    for (const id of missing) records.push({ id, checked: false, name: client.locationName(id) });
+    const all = Array.from(new Map(records.map(record => [Number(record.id), record])).values());
+    const done = all.filter(record => record.checked).length;
+    const percent = all.length ? Math.round(done * 100 / all.length) : 0;
+    overview.innerHTML = '<div class="checks-overview-row"><span>Completed locations</span><strong>' +
+      done + ' / ' + all.length + ' · ' + percent + '%</strong></div>' +
+      '<div class="checks-progress"><span style="width:' + percent + '%"></span></div>';
+    const wasOpen = new Set(Array.from(sections.querySelectorAll('details[open]')).map(node => node.dataset.section));
+    const byGroup = Object.fromEntries(groups.map(group => [group.id, []]));
+    for (const record of all) byGroup[category(record.name)].push(record);
+    sections.replaceChildren();
+    for (const group of groups) {
+      const list = byGroup[group.id].sort((a, b) => a.name.localeCompare(b.name));
+      if (!list.length) continue;
+      const complete = list.filter(record => record.checked).length;
+      const progress = Math.round(complete * 100 / list.length);
+      const details = document.createElement('details');
+      details.className = 'checks-section';
+      details.dataset.section = group.id;
+      details.style.setProperty('--section-color', group.color);
+      details.style.setProperty('--section-bg', group.background);
+      details.open = wasOpen.has(group.id) || (!wasOpen.size && group.id === 'race-results');
+      const summary = document.createElement('summary');
+      summary.innerHTML = '<span>' + group.title + '</span><span class="checks-mini"><span style="width:' +
+        progress + '%"></span></span><span class="checks-count">' + complete + '/' + list.length + '</span>';
+      details.appendChild(summary);
+      const ul = document.createElement('ul');
+      for (const record of list) {
+        const li = document.createElement('li');
+        if (record.checked) li.className = 'complete';
+        const marker = document.createElement('span');
+        marker.className = 'checks-state';
+        marker.textContent = record.checked ? '✓' : '○';
+        const label = document.createElement('span');
+        label.textContent = record.name;
+        li.append(marker, label);
+        ul.appendChild(li);
+      }
+      details.appendChild(ul);
+      sections.appendChild(details);
+    }
+    if (!all.length) sections.innerHTML = '<div class="checks-empty">No locations were returned for this slot.</div>';
   }
-  let timer=null;
   function schedule() {
-    if(timer)return;
-    timer=setTimeout(()=>{timer=null;render();},400);
+    if (refreshTimer) return;
+    refreshTimer = setTimeout(() => { refreshTimer = null; render(); }, 150);
   }
-  for(const event of ['connected','progress','items','retrieved'])client.on(event,schedule);
-  setInterval(render,30000);
+  for (const event of ['connected', 'disconnected', 'checked', 'items', 'progress', 'retrieved']) client.on(event, schedule);
   render();
 })();
