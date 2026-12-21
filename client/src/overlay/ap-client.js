@@ -340,7 +340,8 @@
         if (entryKey.startsWith('_history_')) {
           if (JSON.stringify(value) !== JSON.stringify(remote[entryKey])) delta[entryKey] = value;
         } else if (entryKey.startsWith('_device_') || entryKey.startsWith('_legacy_base_')) {
-          if ((Number(value) || 0) > (Number(remote[entryKey]) || 0)) delta[entryKey] = value;
+          if (!Object.prototype.hasOwnProperty.call(remote, entryKey)
+              || (Number(value) || 0) > (Number(remote[entryKey]) || 0)) delta[entryKey] = value;
         } else if (entryKey !== '_totals' && !Object.prototype.hasOwnProperty.call(remote, entryKey)) {
           delta[entryKey] = value;
         }
