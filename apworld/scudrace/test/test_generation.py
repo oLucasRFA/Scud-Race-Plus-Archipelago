@@ -149,6 +149,19 @@ class TestPodium(ScudRaceTestBase):
         self.assertTrue(rule(state))
 
 
+class TestPodiumTopFive(ScudRaceTestBase):
+    options = {"goal": "podium", "podium_required": 4, "podium_position": 5}
+
+    def test_top_five_locations_hold_podium_items(self) -> None:
+        for course, reverse in self.world.variants:
+            variant = variant_name(course, reverse)
+            location = self.multiworld.get_location(f"{variant}: Top 5", self.player)
+            self.assertEqual(location.item.name, "Podium")
+
+    def test_slot_data_exposes_custom_position(self) -> None:
+        self.assertEqual(self.world.fill_slot_data()["podium_position"], 5)
+
+
 class TestFinalBoss(ScudRaceTestBase):
     options = {"goal": "final_boss", "final_boss_wins_required": 8}
 
