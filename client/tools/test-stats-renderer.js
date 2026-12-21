@@ -37,7 +37,7 @@ client.getSharedProgress=()=>({
 });
 render();
 assert.match(elements.statsSummary.innerHTML,/50% win rate/);
-assert.match(elements.statsSummary.innerHTML,/average <b>2.0/);
+assert.match(elements.statsSummary.innerHTML,/average finish <b>2.0/);
 assert.match(elements.statsSummary.innerHTML,/Observed session duration/);
 assert.match(elements.statsSummary.innerHTML,/2\/4<\/b> locations checked/);
 assert.match(elements.raceHistory.innerHTML,/Expert Reverse/);
