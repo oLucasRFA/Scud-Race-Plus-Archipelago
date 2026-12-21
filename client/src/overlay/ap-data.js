@@ -83,7 +83,7 @@
     for (let n = 20; n <= 1000; n += 20) out.push(locOvertakes(n));
     for (let n = 10; n <= 500; n += 5) out.push(locLaps(n));
     for (const v of COURSES.concat(REVERSIBLE_COURSES.map(c => variantName(c, true)))) {
-      for (const rank of [20, 15, 10, 5]) out.push(locTop(v, rank));
+      for (const rank of [20, 15, 10, 5, 4, 2]) out.push(locTop(v, rank));
     }
     for (const n of [1, 3, 5, 7]) out.push(locRaces(n));
     for (let n = 10; n <= 100; n++) out.push(locRaces(n));
