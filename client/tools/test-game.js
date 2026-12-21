@@ -171,4 +171,18 @@ assert(podiumHint.ok, 'a Scud Coin hint should be available');
 assert(podiumHint.text.startsWith('Podium is '), 'Podium progression should be hinted first');
 console.log('ok 10: Podium goal items receive hint priority');
 
+// 11) Custom Top 5 podium goal checks accept a 4th-place result.
+resetRaceState(); holdAll();
+client.checked.clear();
+client.missing = new Set(ids.values());
+client.slotData = { courses: D.COURSES, variants: D.COURSES, goal: 'podium',
+  podium_position: 5, car_checks: 'off', transmission_checks: false,
+  reverse_mode: 'off', hidden_locked: false, transmission_randomized: false };
+const customPodium = game.reportRace({ variant: 'Medium', car: 'Porsche 911 GT2',
+  transmission: 'Automatic', position: 4, source: 'manual' });
+assert.equal(customPodium.error, undefined);
+assert(sentIds.includes(ids.get(D.locTop('Medium', 5))), '4th place checks Top 5');
+assert(sentIds.includes(ids.get(D.locTop3('Medium'))), 'Top 3 check remains available');
+console.log('ok 11: configurable Top 5 podium accepts 4th place');
+
 console.log('all game tests passed');
