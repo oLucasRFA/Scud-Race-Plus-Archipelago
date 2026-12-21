@@ -89,7 +89,9 @@ sample(21, 39, 0);
 sample(21, 0, 5);
 sample(23, 0, 6);
 sample(27, 0, 6);
-assert.deepEqual(checks.slice(before), [D.locTop3('Beginner (Day)'), D.locFirst('Beginner (Day)')]);
+assert.deepEqual(checks.slice(before), [D.locTop('Beginner (Day)', 20), D.locTop('Beginner (Day)', 15),
+  D.locTop('Beginner (Day)', 10), D.locTop('Beginner (Day)', 5), D.locTop('Beginner (Day)', 4),
+  D.locTop3('Beginner (Day)'), D.locTop('Beginner (Day)', 2), D.locFirst('Beginner (Day)')]);
 client.slotData.lap_checks = client.slotData.overtake_checks = true;
 game.held.delete(D.courseItem('Beginner (Day)'));
 sample(17, 38, 0);
