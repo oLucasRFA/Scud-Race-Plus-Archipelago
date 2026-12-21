@@ -285,8 +285,8 @@
 
     on_Retrieved(p) {
       const key = this.sharedProgressKeyValue;
-      if (!key || !p.keys || !Object.prototype.hasOwnProperty.call(p.keys, key)) return;
       this.emit('retrieved', p.keys || {});
+      if (!key || !p.keys || !Object.prototype.hasOwnProperty.call(p.keys, key)) return;
       const remote = p.keys[key] && typeof p.keys[key] === 'object' ? p.keys[key] : {};
       const local = this.sharedProgress || {};
       const merged = { ...remote, ...local };
