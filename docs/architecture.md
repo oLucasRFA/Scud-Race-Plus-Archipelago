@@ -77,6 +77,6 @@ each installation and sums the counters, while a migration baseline preserves
 totals written by earlier client versions.
 
 The client keeps outgoing location checks in a seed-and-slot-scoped queue until
-the server confirms them in `RoomUpdate` or the next `Connected) packet.
+the server confirms them in `RoomUpdate` or the next `Connected` packet.
 The in-race HUD and Stats tools subscribe to client events; they do not read
 memory independently.
