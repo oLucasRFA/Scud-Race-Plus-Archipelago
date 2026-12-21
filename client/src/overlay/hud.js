@@ -141,9 +141,6 @@
     byId('Goal').textContent = goal ? 'Goal: ' + goal.text + (next.length ? ' · Next ' + next.join(' / ') : '')
       : 'Connect to Archipelago for goal progress.';
   }
-  AP.client.on('progress',render);
-  AP.client.on('checked',render);
-  AP.client.on('items',render);
   AP.client.on('status',render);
   setInterval(render,250);
   render();
