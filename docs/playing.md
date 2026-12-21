@@ -31,6 +31,7 @@ to every name in its row. Your settings determine which items exist.
 | `Transmission: ` | Automatic, Manual. Each unlocks its corresponding gearbox. |
 | `Trophy Piece` | Counts toward Trophy Hunt. Multiple pieces can be placed across worlds. |
 | `Podium` | Goal-only progression item. Awarded when the configured Top N location is checked; one per distinct variant in the `podium` goal. |
+| `Paint Scheme: ` | Eight optional cosmetic GT paint unlocks. They are shuffled only when `paint_unlocks: true`; each item unlocks one named palette color in GT paint studio. |
 | `Scud Coin` | Pays for a progression hint. |
 | `Pit Crew Cheer`, `Checkered Flag Sticker` | Cosmetic filler with no gameplay effect. |
 
@@ -168,6 +169,7 @@ Scud Race Plus:
   lap_limit: 500                    # 5–500 laps
   scud_coin_percentage: 40          # 0–100 chance per filler slot
   coins_per_hint: 2                 # 1–5
+  paint_unlocks: false               # shuffle GT paint schemes as useful cosmetic items
   death_link: false
 ```
 
@@ -190,6 +192,13 @@ Scud Race Plus:
   above the limit gives no checks in that series.
 - **Coins.** The percentage applies independently to each remaining filler
   slot. Setting it to zero removes coin drops.
+- **Paint unlocks.** `paint_unlocks: true` adds up to eight useful cosmetic items
+  to the item pool. The option is off by default and does not change existing
+  seeds. If a very small seed has too few filler slots, the generator reduces
+  the number of paint items before reporting a progression-pool error.
+- **Saved presets.** Save custom YAML settings in the YAML tab, then load,
+  delete, export or import them as JSON. Presets are local to this computer;
+  they never change a generated or active seed.
 
 ## DeathLink
 
@@ -217,6 +226,37 @@ excluded. Reports are automatic. If a result is missing, check your connection,
 the race status and the messages in **Chat**.
 See the [RAM reference](memory-mapping.md) for offsets and the
 [build guide](building.md) for local tests.
+
+## Race HUD and statistics
+
+Open **F9 → Stats → Race overlay and alerts** and enable **Show race HUD**.
+The compact in-game panel displays the current course, mapped position and lap,
+race-local overtakes, goal progress and upcoming milestones. It can be hidden
+without disconnecting. Sound cues and quiet-mode preferences are local to the
+computer.
+
+The Stats tab includes synchronized race totals, recent results, win rate,
+best and average finishing position, and client-observed session durations.
+Duration is measured with the desktop client's wall clock. It is not the
+arcade's official race or lap timer. CSV and JSON export the available race
+history for analysis outside the client.
+
+**Multiworld standings** compare Scud Race slots in the same Archipelago team.
+Race records and cumulative milestone totals are synchronized through
+Archipelago DataStorage. Per-installation cumulative counters are merged so
+progress made on two computers can be added without overwriting either side.
+Each installation keeps its most recent 200 race records, and the Stats view
+shows up to 500 combined records.
+
+**Championship** uses the point values entered in the Stats tab, in order from
+P1 onward. Start, finish or reset a championship while connected. Its active
+state, starting time and point schedule are shared with the other Scud Race
+slots in the same seed and team. Standings are calculated from race records
+after the shared start time.
+
+The **Connection** tab also includes an exportable memory diagnostic report.
+It includes the map version, mapped offsets, feature availability and current
+connection context. It does not include the server password.
 
 ## Chat and commands
 
@@ -260,3 +300,10 @@ the game's body geometry with simplified wheels, lighting and materials.
 In-game paint affects matching rendered panels, so reflections, decals and
 some other instances of the same model can look different. Hidden vehicles,
 selection card images and other players' clients are unchanged.
+
+By default the paint colors are local cosmetic settings. If the generated
+player YAML enables `paint_unlocks`, the Archipelago inventory controls the
+palette: each `Paint Scheme` item unlocks one swatch. The custom color and HEX
+inputs become available after you receive at least one paint scheme. Factory
+paint remains available. The setting is off by default and is independent of
+all racing progression goals.
