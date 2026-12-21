@@ -216,32 +216,10 @@
     return { active: guards.size, hits };
   }
 
-  // ---- engine diagnostics -------------------------------------------------------
-  // WebControl block (engine-host.js CTL): word 8 = engine field counter, word 20 =
-  // link game phase (dayto_central_game_phase): bit 24 valid, byte 0 = game phase
-  // (link block byte 4), byte 1 = racing (block byte 211), byte 2 = block byte 19
-  // (0 in attract). Documented by the game's code for linked play; whether it is
-  // filled in single play is unknown — the Memory tab shows it so it can be checked.
-  function control() {
-    if (!E.memory || !E.control) return null;
-    return new Int32Array(E.memory.buffer, E.control, 32);
-  }
-
-  function phase() {
-    const ctl = control();
-    if (!ctl) return null;
-    const p = Atomics.load(ctl, 20) >>> 0;
-    return { raw: p, valid: !!(p & 0x1000000), phase: p & 255, racing: (p >>> 8) & 255, attractByte: (p >>> 16) & 255, field: Atomics.load(ctl, 8) >>> 0 };
-  }
 
   ScudAP.mem = {
     TYPE_SIZE,
     ready: () => !!E.memory && !!E.ram,
-    info() {
-      if (!E.memory) return { ready: false };
-      const r = E.ram ? region('ram') : null;
-      return { ready: true, ram: E.ram, ramSize: r ? r.size : 0, heapSize: E.memory.buffer.byteLength, env: E.env, racing: E.racing, racingEvents: E.racingEvents };
-    },
     read(base, off, type) { const r = region(base); checkRange(r, off, type); return readTyped(r.dv, r.start + off, type); },
     write(base, off, type, value) { const r = region(base); checkRange(r, off, type); writeTyped(r.dv, r.start + off, type, value); },
     peek(base, off, len = 64) {
@@ -256,6 +234,5 @@
     },
     scanReset() { scan = null; return true; },
     setGuards,
-    phase,
   };
 })();

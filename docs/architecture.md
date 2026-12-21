@@ -15,17 +15,16 @@
 │   │                 ready{memory, ram, control, input} · start{env} · link racing    │
 │   ├─ ap-data.js     item/location names (mirror of data.py)                          │
 │   ├─ ap-mem.js      reads/writes the engine's SharedArrayBuffer directly:            │
-│   │                 arcade RAM region, scanner, guards, ctl diagnostics              │
+│   │                 arcade RAM region, scanner, guards, guard monitoring              │
 │   ├─ ap-client.js   Archipelago protocol (WebSocket) ────────────────┐               │
 │   ├─ ap-game.js     rules, Reverse lock, locks, race detection, goals │               │
 │   ├─ stats-renderer.js statistics view rendering                      │               │
 │   ├─ ap-ui.js       F9 panel + notifications                          │               │
 │   ├─ hud.js         in-race HUD + alert preferences                     │               │
-│   ├─ stats-tools.js history export + multiworld championship             │               │
-│   ├─ engagement.js  daily challenges + local achievements               │               │
+│   ├─ stats-tools.js history export + player comparisons                 │               │
+│   ├─ engagement.js  grouped Archipelago check progress                   │               │
 │   ├─ themes.js      local Archipelago panel themes                      │               │
 │   ├─ preset-manager.js custom YAML presets                              │               │
-│   ├─ diagnostics.js memory-map report                                   │               │
 │   └─ settings-backup.js local settings import/export                    │               │
 │                                                                       │               │
 │  engine-worker.js + pthreads (the game, untouched) ── shared memory ──┤               │

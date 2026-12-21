@@ -136,7 +136,6 @@
   .card-heading > span { color: #8995a3; font-size: 8px; font-weight: 800; letter-spacing: .16em; }
   #connInfo, #capsInfo { color: #c1cad4; font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
   #connInfo b, #capsInfo b { color: #f0f3f6; }
-  #raceStatus { margin-top: 10px; padding: 9px 10px; color: #9da9b7; background: #0c1015; border: 1px solid #303944; border-radius: 3px; font-size: 10px; line-height: 1.55; }
   .muted { color: #929eac; font-size: 11px; }
   .ok { color: #56d695; } .bad { color: #ff6269; } .warn { color: #f1c05a; }
   ul.list { list-style: none; margin: 5px 0 13px; padding: 0; border: 1px solid #303944; border-radius: 3px; overflow: hidden; background: #10151b; }
@@ -303,7 +302,6 @@
       <div class="card-heading"><h4>Game integration</h4><span>SCUDRACEAP v${ScudAP.version || '?'}</span></div>
       <div id="capsInfo" class="muted">—</div>
     </section>
-    <div id="raceStatus" class="muted"></div>
   </div>
 
   <div class="tab" data-tab="items">
@@ -638,8 +636,7 @@
       Automatic race detection: ${yes(caps.autoRace)}<br>
       Session direction: <b>${rev === null ? 'not started' : rev ? 'Reverse' : 'Forward'}</b>
       · Reverse ${game.reverseAllowed() ? '<span class="ok">allowed</span>' : '<span class="warn">locked</span>'}<br>
-      <span class="muted">Addresses: ${esc(game.addressesSource)}${game.memoryError ? ` · <span class="bad">${esc(game.memoryError)}</span>` : ''}</span>`;
-    $('raceStatus').textContent = game.raceStatus();
+      <span class="muted">Automatic checks are handled by the game integration.</span>`;
   }
   setInterval(() => {
     if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();

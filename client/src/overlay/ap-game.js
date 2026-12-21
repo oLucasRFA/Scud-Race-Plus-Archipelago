@@ -409,10 +409,8 @@
   // ---------------------------------------------------------------------------
   // Scud Coins -> hints
   // ---------------------------------------------------------------------------
-  // The APWorld sends `hint_targets` in slot_data: where each of this player's
-  // progression items was placed. Each hint reveals one target that is still
-  // missing. Hints are shown locally (and optionally shared in chat); they do
-  // NOT spend the server's hint points.
+  // Scud Coins purchase official priority hints through the Archipelago server.
+  // The server stores them for the tracker and sends standard Hint messages.
   const HINT_PRIORITY = ['Course: ', 'Car: ', 'Transmission: ', 'Reverse', 'Hidden Vehicle: '];
 
   function hintPriority(itemName) {
@@ -429,7 +427,7 @@
 
   const loadJson = (key, def) => { try { return JSON.parse(LS.getItem(key)) ?? def; } catch (_) { return def; } };
 
-  /** Hints already bought in this seed/slot: [{item, player, location, text}]. */
+  /** Server-confirmed global hints registered for this seed and slot. */
   game.coinHints = () => {
     const local = loadJson(client.saveKey('coinHints'), []);
     const shared = Object.entries(client.sharedProgress || {})
@@ -849,44 +847,6 @@
     const pos = last - Number(game.addresses.positionBase) + 1;
     game.reportRace({ variant: race.variant, car: race.car, transmission: race.transmission, position: pos, source: 'auto' });
   }
-
-  // Diagnostics for the Connection tab. Only locations present in this slot can be sent.
-  game.raceStatus = function () {
-    const map = game.addresses;
-    if (!map) return 'Waiting for RAM map';
-    const prefix = `Map v${map.version || '?'} · `;
-    if (!client.isConnected) return prefix + 'Connect to Archipelago to send checks';
-    if (!mem.ready()) return prefix + 'Waiting for game RAM';
-    if (!game.capabilities().autoRace) return prefix + 'Incomplete RAM map. Restore the bundled addresses.json.';
-    const race = game.race;
-    if (race && !race.valid) return prefix + 'Checks blocked: ' + race.blocked;
-    if (!race && client.inventoryReady === false) return prefix + 'Waiting for inventory';
-    const state = race ? `${race.variant} · ${race.car} · ${race.finishedSeen ? 'Finish' : 'Racing'}`
-      : game.live.selecting ? 'Selecting' : 'Waiting for race';
-    function progress(enabled, mapped, makeName, max, count) {
-      if (enabled === false) return 'off in slot';
-      if (!mapped) return 'unmapped';
-      const kind = Object.keys(series).find(key => series[key][1] === makeName);
-      const steps = cumulative() ? milestones(kind) : Array.from({ length: max }, (_, i) => i + 1);
-      const ids = steps.map(n => client.locationId(makeName(n)));
-      const present = ids.filter(id => id !== undefined && (client.missing.has(id) || client.checked.has(id)));
-      if (!present.length) return 'absent from slot';
-      if (cumulative()) {
-        const next = steps.find(n => n > totals[kind]);
-        return `${totals[kind]} total · ${next ? 'next at ' + next : 'complete'}`;
-      }
-      const confirmed = present.filter(id => client.checked.has(id)).length;
-      const pendingSet = client.readPendingChecks ? client.readPendingChecks() : new Set();
-      const pending = present.filter(id => pendingSet.has(id)).length;
-      return `${count || 0} this race, ${confirmed}/${present.length} confirmed, ${pending} pending`;
-    }
-    const passes = (field('currentPosition') && Object.keys(map.positionValues).length)
-      || (field('overtakeCounter') && Object.keys(map.overtakeValues).length);
-    const laps = field('currentLap') && Object.keys(map.lapValues).length;
-    return prefix + state + ' · Passes: ' + progress(sd().overtake_checks, passes, D.locOvertakes, 7, race?.overtakes)
-      + ' · Laps: ' + progress(sd().lap_checks, laps, D.locLaps, 5, race?.completedLaps)
-      + (milestones('races').length ? ' · Finishes: ' + progress(true, true, D.locRaces, 0) : '');
-  };
 
   function syncSharedMilestones(meta = {}) {
     if (!client.isConnected || !cumulative() || !client.getSharedProgress) return;
