@@ -162,6 +162,36 @@ class TestPodiumTopFive(ScudRaceTestBase):
         self.assertEqual(self.world.fill_slot_data()["podium_position"], 5)
 
 
+class TestPodiumTopOne(ScudRaceTestBase):
+    options = {"goal": "podium", "podium_required": 3, "podium_position": 1}
+
+    def test_first_place_locations_hold_podium_items(self) -> None:
+        for course, reverse in self.world.variants:
+            variant = variant_name(course, reverse)
+            location = self.multiworld.get_location(f"{variant}: 1st Place", self.player)
+            self.assertEqual(location.item.name, "Podium")
+
+
+class TestPodiumTopTwo(ScudRaceTestBase):
+    options = {"goal": "podium", "podium_required": 3, "podium_position": 2}
+
+    def test_top_two_locations_hold_podium_items(self) -> None:
+        for course, reverse in self.world.variants:
+            variant = variant_name(course, reverse)
+            location = self.multiworld.get_location(f"{variant}: Top 2", self.player)
+            self.assertEqual(location.item.name, "Podium")
+
+
+class TestPodiumTopFour(ScudRaceTestBase):
+    options = {"goal": "podium", "podium_required": 3, "podium_position": 4}
+
+    def test_top_four_locations_hold_podium_items(self) -> None:
+        for course, reverse in self.world.variants:
+            variant = variant_name(course, reverse)
+            location = self.multiworld.get_location(f"{variant}: Top 4", self.player)
+            self.assertEqual(location.item.name, "Podium")
+
+
 class TestFinalBoss(ScudRaceTestBase):
     options = {"goal": "final_boss", "final_boss_wins_required": 8}
 
