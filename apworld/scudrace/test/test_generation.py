@@ -5,7 +5,7 @@
 from BaseClasses import CollectionState
 
 from . import ScudRaceTestBase
-from ..data import GT_CARS, HIDDEN_VEHICLES, TRANSMISSIONS, car_item, transmission_item
+from ..data import GT_CARS, HIDDEN_VEHICLES, TRANSMISSIONS, car_item, transmission_item, variant_name
 
 
 class TestDefault(ScudRaceTestBase):
@@ -128,7 +128,8 @@ class TestPodium(ScudRaceTestBase):
     options = {"goal": "podium", "podium_required": 5}
 
     def test_top3_locations_hold_podium_events(self) -> None:
-        for variant in self.world.variants:
+        for course, reverse in self.world.variants:
+            variant = variant_name(course, reverse)
             location = self.multiworld.get_location(f"{variant}: Top 3", self.player)
             self.assertIsNotNone(location.item)
             self.assertEqual(location.item.name, "Podium")
