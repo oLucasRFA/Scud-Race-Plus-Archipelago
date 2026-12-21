@@ -9,7 +9,7 @@
   const section=document.createElement('section');
   section.className='info-card';
   section.innerHTML='<div class="card-heading"><h4>Settings backup</h4><span>LOCAL CONFIGURATION</span></div>' +
-    '<p class="muted">Export or restore interface preferences, DSU settings, GT paint colors, custom YAML presets and your memory map.</p>' +
+    '<p class="muted">Export or restore interface preferences, panel size, HUD layout and colors, DSU settings, GT paint colors, custom YAML presets and the game memory map.</p>' +
     '<div class="row"><button class="btn sec" id="backupExport" type="button">Export backup</button>' +
     '<button class="btn sec" id="backupImport" type="button">Import backup</button>' +
     '<input id="backupFile" type="file" accept="application/json,.json" hidden></div>' +
@@ -20,8 +20,9 @@
   const allowedKeys=new Set([
     'scudap.notify.races','scudap.notify.items','scudap.notify.goals',
     'scudap.notify.sound','scudap.notify.quiet',
-    'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity','scudap.ui.theme',
-    'scudap.motion.v1','scudap.customPresets.v1','scudap.addressProfiles.v1',
+    'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
+    'scudap.hud.widgets','scudap.hud.checkCount','scudap.hud.colors','scudap.panel.size','scudap.ui.theme',
+    'scudap.motion.v1','scudap.customPresets.v1',
     'scudap.paint.0','scudap.paint.1','scudap.paint.2','scudap.paint.3',
   ]);
   const $=id=>section.querySelector('#backup'+id);
@@ -65,9 +66,23 @@
         const doc=JSON.parse(raw);
         if(!doc||typeof doc!=='object'||Array.isArray(doc))throw new Error('Invalid custom presets backup.');
       }
-      if(key==='scudap.addressProfiles.v1'){
-        result[key]=JSON.stringify(AP.game.validateAddressProfiles(JSON.parse(raw)));
-        continue;
+      if(key==='scudap.hud.widgets'){
+        const widgets=JSON.parse(raw);
+        const valid=new Set(['course','car','transmission','position','lap','overtakes','goal','checks']);
+        if(!Array.isArray(widgets)||widgets.length>valid.size||widgets.some((id,index)=>!valid.has(id)||widgets.indexOf(id)!==index))
+          throw new Error('Invalid HUD widget layout.');
+      }
+      if(key==='scudap.hud.checkCount'&&(!Number.isInteger(Number(raw))||Number(raw)<1||Number(raw)>5))
+        throw new Error('Invalid HUD check count.');
+      if(key==='scudap.hud.colors'){
+        const colors=JSON.parse(raw);
+        if(!colors||!['scud','custom'].includes(colors.mode)||!/^#[0-9a-f]{6}$/i.test(colors.primary||'')
+          ||!/^#[0-9a-f]{6}$/i.test(colors.accent||'')) throw new Error('Invalid HUD color settings.');
+      }
+      if(key==='scudap.panel.size'){
+        const size=JSON.parse(raw);
+        if(!size||!Number.isFinite(size.width)||!Number.isFinite(size.height)||size.width<260||size.width>1600
+          ||size.height<280||size.height>1200) throw new Error('Invalid overlay panel size.');
       }
       result[key]=raw;
     }
@@ -88,12 +103,12 @@
     AP.refreshPresets?.();
     AP.refreshGarage?.();
     AP.refreshTheme?.();
-    AP.refreshDiagnostics?.();
     for(const name of ['Races','Items','Goals']){
       const input=root.querySelector('#notify'+name);
       if(input)input.checked=localStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
     }
-    for(const id of ['hudEnabled','hudSound','hudQuiet','hudPosition','hudSize','hudOpacity']){
+    for(const id of ['hudEnabled','hudSound','hudQuiet','hudPosition','hudSize','hudOpacity',
+      'hudColorScheme','hudPrimaryColor','hudAccentColor','hudCheckCount','hudEditLayout']){
       const input=root.querySelector('#'+id);
       if(input){input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
     }
@@ -116,9 +131,6 @@
         await AP.game.saveAddresses();
       }
       for(const [key,value] of Object.entries(preferences))localStorage.setItem(key,value);
-      if(preferences['scudap.addressProfiles.v1']) {
-        await AP.game.importAddressProfiles(JSON.parse(preferences['scudap.addressProfiles.v1']));
-      }
       refreshVisibleControls();
       status('Settings restored. Restart the client to apply any saved controller configuration.');
     }catch(error){status('Import failed: '+error.message,true);}

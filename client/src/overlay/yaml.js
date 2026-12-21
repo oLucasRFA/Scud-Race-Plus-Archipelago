@@ -12,7 +12,7 @@ window.ScudAP.serializeYaml = (slot, values) => {
     if (value === undefined || value === null) continue;
     lines.push('  ' + name + ': ' + JSON.stringify(value));
   }
-  return lines.join('\\n') + '\\n';
+  return lines.join('\n') + '\n';
 };
 window.ScudAP.mountYaml = form => {
   const groups = {

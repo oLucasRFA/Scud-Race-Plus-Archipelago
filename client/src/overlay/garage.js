@@ -10,10 +10,11 @@
   const cars = [
     ['Porsche 911 GT2', '#ffd330', 1.05, 1.30, [[1230,1059512320,2833246157],[942,1028521984,3559811661],[486,3205177344,713786093]]],
     ['Dodge Viper GTS-R', '#346ddd', 1.20, 1.24, [[966,1059840000,2814099821],[387,3206717440,2819548687],[354,1027735552,3213822781]]],
-    ['Ferrari F40', '#ef3426', 1.15, 1.42, [[1227,1061003264,1613052207],[420,3209297920,559688309],[696,3201646592,3240266597]]],
+    ['Ferrari F40', '#ffd62f', 1.15, 1.42, [[1227,1061003264,1613052207],[420,3209297920,559688309],[696,3201646592,3240266597]]],
     ['McLaren F1 GTR', '#ff831a', 1.13, 1.61, [[1260,3197386752,952124117],[1041,3184197632,3290767655],[714,1053687808,3493372957]]],
   ];
   const byX = new Map(), models = cars.map(() => new Map());
+  const primaryBodyColors = cars.map(() => null);
   cars.forEach((car, id) => car[4].forEach(([size, x, hash], section) =>
     byX.set(x, {size, hash, id, section})));
   const key = id => 'scudap.paint.' + id;
@@ -26,15 +27,31 @@
       (rgb === 0xffffff || rgb === 0x444444 || rgb === 0xcccccc || rgb === 0xfba || rgb === 0x80ff ||
        rgb === 0xb2b2b2 || rgb === 0x666666 || rgb === 0x545454 || rgb === 0x333333);
   }
+  function findPrimaryBodyColor(id) {
+    const frequencies = new Map();
+    for (const section of models[id].values()) {
+      for (let i = 0; i < section.length; i += 24) {
+        if (!body(section, i)) continue;
+        const color = section[i + 14] >>> 0;
+        frequencies.set(color, (frequencies.get(color) || 0) + 1);
+      }
+    }
+    let primary = null, highest = 0;
+    for (const [color, count] of frequencies) {
+      if (count > highest) { primary = color; highest = count; }
+    }
+    return primary;
+  }
   function paint(part) {
     const locked = typeof randomizedPaints === 'function' && randomizedPaints()
       && typeof canUseCustomColor === 'function' && !canUseCustomColor();
     const hex = locked ? null : localStorage.getItem(key(part.id));
+    const primary = primaryBodyColors[part.id];
     const data = part.original.slice();
-    if (valid(hex)) {
+    if (valid(hex) && primary !== null) {
       const color = parseInt(hex.slice(1),16);
       for (let i = 0; i < data.length; i += 24) {
-        if (!body(data,i)) continue;
+        if (!body(data,i) || (data[i+14] >>> 0) !== primary) continue;
         data[i+14] = ((color & 255) << 16) | (color & 0xff00) | (color >>> 16);
         data[i+17] |= 0x80000000;
       }
@@ -69,7 +86,10 @@
       if (localStorage.getItem(key(id))) paint(part);
       if (!models[id].has(section)) {
         models[id].set(section, original);
-        if (models[id].size === 3 && id === selected()) refresh();
+        if (models[id].size === 3) {
+          primaryBodyColors[id] = findPrimaryBodyColor(id);
+          if (id === selected()) refresh();
+        }
       }
       v += size-3;
     }
