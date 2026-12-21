@@ -82,9 +82,11 @@ let mainWindow = null;
 // ----------------------------------------------------------------------------
 /** Resolves a URL path inside a base folder, blocking "../" traversal. */
 function safeJoin(baseDir, urlPath) {
-  const decoded = decodeURIComponent(urlPath);
-  const full = path.normalize(path.join(baseDir, decoded));
-  if (full !== baseDir && !full.startsWith(baseDir + path.sep)) return null;
+  let decoded;
+  try { decoded = decodeURIComponent(urlPath); } catch (_) { return null; }
+  const base = path.resolve(baseDir);
+  const full = path.resolve(base, '.' + path.sep + decoded);
+  if (full !== base && !full.startsWith(base + path.sep)) return null;
   return full;
 }
 
@@ -163,6 +165,30 @@ function serveFile(req, res, filePath) {
   });
 }
 
+/** Validate the editable memory map before it can affect live RAM access. */
+function validateAddressDocument(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected a JSON object.');
+  if (!Number.isInteger(value.version) || value.version < 1 || value.version > 100) throw new Error('Invalid map version.');
+  if (typeof value.gameRef !== 'string' || !/^[a-f0-9]{7,40}$/i.test(value.gameRef)) throw new Error('Invalid gameRef.');
+  if (!value.fields || typeof value.fields !== 'object' || Array.isArray(value.fields)) throw new Error('Missing fields object.');
+  const types = new Set(['u8','u16','u16be','u16le','u32','u32be','u32le','i8','i16','i16be','i16le','i32','i32be','i32le','f32','f32be','f32le']);
+  for (const [name, field] of Object.entries(value.fields)) {
+    if (field === null) continue;
+    if (!field || typeof field !== 'object' || !['ram','heap'].includes(field.base)
+        || !Number.isSafeInteger(field.offset) || field.offset < 0 || !types.has(field.type)) {
+      throw new Error(`Invalid memory field: ${name}`);
+    }
+    if (field.activeValues !== undefined && (!Array.isArray(field.activeValues)
+        || !field.activeValues.every(Number.isFinite))) throw new Error(`Invalid activeValues: ${name}`);
+  }
+  for (const key of ['courseValues','carValues','transmissionValues','positionValues','overtakeValues','lapValues']) {
+    if (value[key] !== undefined && (!value[key] || typeof value[key] !== 'object' || Array.isArray(value[key])
+        || !Object.values(value[key]).every(v => typeof v === 'string'))) throw new Error(`Invalid ${key} map.`);
+  }
+  if (value.positionBase !== undefined && !Number.isFinite(value.positionBase)) throw new Error('Invalid positionBase.');
+  return value;
+}
+
 /** /ap-user/ routes: read/write the user's addresses.json. */
 function handleUserRoute(req, res, rel) {
   if (rel !== 'addresses.json') return send(res, 404, 'Not found');
@@ -181,18 +207,29 @@ function handleUserRoute(req, res, rel) {
       return send(res, 403, 'Forbidden');
     }
     let body = '';
+    let tooLarge = false;
     req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 1_000_000) req.destroy(); // 1 MB limit
+      if (tooLarge) return;
+      body += chunk.toString('utf8');
+      if (Buffer.byteLength(body, 'utf8') > 1_000_000) {
+        tooLarge = true;
+        send(res, 413, 'Address map exceeds the 1 MB limit.');
+        req.destroy();
+      }
     });
     req.on('end', () => {
+      if (tooLarge) return;
+      let temporary = null;
       try {
-        JSON.parse(body); // validate
+        validateAddressDocument(JSON.parse(body));
         fs.mkdirSync(USER_DIR, { recursive: true });
-        fs.writeFileSync(file, body, 'utf8');
+        temporary = file + '.tmp-' + process.pid + '-' + Date.now();
+        fs.writeFileSync(temporary, body, { encoding: 'utf8', flag: 'wx' });
+        fs.renameSync(temporary, file); // atomic replacement on the same volume
         send(res, 200, 'ok');
       } catch (e) {
-        send(res, 400, `Invalid JSON: ${e.message}`);
+        if (temporary) { try { fs.unlinkSync(temporary); } catch (_) { /* already moved */ } }
+        send(res, 400, `Invalid address map: ${e.message}`);
       }
     });
     return undefined;
