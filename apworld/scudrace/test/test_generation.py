@@ -238,3 +238,28 @@ class TestCustomProgress(ScudRaceTestBase):
         self.assertNotIn("Overtake 20 Cars", names)
         self.assertIn("Complete 30 Laps", names)
         self.assertNotIn("Complete 5 Laps", names)
+
+class TestPaintUnlocks(ScudRaceTestBase):
+    options = {"paint_unlocks": True}
+
+    def test_paint_schemes_are_optional_useful_items(self) -> None:
+        from ..data import PAINT_SCHEMES, paint_item
+
+        pool = {item.name: item for item in self.multiworld.itempool if item.player == self.player}
+        for scheme in PAINT_SCHEMES:
+            name = paint_item(scheme)
+            self.assertIn(name, pool)
+            self.assertIn(ItemClassification.useful, pool[name].classification)
+        slot_data = self.world.fill_slot_data()
+        self.assertTrue(slot_data["paint_unlocks"])
+        self.assertEqual(slot_data["paint_schemes"], PAINT_SCHEMES)
+
+
+class TestPaintUnlocksOff(ScudRaceTestBase):
+    def test_paint_schemes_do_not_change_default_item_pool(self) -> None:
+        from ..data import PAINT_SCHEMES, paint_item
+
+        pool = {item.name for item in self.multiworld.itempool if item.player == self.player}
+        self.assertFalse(any(paint_item(scheme) in pool for scheme in PAINT_SCHEMES))
+        self.assertFalse(self.world.fill_slot_data()["paint_unlocks"])
+
