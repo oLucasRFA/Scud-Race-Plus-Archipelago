@@ -106,8 +106,14 @@ jobs:
             Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
-            Create a player file under F9 → YAML and generate a new seed for Finish Races checks.
-            See the guide for DSU motion steering and the experimental GT paint studio.
+            Create a player file under F9 → YAML and generate a new seed for the latest checks and goal logic.
+
+            Changes in v1.1.1:
+            - Fixed the Podium goal: it now requires Top 3 checks on the configured number of distinct course variants.
+            - Added internal Podium event items so Archipelago server completion matches the client's checked locations.
+            - Updated the player guide and YAML reference to explain that podium_required counts distinct variants, not finishing position.
+
+            See the guide for all goals, checks, YAML settings, DSU motion steering and the experimental GT paint studio.
 
             Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
             [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)

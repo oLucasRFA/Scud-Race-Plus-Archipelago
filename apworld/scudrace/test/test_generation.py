@@ -2,6 +2,8 @@
 
     python -m pytest worlds/scudrace/test
 """
+from BaseClasses import CollectionState
+
 from . import ScudRaceTestBase
 from ..data import GT_CARS, HIDDEN_VEHICLES, TRANSMISSIONS, car_item, transmission_item
 
@@ -123,7 +125,26 @@ class TestGrandSlam(ScudRaceTestBase):
 
 
 class TestPodium(ScudRaceTestBase):
-    options = {"goal": "podium", "podium_required": 9}
+    options = {"goal": "podium", "podium_required": 5}
+
+    def test_top3_locations_hold_podium_events(self) -> None:
+        for variant in self.world.variants:
+            location = self.multiworld.get_location(f"{variant}: Top 3", self.player)
+            self.assertIsNotNone(location.item)
+            self.assertEqual(location.item.name, "Podium")
+            self.assertIsNone(location.item.code)
+        pool_names = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        self.assertNotIn("Podium", pool_names)
+
+    def test_goal_requires_distinct_podium_events(self) -> None:
+        state = CollectionState(self.multiworld)
+        rule = self.world._goal_rule()
+        self.assertFalse(rule(state))
+        for _ in range(4):
+            state.collect(self.world.create_item("Podium"), True)
+        self.assertFalse(rule(state))
+        state.collect(self.world.create_item("Podium"), True)
+        self.assertTrue(rule(state))
 
 
 class TestFinalBoss(ScudRaceTestBase):

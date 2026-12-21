@@ -29,6 +29,14 @@ overtake rivals and finish races to send items across games.
 5. Check progress under **Connection** and spend Scud Coins under **Items**.
    Enable **DeathLink** if you want to share timeouts with other players.
 
+## New in 1.1.1
+
+- **Podium goal fix:** `podium_required` now counts actual Top 3 results on
+  distinct course variants. The server awards one internal Podium event for
+  each checked Top 3 location, so unlocking courses or repeating a podium on
+  the same variant cannot complete the goal. Generate a new seed with the
+  updated APWorld.
+
 ## New in 1.1.0
 
 - **Finish Races** rewards repeated finishes on any eligible course. Generate a

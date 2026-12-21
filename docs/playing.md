@@ -98,9 +98,15 @@ you meet its condition. Repeat wins on one variant count once.
 | `win_count` | Win the requested number of distinct variants. Both directions count separately. |
 | `trophy_hunt` | Receive the required percentage of Trophy Pieces. Ten pieces at 70% require seven. The generator lowers the total to fit available filler slots. |
 | `grand_slam` | Win every enabled variant, including all enabled reverse races. |
-| `podium` | Finish third or better on the requested number of distinct variants. |
+| `podium` | Finish in the Top 3 (1st, 2nd or 3rd) on the requested number of distinct course variants. Each variant counts once, regardless of repeat podiums. |
 | `final_boss` | Win the required number of other variants, then win Expert Reverse with Manual. Use forward Expert if Reverse is off. An early victory must be repeated after qualifying. |
 | `check_percentage` | Complete the specified fraction of your own enabled checks. At 70% of 246 you need 173. |
+
+For `podium`, `podium_required` is the number of distinct variants that must
+have a Top 3 result. It is not the finishing position: setting it to `5`
+requires five different variants with a 1st, 2nd or 3rd place finish. Finishing
+4th or 5th does not count, and repeating a podium on the same variant does not
+add progress. The Top 3 location must be checked by the client.
 
 Percentages round up. Win, podium and prerequisite counts are capped at the
 number of eligible variants. Final Boss still requires driving Manual when
@@ -126,7 +132,7 @@ Scud Race Plus:
   wins_required: 4                  # 1–9, win_count
   trophy_pieces_total: 10           # 1–50, trophy_hunt
   trophy_pieces_percentage: 70      # 1–100, trophy_hunt
-  podium_required: 5                # 1–9, podium
+  podium_required: 5                # 1–9 distinct variants with a Top 3 finish
   final_boss_wins_required: 3       # 0–8 other wins
   check_percentage_required: 70    # 10–100, check_percentage
   reverse_mode: single_item         # "off", single_item, per_course

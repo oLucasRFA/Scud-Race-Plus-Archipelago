@@ -26,7 +26,7 @@ from .data import (
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "1.1.0"
+WORLD_VERSION = "1.1.1"
 
 Rule = Callable[[CollectionState], bool]
 
@@ -157,7 +157,9 @@ class ScudRaceWorld(World):
         return ItemClassification.useful
 
     def create_item(self, name: str) -> ScudRaceItem:
-        if name == VICTORY_ITEM:
+        if name in (VICTORY_ITEM, "Podium"):
+            # Podium is an event item placed on each variant's Top 3 location.
+            # The server evaluates the goal from checked locations.
             return ScudRaceItem(name, ItemClassification.progression, None, self.player)
         if name == TROPHY_PIECE:
             # Skip progression balancing: pieces are numerous and only needed for the goal.
@@ -304,6 +306,10 @@ class ScudRaceWorld(World):
             self._add_location(region, loc_finish(vname))
             for rank in (20, 15, 10, 5, 3):
                 self._add_location(region, loc_top(vname, rank))
+                if rank == 3 and self.options.goal.value == self.options.goal.option_podium:
+                    # One event per variant: repeat podiums cannot satisfy the goal.
+                    self.multiworld.get_location(loc_top(vname, 3), self.player).place_locked_item(
+                        self.create_item("Podium"))
             self._add_location(region, loc_first(vname))
 
             if per_course_and_car:
@@ -376,7 +382,7 @@ class ScudRaceWorld(World):
 
         if goal.value == goal.option_podium:
             needed = self.options.podium_required.value
-            return lambda state: self._count_drivable(state, variants) >= needed
+            return lambda state: state.has("Podium", self.player, needed)
 
         if goal.value == goal.option_final_boss:
             final = self.final_variant
