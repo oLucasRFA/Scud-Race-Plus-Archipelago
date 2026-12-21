@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   test:
@@ -35,12 +35,17 @@ jobs:
         working-directory: client
         run: npm install --no-audit --no-fund
 
-      - name: Export generated dependency lock for repository pinning
-        uses: actions/upload-artifact@v6
-        with:
-          name: client-package-lock
-          path: client/package-lock.json
-          if-no-files-found: error
+      - name: Commit dependency lockfile on the implementation branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/1.3.0-1.5.0-roadmap'
+        working-directory: client
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(client): lock desktop dependencies"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
       - name: Client - download the game, syntax check and tests
         working-directory: client
