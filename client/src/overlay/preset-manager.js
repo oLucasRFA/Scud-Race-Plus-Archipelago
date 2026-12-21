@@ -31,6 +31,7 @@
     for(const name of Object.keys(all).sort((a,b)=>a.localeCompare(b)))$('Select').add(new Option(name,name));
     if(all[selected])$('Select').value=selected;
   }
+  window.ScudAP.refreshPresets=refresh;
   function capture(){
     const result={};
     for(const field of form.querySelectorAll('[name]')){
@@ -41,11 +42,35 @@
     }
     return result;
   }
-  function apply(values){
+  function validatePreset(values){
+    if(!values||typeof values!=='object'||Array.isArray(values))throw new Error('Preset must contain a settings object.');
+    const clean={};
     for(const [name,value] of Object.entries(values)){
       const field=form.elements.namedItem(name);
-      if(!field||field.type==='submit'||field.type==='file')continue;
-      if(field.type==='checkbox')field.checked=!!value;
+      if(!field||name==='player'||name==='preset'||field.type==='submit'||field.type==='file')continue;
+      if(field.type==='checkbox'){
+        if(typeof value!=='boolean')throw new Error('Invalid toggle value: '+name);
+        clean[name]=value;
+      }else if(field.type==='number'){
+        if(typeof value!=='number'||!Number.isFinite(value))throw new Error('Invalid numeric value: '+name);
+        const min=field.min===''?-Infinity:Number(field.min),max=field.max===''?Infinity:Number(field.max);
+        const step=field.step&&field.step!=='any'?Number(field.step):0;
+        if(value<min||value>max||(step>0&&Math.abs((value-min)%step)>1e-8&&Math.abs((value-min)%step-step)>1e-8))
+          throw new Error('Value outside the allowed range: '+name);
+        clean[name]=value;
+      }else if(field.tagName==='SELECT'){
+        if(typeof value!=='string'||!Array.from(field.options).some(option=>option.value===value))
+          throw new Error('Invalid selection: '+name);
+        clean[name]=value;
+      }
+    }
+    return clean;
+  }
+  function apply(values){
+    const clean=validatePreset(values);
+    for(const [name,value] of Object.entries(clean)){
+      const field=form.elements.namedItem(name);
+      if(field.type==='checkbox')field.checked=value;
       else field.value=String(value);
       field.dispatchEvent(new Event('change',{bubbles:true}));
     }
@@ -83,11 +108,7 @@
       const all=readAll();
       for(const [name,values] of Object.entries(incoming)){
         if(typeof name!=='string'||!name.trim()||name.length>40||!values||typeof values!=='object'||Array.isArray(values))continue;
-        const clean={};
-        for(const [key,value] of Object.entries(values)){
-          if(!/^[a-z_]+$/.test(key)||!['string','number','boolean'].includes(typeof value))continue;
-          clean[key]=value;
-        }
+        const clean=validatePreset(values);
         if(Object.keys(clean).length)all[name]=clean;
       }
       if(Object.keys(all).length>30)throw new Error('Import would exceed the 30-preset limit.');
