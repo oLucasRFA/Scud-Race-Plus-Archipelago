@@ -52,7 +52,7 @@ client.on_ReceivedItems({ index: 0, items: inventory.map((_, i) => ({ item: i + 
 sample(21, 39, 0);
 sample(21, 37, 0);
 assert.deepEqual(checks, [D.locOvertakes(1), D.locOvertakes(2)], 'passes sent before time up');
-assert.match(game.raceStatus(), /Racing .*Passes: 2 this race, 2\/7 checked/);
+assert.match(game.raceStatus(), /Racing .*Passes: 2 this race, 0\/7 confirmed, 2 pending/);
 sample(21, 39, 0);
 sample(26, 0, 0); // time up, ignore stale/reset rank
 sample(27, 0, 0);
