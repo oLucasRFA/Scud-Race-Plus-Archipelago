@@ -111,13 +111,19 @@ class TestTrophyHunt(ScudRaceTestBase):
 
 
 class TestTrophyHuntClamped(ScudRaceTestBase):
-    options = {"goal": "trophy_hunt", "trophy_pieces_total": 50,
+    options = {"goal": "trophy_hunt", "trophy_pieces_total": 50, "paint_unlocks": True,
                "reverse_mode": "off", "car_checks": "off", "include_super_beginner": False,
                "overtake_checks": False, "lap_checks": False, "finish_race_checks": False}
 
     def test_total_lowered(self) -> None:
         self.assertLess(self.world.trophy_total, 50)
         self.assertGreaterEqual(self.world.trophy_total, 1)
+        pieces = [item for item in self.multiworld.itempool
+                  if item.player == self.player and item.name == "Trophy Piece"]
+        paints = [item for item in self.multiworld.itempool
+                  if item.player == self.player and item.name.startswith("Paint Scheme: ")]
+        self.assertGreaterEqual(len(pieces), 1, "optional paints must not consume the last Trophy Hunt slot")
+        self.assertLessEqual(len(paints), 8)
 
 
 class TestGrandSlam(ScudRaceTestBase):
