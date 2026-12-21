@@ -910,14 +910,15 @@
     for (const kind of Object.keys(series)) {
       totals[kind] = Math.max(totals[kind], Number(shared[kind]) || 0);
       const makeName = series[kind][1];
-      const ids = milestones(kind).filter(n => n <= totals[kind])
-        .map(n => client.locationId(makeName(n)))
-        .filter(id => id !== undefined && client.missing.has(id));
-      const sent = client.sendChecks(ids);
+      const pending = client.readPendingChecks ? client.readPendingChecks() : new Set();
+      const names = milestones(kind).filter(n => n <= totals[kind]).map(makeName)
+        .filter(name => {
+          const id = client.locationId(name);
+          return id !== undefined && client.missing.has(id) && !pending.has(id);
+        });
+      const sent = client.sendChecks(names.map(name => client.locationId(name)));
       if (sent) {
-        const names = milestones(kind).filter(n => n <= totals[kind])
-          .map(n => makeName(n)).filter(name => client.pendingChecks?.has(client.locationId(name)));
-        const message = 'Progress synchronized from another computer: ' + names.join(' · ');
+        const message = 'Progress synchronized from another computer: ' + names.slice(0, sent).join(' · ');
         log(message);
         notify(message, 'success');
       }
