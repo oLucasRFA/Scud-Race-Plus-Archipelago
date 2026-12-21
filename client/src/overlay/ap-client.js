@@ -233,6 +233,7 @@
       this.slotInfo = p.slot_info || {};
       this.slotData = p.slot_data || {};
       this.sharedProgress = {};
+      this.sharedProgressLoaded = false;
       try { this.sharedProgress = JSON.parse(LS.getItem(this.saveKey('sharedProgress')) || '{}') || {}; } catch (_) { this.sharedProgress = {}; }
       this.sharedProgressKeyValue = null;
       const scope = this.saveKey('deathLink.' + this.team);
@@ -316,11 +317,20 @@
         const legacy = Math.max(Number(remote['_total_' + kind]) || 0,
           Number(local['_total_' + kind]) || 0, Number(remote._totals && remote._totals[kind]) || 0,
           Number(local._totals && local._totals[kind]) || 0);
-        merged[baseKey] = Number.isFinite(remoteBase) || Number.isFinite(localBase)
-          ? Math.max(Number.isFinite(remoteBase) ? remoteBase : 0, Number.isFinite(localBase) ? localBase : 0)
-          : legacy;
+        merged[baseKey] = Math.max(Number.isFinite(remoteBase) ? remoteBase : 0,
+          Number.isFinite(localBase) ? localBase : 0, legacy);
+        // When the server has no legacy aggregate, a saved local total belongs
+        // in this device's new counter. If a legacy aggregate exists, the local
+        // value is already represented by that max-merged value and stays a baseline.
+        if (merged[baseKey] === 0) {
+          const baselineKey = '_device_' + this.deviceId + '_baseline_' + kind;
+          const counterKey = this.deviceCounterKey(kind);
+          merged[counterKey] = Math.max(Number(merged[counterKey]) || 0, Number(merged[baselineKey]) || 0);
+          merged[baselineKey] = 0;
+        }
       }
       this.sharedProgress = merged;
+      this.sharedProgressLoaded = true;
       this.persistSharedProgress();
       const delta = {};
       for (const [entryKey, value] of Object.entries(merged)) {
@@ -358,7 +368,9 @@
         const legacy = Math.max(Number(data['_total_' + kind]) || 0, Number(legacyTotals[kind]) || 0);
         const base = Number.isFinite(Number(data['_legacy_base_' + kind]))
           ? Number(data['_legacy_base_' + kind]) : legacy;
-        return Math.max(legacy, base + sum(kind));
+        const pendingLocal = this.sharedProgressLoaded ? 0
+          : Number(data['_device_' + this.deviceId + '_baseline_' + kind]) || 0;
+        return Math.max(legacy, base + sum(kind), pendingLocal);
       };
       return {
         records: history,
