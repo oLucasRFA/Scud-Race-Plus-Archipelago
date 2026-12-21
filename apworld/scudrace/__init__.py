@@ -209,11 +209,14 @@ class ScudRaceWorld(World):
         # fewer filler slots than requested paints, lower only the paint count.
         if len(names) > open_slots and self.options.paint_unlocks.value:
             paint_names = [n for n in names if n in self.item_name_groups["Paints"]]
+            requested_paints = len(paint_names)
             while len(names) > open_slots and paint_names:
-                names.remove(paint_names.pop())
-            if len(paint_names) < len(PAINT_SCHEMES):
+                removed = paint_names.pop()
+                names.remove(removed)
+            retained_paints = requested_paints - (requested_paints - len([n for n in names if n in self.item_name_groups["Paints"]]))
+            if retained_paints < requested_paints:
                 logging.warning(f"[{GAME_NAME}] {self.player_name}: shuffled paint schemes "
-                                f"lowered to {len(PAINT_SCHEMES) - (len(PAINT_SCHEMES) - (len(PAINT_SCHEMES) - len(paint_names)))} "
+                                f"lowered from {requested_paints} to {retained_paints} "
                                 "to fit available filler slots.")
         if len(names) > open_slots:
             raise Exception(
