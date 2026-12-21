@@ -1,6 +1,6 @@
 name: Build
 
-# Checks and tests on every push / pull request. Pushing a tag like v1.1.2 also
+# Checks and tests on every push / pull request. Pushing a tag like v1.5.0 also
 # builds the Windows client and publishes it with the .apworld in a GitHub Release.
 
 on:
