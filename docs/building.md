@@ -75,17 +75,18 @@ version. For example:
 ```sh
 git switch main
 git pull --ff-only origin main
-git tag -a v1.1.1 -m "Scud Race Plus × Archipelago v1.1.1"
+git tag -a v1.1.2 -m "Scud Race Plus × Archipelago v1.1.2"
 git push origin v1.1.1
 ```
 
 The workflow runs checks on normal pushes to `main`, but the **Publish the
 release** job is intentionally skipped for those runs. It runs only when a tag
 matching `v*` is pushed. That tag push starts a new workflow run; after the
-APWorld tests, client checks and Windows build all pass, the job creates the
-GitHub Release and uploads `scudrace.apworld` and the portable Windows `.exe`.
-Do not create the GitHub Release manually before pushing the tag, because this
-workflow is triggered by the tag push, not by the `release` event.
+APWorld tests, client checks and Windows build all pass, the job creates a
+GitHub Release **draft** and uploads `scudrace.apworld` and the portable
+Windows `.exe`. Review the generated notes and both assets in the draft, then
+publish it from GitHub when you are ready. The workflow keeps the release as a
+draft so it will not publish automatically.
 
 The [build workflow](../.github/workflows/build.yml) also runs for pull
 requests and supports manual validation through `workflow_dispatch`.
