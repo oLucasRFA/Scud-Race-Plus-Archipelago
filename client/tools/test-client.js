@@ -17,6 +17,19 @@ const connected = (seed, missing) => {
 const checkPackets = () => sent.filter((p) => p.cmd === 'LocationChecks');
 assert.deepStrictEqual(c.constructor.candidateUrls('archipelago.gg:38281'), ['wss://archipelago.gg:38281']);
 assert.deepStrictEqual(c.constructor.candidateUrls('192.168.1.20:38281'), ['ws://192.168.1.20:38281']);
+const retries=[];
+c.scheduleReconnect=()=>retries.push('retry');
+c.manualClose=false;
+c.tryUrls(['wss://public.example:38281'],0);
+const openingSocket=env.g.WebSocket.instances[env.g.WebSocket.instances.length-1];
+openingSocket.open();
+openingSocket.close(); // Drops before RoomInfo / Connected.
+assert.strictEqual(retries.length,1,'an unexpected handshake-time close is retried');
+c.tryUrls(['wss://public.example:38281'],0);
+const manualSocket=env.g.WebSocket.instances[env.g.WebSocket.instances.length-1];
+c.disconnect();
+manualSocket.close();
+assert.strictEqual(retries.length,1,'manual disconnect does not reconnect');
 
 // Connected to seed A, then the connection drops and two checks are made offline.
 connected('AAA', [10, 11, 12]);
