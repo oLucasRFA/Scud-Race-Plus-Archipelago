@@ -240,8 +240,9 @@
   <nav aria-label="Archipelago panel sections">
     <button type="button" data-tab="conn" class="active"><span>01</span> Connection</button>
     <button type="button" data-tab="items"><span>02</span> Items</button>
-    <button type="button" data-tab="log"><span>03</span> Chat</button>
-    <button type="button" data-tab="yaml"><span>04</span> YAML</button>
+    <button type="button" data-tab="stats"><span>03</span> Stats</button>
+    <button type="button" data-tab="log"><span>04</span> Chat</button>
+    <button type="button" data-tab="yaml"><span>05</span> YAML</button>
   </nav>
 
   <div class="tab active" data-tab="conn">
@@ -274,6 +275,18 @@
       <ul class="list" id="coinHintList"></ul>
     </div>
     <div id="itemsBox" class="muted">Connect to see your items.</div>
+  </div>
+
+  <div class="tab" data-tab="stats">
+    <section class="info-card">
+      <div class="card-heading"><h4>Session progress</h4><span>SYNCED VIA ARCHIPELAGO</span></div>
+      <div id="statsSummary" class="muted">Connect to Archipelago to load synchronized race history.</div>
+    </section>
+    <section class="info-card">
+      <div class="card-heading"><h4>Recent races</h4><span>HISTORY</span></div>
+      <ul class="list" id="raceHistory"><li>No synchronized races yet.</li></ul>
+    </section>
+    <p class="muted">Race history and totals are shared by clients connected to the same seed, team and player slot.</p>
   </div>
 
   <div class="tab" data-tab="yaml">
@@ -393,6 +406,7 @@
       renderHeader();
       renderConn();
       renderItems();
+      renderStats();
     },
   };
   ScudAP.ui = ui;
@@ -481,6 +495,7 @@
 
   client.on('status', () => { renderHeader(); renderConn(); });
   client.on('connected', () => { ui.refresh(); ui.toast('✅ Connected to Archipelago', 'success'); });
+  client.on('progress', () => { if (activeTab === 'stats') renderStats(); });
   client.on('refused', (errs) => { ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
   client.on('print', ({ text, data }) => {
     ui.log(text);
@@ -489,6 +504,24 @@
       ui.toast(`📦 ${text}`, 'success');
     }
   });
+
+  function renderStats() {
+    const box = $('statsSummary');
+    const list = $('raceHistory');
+    if (!client.isConnected) {
+      box.textContent = 'Connect to Archipelago to load synchronized race history.';
+      list.innerHTML = '<li>No synchronized races yet.</li>';
+      return;
+    }
+    const stats = client.getSharedProgress ? client.getSharedProgress() : { records: [], races: 0, wins: 0, podiums: 0, laps: 0, overtakes: 0 };
+    box.innerHTML = `<b>${stats.races}</b> races · <b>${stats.wins}</b> wins · <b>${stats.podiums}</b> podiums<br>
+      <b>${stats.laps}</b> completed laps · <b>${stats.overtakes}</b> overtakes`;
+    const recent = stats.records.slice().sort((a, b) => (b.recordedAt || 0) - (a.recordedAt || 0)).slice(0, 20);
+    list.innerHTML = recent.length ? recent.map((r) => {
+      const date = r.recordedAt ? new Date(r.recordedAt).toLocaleString() : 'Unknown date';
+      return `<li><span><b>${esc(r.variant || 'Unknown course')}</b><br><small>${esc(r.car || 'Unknown car')} · ${esc(date)}</small></span><b>P${Number(r.position) || '?'}</b></li>`;
+    }).join('') : '<li>No synchronized races yet.</li>';
+  }
 
   // ---------------------------------------------------------------------------
   // Items
