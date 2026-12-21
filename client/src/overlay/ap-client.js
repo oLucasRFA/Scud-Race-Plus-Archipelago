@@ -60,6 +60,7 @@
       this.sharedProgressCache = null;
       this.hintsKeyValue = null;
       this.serverHints = [];
+      this.recentHintMessages = new Map();
     }
 
     // ---- events -------------------------------------------------------------
@@ -284,6 +285,7 @@
       this.sharedProgressKeyValue = this.sharedProgressKey();
       this.hintsKeyValue = this.hintsKeyValue || ('_read_hints_' + this.team + '_' + this.slot);
       this.send({ cmd: 'Get', keys: [this.sharedProgressKeyValue, this.hintsKeyValue] });
+      this.send({ cmd: 'SetNotify', keys: [this.hintsKeyValue] });
       this.flushSharedProgressWrite();
     }
 
@@ -608,6 +610,33 @@
         this.serverHints.push({ receiving_player: p.receiving, finding_player: p.item.player,
           location: p.item.location, found: !!p.found, status: 30 });
         if (this.serverHints.length > 500) this.serverHints.shift();
+
+        // CreateHints is an official server-side record, but the AP server only
+        // sends Hint PrintJSON to receiving/finding slots. Mirror its exact
+        // server-rendered wording through normal room chat for every player.
+        const listKey = '_coin_hints_' + this.deviceId;
+        const purchases = this.sharedProgress && Array.isArray(this.sharedProgress[listKey])
+          ? this.sharedProgress[listKey] : [];
+        const purchase = purchases.find(hint => hint
+          && Number(hint.player) === Number(p.item.player)
+          && Number(hint.location) === Number(p.item.location));
+        if (Number(p.receiving) === Number(this.slot) && purchase && !purchase.announced && text) {
+          purchase.announced = true;
+          this.persistSharedProgress();
+          this.scheduleSharedProgressWrite({ [listKey]: purchases });
+          this.recentHintMessages.set(text, Date.now());
+          this.say(text);
+        }
+      }
+      // Concerned slots receive the actual Hint event. When the same standard
+      // wording is echoed globally as Chat, suppress the duplicate locally.
+      if (p.type === 'Chat' && p.message && this.recentHintMessages.has(p.message)) {
+        const createdAt = this.recentHintMessages.get(p.message);
+        this.recentHintMessages.delete(p.message);
+        if (Date.now() - createdAt < 10000) return;
+      }
+      for (const [message, createdAt] of this.recentHintMessages) {
+        if (Date.now() - createdAt > 10000) this.recentHintMessages.delete(message);
       }
       this.emit('print', { text, parts: p.data || [], type: p.type, data: p });
     }

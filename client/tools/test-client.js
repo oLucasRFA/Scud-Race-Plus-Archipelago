@@ -161,7 +161,19 @@ assert.equal(c.addCoinHint({ player: 4, location: 7002, item: 'Podium' }), true)
 assert.equal(c.addCoinHint({ player: 4, location: 7002, item: 'Podium' }), false,
   'the same location cannot spend another Scud Coin on a duplicate hint');
 assert.equal(c.sharedProgress['_coin_hints_' + c.deviceId].length, 1);
-console.log('ok: Scud Coins create priority hints and synchronize coin spends');
+const standardHintText = "[Hint]: Racer's Podium is at Expert: Top 5 in Player 4's World. [Priority]";
+c.on_PrintJSON({ type: 'Hint', receiving: 1,
+  item: { item: 4321, location: 7002, player: 4, flags: 1 }, found: false,
+  data: [{ type: 'text', text: standardHintText }] });
+const mirrored = sent.filter(packet => packet.cmd === 'Say' && packet.text === standardHintText);
+assert.equal(mirrored.length, 1, 'a server-confirmed hint is mirrored with official wording');
+assert.equal(c.sharedProgress['_coin_hints_' + c.deviceId][0].announced, true);
+let printed = 0;
+c.on('print', () => printed++);
+c.on_PrintJSON({ type: 'Chat', message: standardHintText,
+  data: [{ type: 'text', text: standardHintText }] });
+assert.equal(printed, 0, 'the originating slot does not show both the Hint and chat echo');
+console.log('ok: Scud Coins create official priority hints and broadcast server wording globally');
 
 // A device keeps a bounded recent history while preserving its own cumulative counters.
 for (let i=0;i<205;i++) c.recordRace({id:'bounded-'+i,variant:'Medium',position:5,laps:0,overtakes:0});

@@ -185,6 +185,13 @@
   .chat-color-purple { color:#c3a0ff; } .chat-color-orange { color:#ffad6b; }
   .chat-color-cyan { color:#75dce6; } .chat-color-white { color:#fff; }
   .chat-color-magenta { color:#ec9de9; } .chat-color-black { color:#9aa7b7; }
+  .chat-color-bold { font-weight:800; } .chat-color-underline { text-decoration:underline; }
+  .chat-bg-black { background:#171a20; color:#f1f4f8; }
+  .chat-bg-red { background:#55252c; color:#fff; } .chat-bg-green { background:#17402c; color:#fff; }
+  .chat-bg-yellow { background:#51451c; color:#fff4c2; } .chat-bg-blue { background:#1a3b5d; color:#fff; }
+  .chat-bg-magenta { background:#4c2850; color:#fff; } .chat-bg-cyan { background:#194a50; color:#fff; }
+  .chat-bg-white { background:#e8edf4; color:#151920; }
+  .chat-hint-status { display:inline-block; padding:1px 4px; margin-left:3px; border-radius:3px; background:#5a4820; color:#ffe29a; font-size:9px; font-weight:800; }
   .stats-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .stats-tile { display:flex; align-items:center; gap:9px; min-width:0; padding:9px; border:1px solid var(--tile-border); border-left:3px solid var(--tile-accent); border-radius:5px; background:var(--tile-bg); }
   .stats-icon { flex:0 0 30px; width:30px; height:30px; display:grid; place-items:center; border-radius:7px; color:var(--tile-accent); background:var(--tile-icon-bg); font-size:16px; font-weight:800; }
@@ -417,9 +424,19 @@
       }
       case 'color': {
         const color = String(part.color || '').toLowerCase();
-        if (/^(red|green|blue|yellow|purple|orange|cyan|white|magenta|black)$/.test(color))
+        if (['bold', 'underline', 'red', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'white', 'black'].includes(color)) {
           span.className = 'chat-color-' + color;
+        } else if (/^(red|green|blue|yellow|magenta|cyan|white|black)_bg$/.test(color)) {
+          span.className = 'chat-bg-' + color.replace('_bg', '');
+        }
         span.textContent = raw;
+        break;
+      }
+      case 'hint_status': {
+        const status = Number(part.hint_status);
+        const labels = { 0: 'UNSPECIFIED', 10: 'NO PRIORITY', 20: 'AVOID', 30: 'PRIORITY', 40: 'FOUND' };
+        span.className = 'chat-hint-status';
+        span.textContent = labels[status] || raw;
         break;
       }
       default: span.textContent = raw;
