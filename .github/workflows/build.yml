@@ -39,6 +39,13 @@ jobs:
           npm run check
           npm test
 
+      - name: Export generated dependency lock for repository pinning
+        uses: actions/upload-artifact@v6
+        with:
+          name: client-package-lock
+          path: client/package-lock.json
+          if-no-files-found: error
+
       - name: Names must be identical in Python and JavaScript
         run: python tools/check_names.py
 
