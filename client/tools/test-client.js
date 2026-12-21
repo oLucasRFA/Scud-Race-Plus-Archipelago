@@ -17,6 +17,8 @@ const connected = (seed, missing) => {
 const checkPackets = () => sent.filter((p) => p.cmd === 'LocationChecks');
 assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('archipelago.gg:38281')), ['wss://archipelago.gg:38281']);
 assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('192.168.1.20:38281')), ['ws://192.168.1.20:38281']);
+assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('[::1]:38281')), ['ws://[::1]:38281']);
+assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('[fd00::2]:38281')), ['wss://[fd00::2]:38281']);
 const retries=[];
 c.scheduleReconnect=()=>retries.push('retry');
 c.manualClose=false;
