@@ -70,7 +70,7 @@ shared in the server chat; it does not use the server's hint points.
 | `win_count` | Win `wins_required` different variants (Reverse counts) |
 | `trophy_hunt` | Collect `trophy_pieces_percentage`% of `trophy_pieces_total` Trophy Pieces shuffled across the multiworld |
 | `grand_slam` | Win every variant, Reverse included |
-| `podium` | Finish Top 3 on `podium_required` different variants |
+| `podium` | Finish within `podium_position` (Top 1 to Top 5) on `podium_required` different variants |
 | `final_boss` | Win `final_boss_wins_required` other variants, then win Expert Reverse (Expert if Reverse is off) with the Manual transmission |
 | `check_percentage` | Complete `check_percentage_required`% of your own checks |
 
