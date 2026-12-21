@@ -1,6 +1,6 @@
 # Scud Race Plus × Archipelago player guide
 
-[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
+[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [Panel and HUD](#panel-hud-and-statistics) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
 
 ## Your first race
 
@@ -219,56 +219,99 @@ per second. It recognizes the race phase, checks your course, vehicle and
 transmission against your inventory, and tracks lap and position changes.
 At the finish it waits for the saved result to settle. This avoids counting
 cooldown position changes. The client maps each earned name to the server's
-location ID and sends `LocationChecks`. Archipelago distributes the items.
+location ID and sends \`LocationChecks\`. Archipelago distributes the items.
+
+Outgoing checks remain queued until Archipelago confirms them, so a brief
+connection drop does not silently discard earned locations. Unexpected
+WebSocket disconnections, including drops during the login handshake, trigger
+automatic reconnection with a growing retry delay.
 
 Use single-player mode for this integration. Linked arcade sessions are
-excluded. Reports are automatic. If a result is missing, check your connection,
-the race status and the messages in **Chat**.
+excluded. Reports are automatic. If a result is missing, check the connection
+state and messages in **Chat**.
 See the [RAM reference](memory-mapping.md) for offsets and the
 [build guide](building.md) for local tests.
 
-## Race HUD and statistics
+## Panel, HUD and statistics
 
-Open **F9 → Stats → Race overlay and alerts** and enable **Show race HUD**.
-The compact in-game panel displays the current course, mapped position and lap,
-race-local overtakes, goal progress and upcoming milestones. It can be hidden
-without disconnecting. Sound cues and quiet-mode preferences are local to the
-computer.
+Press **F9** to open the Archipelago panel. The complete panel can be resized
+from its lower-right corner. Its dimensions are saved on this computer and
+restored the next time the client opens. The panel has **Connection**, **Items**,
+**Stats**, **Chat** and **YAML** tabs.
 
-The Stats tab includes synchronized race totals, recent results, win rate,
-best and average finishing position, and client-observed session durations.
-Duration is measured with the desktop client's wall clock. It is not the
-arcade's official race or lap timer. CSV and JSON export the available race
-history for analysis outside the client.
+### Session progress and race history
 
-**Multiworld standings** compare Scud Race slots in the same Archipelago team.
-Race records and cumulative milestone totals are synchronized through
-Archipelago DataStorage. Per-installation cumulative counters are merged so
-progress made on two computers can be added without overwriting either side.
-Each installation keeps its most recent 200 race records, and the Stats view
-shows up to 500 combined records.
+The **Stats** tab presents session progress in colored, icon-led tiles for
+races, wins, Top 3 finishes, completed laps, overtakes and checked locations.
+It also shows recent races, best finishing position, average position and
+client-observed session duration. The duration uses the desktop client's clock,
+not the game's official race timer. Race history can be exported as CSV or JSON
+for analysis outside the client.
 
-**Checks** in the Stats tab groups completed and remaining Archipelago locations
-into expandable sections. The overview shows total completion and the sections
-keep location types separate without a daily challenge or achievement layer.
+Scud Race slots on the same Archipelago team can be compared through the
+multiworld standings. Race records and cumulative totals are stored through
+Archipelago DataStorage and shared by clients using the same seed, team and
+player slot. Each installation writes its own bounded race history. Records
+are merged by unique ID, while cumulative counters are merged independently
+per installation so concurrent progress from two computers is not lost.
+Connected clients refresh shared progress periodically.
 
-**Interface theme** offers Scud Race blue and orange, Night Circuit, Retro
-Arcade and High Contrast palettes. The choice applies only to the Archipelago
-panel and can be included in Settings backup.
+Notification preferences in **Stats** are local to each computer. Race-result,
+item and goal notifications can be enabled independently. Progress messages
+distinguish updates made on this computer from changes received from another
+installation, so a local check is not presented as remote activity.
 
-**Settings backup** in the Stats tab exports or restores local interface
-preferences, resizable panel dimensions, HUD widgets and colors, DSU
-configuration, GT paint colors, custom YAML presets and the current game
-memory map. Credentials, pending checks, race progress and synchronized history
-are excluded. The memory map can only be restored when it targets the same
-game revision and map version.
+### Custom race HUD
+
+The **Race HUD** settings are in **F9 → Stats**. Enable **Show race HUD** to
+display the compact in-game panel. You can choose its screen corner, size and
+opacity, enable event sounds, and hide low-priority notifications.
+
+The layout editor can be enabled to drag widgets into a new order, remove
+widgets or add them again. Available widgets show the current course, car,
+transmission, race position, lap, overtakes, Archipelago goal progress and
+the next unfinished checks. The default layout includes course, position, lap,
+overtakes, goal progress and next checks.
+
+The **Next checks** widget can show one to five of the closest unfinished
+overtake, lap and race-finish milestones. Each entry includes its current
+progress and a progress bar. Completed or no-longer-relevant entries fade out
+as the list updates.
+
+HUD colors can use the Scud Race palette or **Custom** colors. Custom mode
+provides separate primary and accent color pickers. Widget order, colors and
+other HUD preferences are saved locally on this computer.
+
+### Checks, themes and settings backup
+
+The **Checks** view groups completed and remaining locations into collapsible
+sections for race results, cars and transmissions, race milestones and other
+checks. Each section shows its own completion count and progress bar. This
+replaces the former separate daily-challenge and achievement presentation.
+
+The panel supports four local themes: **Scud Race**, **Night Circuit**,
+**Retro Arcade** and **High Contrast**. The theme changes the Archipelago
+panel, not the game's original menu or HUD.
+
+Use **Settings backup** in the Stats area to export or restore supported local
+preferences. The backup includes panel dimensions, interface theme, HUD
+visibility and layout, custom HUD colors, notification preferences, controller
+configuration, GT paint colors, YAML presets and the compatible game memory
+map. It does not include passwords or server credentials, pending location
+checks, race progress or synchronized race history. A restored memory map must
+match the target game revision and map version.
 
 ## Chat and commands
 
 Press **F9 → Chat** and type a message. Press Enter or click Send. Use
-`!help` for the server command list, `!hint` for server hints and `!players`
-for players. The local `/help` command works offline. Chat also shows received
-items, race results and connection problems.
+\`!help\` for the server command list, \`!hint\` for server hints and \`!players\`
+for players. The local \`/help\` command works offline.
+
+Chat styling helps separate player names, item names, locations and hint
+messages. Progression, useful, filler and trap items use distinct visual
+treatments. Official hints also display their hint status, making priority
+hints easier to recognize. Chat includes received items, race results,
+connection messages and the server-rendered announcement for Scud Coin hints.
 
 ## Motion steering
 

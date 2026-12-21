@@ -2,33 +2,57 @@
 
 ## Required software
 
-- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) (0.6.x)
-- `scudrace.apworld` (this repository's releases)
-- `ScudRaceAP` desktop client (this repository's releases, Windows `.exe`)
-- **Your own legal dump** of the MAME `scudplus` set as one non-merged ZIP.
+- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.4 or later
+- \`scudrace.apworld\` from this repository's releases
+- \`ScudRaceAP\` desktop client (Windows portable \`.exe\`) from this repository's releases
+- **Your own legal dump** of the MAME \`scudplus\` set as one non-merged ZIP.
   No ROM is distributed with this project.
 
 ## Installing
 
-1. Double-click `scudrace.apworld` (or copy it to `Archipelago/custom_worlds`).
-2. In the Archipelago Launcher use *Generate Template Options* to get a YAML.
-3. Run `ScudRaceAP.exe`, choose your `scudplus.zip` on the game page (it is stored
-   only on your computer).
+1. Double-click \`scudrace.apworld\` or copy it to
+   \`Archipelago/custom_worlds\`.
+2. In the Archipelago Launcher, use **Generate Template Options** to create
+   a YAML file, or use **F9 → YAML** in the desktop client to create a player
+   file with a selected goal and preset.
+3. Run \`ScudRaceAP.exe\` and select your \`scudplus.zip\` on the game page.
+   The ROM remains on your computer.
 
 ## Connecting
 
-Press **F9** to open the Archipelago panel, type the server (`archipelago.gg:38281`),
-your slot name and password, then click **Connect**. Connect **before** starting a
-Single Player session, so the client can enforce the Reverse option.
+Press **F9** to open the Archipelago panel. In **Connection**, enter the
+server address, player slot and optional password, then click **Connect**.
+Connect before starting a Single Player session so the client can enforce
+inventory locks and the Reverse option. Public servers use secure WebSockets
+when available. Unexpected disconnects trigger automatic reconnection;
+outgoing location checks remain queued until the server acknowledges them.
 
-## Race reporting
+## Playing and checking progress
 
-Open **F9 → Connection** to check your current totals. The client reports
-finishes automatically. Use **F9 → Chat** for messages, `!hint` and `!help`.
-**F9 → YAML** exports a new player file with only the selected goal's settings.
+The F9 panel has five tabs:
+
+- **Connection** shows the server session and DeathLink toggle.
+- **Items** shows unlocked content and Scud Coins. Spend coins to create
+  official Archipelago Priority hints that are stored by the server and shown
+  in room chat.
+- **Stats** shows synchronized race totals and recent history, exports CSV
+  or JSON, grouped check progress, notification preferences, race HUD settings
+  and Settings backup.
+- **Chat** sends messages and displays player, item, location and hint styling.
+- **YAML** creates a new player file for a future seed.
+
+The F9 panel can be resized and remembers its dimensions. The optional
+in-race HUD can be enabled and customized from **Stats**. Its widgets can be
+reordered, added or removed, with separate primary and accent colors.
+
+Race checks are automatic in Single Player. Race records and cumulative
+milestones are shared by clients connected to the same seed, team and slot
+through Archipelago DataStorage. Progress notifications distinguish local
+updates from progress received from another computer.
 
 ## DeathLink
 
-Set `death_link: true` in your YAML or toggle DeathLink under F9 > Connection.
-Running out of time sends a death. Receiving one sets the active single-player
-race timer to zero. Deaths outside races are never carried to the next start.
+Set \`death_link: true\` in your YAML or toggle DeathLink under
+**F9 → Connection**. Running out of time sends a death. Receiving one sets
+the active single-player race timer to zero. Deaths outside races are never
+carried to the next start.
