@@ -1,6 +1,6 @@
 name: Build
 
-# Checks and tests on every push / pull request. Pushing a tag like v0.5.1 also
+# Checks and tests on every push / pull request. Pushing a tag like v1.1.1 also
 # builds the Windows client and publishes it with the .apworld in a GitHub Release.
 
 on:
@@ -41,7 +41,9 @@ jobs:
         run: python tools/check_names.py
 
       - name: Build the APWorld
-        run: python tools/build_apworld.py
+        run: |
+          python tools/build_apworld.py --container-version 7
+          python -c "import json, zipfile; z=zipfile.ZipFile('dist/scudrace.apworld'); m=json.loads(z.read('scudrace/archipelago.json')); assert m.get('version') == 7 and m.get('compatible_version') == 7, m; print('APWorld container manifest OK:', m)"
 
       - uses: actions/upload-artifact@v6
         with:
@@ -75,7 +77,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
       - name: Download the game and build
         working-directory: client
         run: |
