@@ -29,6 +29,20 @@ overtake rivals and finish races to send items across games.
 5. Check progress under **Connection** and spend Scud Coins under **Items**.
    Enable **DeathLink** if you want to share timeouts with other players.
 
+## New in 1.5.0
+
+- **In-race HUD:** an optional Scud Race themed overlay shows course, position, lap, overtakes, goal progress and upcoming milestones. Size and screen placement use a compact fixed layout, and it can be hidden without disconnecting.
+- **Shared multiworld championships:** start, finish or reset a points championship. The schedule and status are stored in Archipelago DataStorage and are shared with Scud Race slots in the same seed and team.
+- **Race history exports:** export available results to CSV or JSON, including car, transmission, position, laps, overtakes and client-observed session duration.
+- **Multiworld standings:** compare race totals, wins, Top 3 finishes, laps and overtakes across Scud Race players in the same team.
+- **GT paint progression:** optionally shuffle eight cosmetic paint scheme items into the multiworld. The setting is disabled by default and existing item IDs remain unchanged.
+- **Custom YAML presets:** save, load, delete, import and export local configuration presets.
+- **Memory diagnostics:** inspect mapped fields and feature availability, and export a support report without including the server password.
+- **Connection and progress reliability:** unexpected WebSocket drops during the handshake reconnect automatically; location checks remain queued until acknowledged; DataStorage histories are bounded per installation and cumulative progress uses per-device mergeable counters.
+- **Memory map validation and build improvements:** stricter and atomic user-map saves, shallow fetching of the pinned game revision, source caching in CI, and version consistency checks.
+
+The HUD, history tools, multiworld standings, diagnostics and local presets are client-side features. The optional paint items require a newly generated seed with `paint_unlocks: true`. Session duration is measured by the client and is not the game's official timer.
+
 ## New in 1.2.0
 
 - **Configurable Podium goal:** choose Top 1 through Top 5 and the number of distinct course variants required. The APWorld keeps existing location IDs intact and adds the missing Top 2 and Top 4 checks.
