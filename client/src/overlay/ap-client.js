@@ -575,6 +575,14 @@
       return true;
     }
 
+    on_SetReply(p) {
+      if (p.key !== this.hintsKeyValue) return;
+      const value = p.value;
+      this.serverHints = Array.isArray(value) ? value.slice()
+        : Array.isArray(value && value.hints) ? value.hints.slice() : [];
+      this.emit('hints', this.serverHints);
+    }
+
     on_ReceivedItems(p) {
       const { index, items } = p;
       if (index === 0) {

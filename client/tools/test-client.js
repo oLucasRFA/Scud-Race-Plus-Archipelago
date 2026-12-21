@@ -81,6 +81,8 @@ console.log('ok: lastConnection seed handling');
 sent.length = 0;
 connected('SYNC-SEED', [10, 11, 12]);
 const getPacket = sent.find((p) => p.cmd === 'Get');
+assert(sent.some(packet => packet.cmd === 'SetNotify' && packet.keys.includes('_read_hints_0_1')),
+  'the client subscribes to server-side hint changes');
 assert(getPacket, 'connect requests shared progress');
 assert.strictEqual(getPacket.keys[0], 'scudrace_progress_SYNC-SEED_0_1');
 c.recordRace({ id: 'early1', variant: 'Beginner', position: 3, laps: 1, overtakes: 1 });
