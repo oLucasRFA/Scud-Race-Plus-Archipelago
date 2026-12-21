@@ -590,7 +590,9 @@
     box.innerHTML = `<b>${stats.races}</b> races · <b>${stats.wins}</b> wins · <b>${stats.podiums}</b> Top 3 finishes<br>
       <b>${stats.laps}</b> completed laps · <b>${stats.overtakes}</b> overtakes<br>
       <b>${uniqueCourses}</b> distinct variants · best finish <b>${best === null ? '—' : 'P' + best}</b> · average finish <b>${average}</b><br>
-      <b>${checked}/${total}</b> locations checked (${completion}%)`;
+      <b>${checked}/${total}</b> locations checked (${completion}%)<br>
+      Milestones across computers: <b>${stats.totals?.races || 0}</b> finishes ·
+      <b>${stats.totals?.laps || 0}</b> laps · <b>${stats.totals?.overtakes || 0}</b> overtakes`;
     const recent = stats.records.slice().sort((a, b) => (b.recordedAt || 0) - (a.recordedAt || 0)).slice(0, 20);
     list.innerHTML = recent.length ? recent.map((r) => {
       const date = r.recordedAt ? new Date(r.recordedAt).toLocaleString() : 'Unknown date';
