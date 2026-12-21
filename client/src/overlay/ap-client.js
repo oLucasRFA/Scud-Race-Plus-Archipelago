@@ -80,8 +80,10 @@
       // private/LAN endpoints use WS and public endpoints require TLS.
       if (/^wss?:\/\//i.test(s)) return [s];
       if (!/:\d+$/.test(s)) s += ':38281';
-      const host = s.replace(/^\[([^\]]+)\].*$/, '$1').split(':')[0];
-      const local = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|::1$)/i.test(host)
+      const bracketEnd = s.indexOf(']');
+      const host = s.startsWith('[') && bracketEnd >= 0 ? s.slice(1, bracketEnd) : s.replace(/:\d+$/, '');
+      const local = host === '::1'
+        || /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(host)
         || /\.local$/i.test(host);
       return [`${local ? 'ws' : 'wss'}://${s}`];
     }
