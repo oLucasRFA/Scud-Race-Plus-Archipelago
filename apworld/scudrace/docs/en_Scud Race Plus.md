@@ -75,9 +75,9 @@ shared in the server chat; it does not use the server's hint points.
 | `check_percentage` | Complete `check_percentage_required`% of your own checks |
 
 For the `podium` goal, `podium_required` means the number of **distinct course
-variants** where you must finish in 1st, 2nd or 3rd place. A repeat podium on
-the same variant counts only once. Each enabled variant's **Top 3** location
-contains one `Podium` progression item, which is awarded when that location is
+variants** that must meet the configured `podium_position` (Top 1 through Top 5).
+A repeat result on the same variant counts only once. Each enabled variant's
+matching position location contains one `Podium` progression item, awarded when that location is
 checked. Existing seeds do not contain these items, so generate a new seed
 with the 1.1.1 APWorld to use the corrected goal.
 
