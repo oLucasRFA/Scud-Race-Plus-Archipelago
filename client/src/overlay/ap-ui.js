@@ -550,6 +550,11 @@
       status.textContent = 'Update check failed: ' + error.message;
     } finally { button.disabled = false; }
   });
+  // Silently check the latest published release once after the overlay is mounted.
+  // The user can repeat the check at any time from the Stats tab.
+  setTimeout(() => {
+    if (!$('checkUpdatesBtn').disabled) $('checkUpdatesBtn').click();
+  }, 5000);
   client.on('refused', (errs) => { ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
   client.on('print', ({ text, data }) => {
     ui.log(text);
