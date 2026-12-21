@@ -330,6 +330,7 @@
     if (!render) { render=createPreview(); if (render) refresh(); }
     last=performance.now(); frame=requestAnimationFrame(tick);
   }
+  ScudAP.refreshGarage=refresh;
   card.ontoggle=resume;
   new ResizeObserver(resume).observe(card);
 })();
