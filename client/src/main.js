@@ -349,7 +349,7 @@ function createWindow() {
     height: 820,
     minWidth: 640,
     minHeight: 480,
-    title: 'Scud Race Plus — Archipelago',
+    title: `Scud Race Plus — Archipelago v${app.getVersion()}`,
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     webPreferences: {
