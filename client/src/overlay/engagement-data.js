@@ -15,6 +15,8 @@
     { id:'manual-finish', title:'Finish a race with Manual', metric:'manual', target:1 },
   ];
 
+  const GT_CARS = new Set(['Porsche 911 GT2','Ferrari F40','Dodge Viper GTS-R','McLaren F1 GTR']);
+
   const ACHIEVEMENTS = [
     { id:'first-race', title:'Green Flag', description:'Finish your first race.', metric:'races', target:1 },
     { id:'first-win', title:'Winner', description:'Win your first race.', metric:'wins', target:1 },
@@ -69,7 +71,7 @@
       variants: new Set(today.map(r=>r.variant).filter(Boolean)).size,
       overtakes: today.reduce((n,r)=>n+Math.max(0,Number(r.overtakes)||0),0),
       laps: today.reduce((n,r)=>n+Math.max(0,Number(r.laps)||0),0),
-      cars: new Set(today.map(r=>r.car).filter(Boolean)).size,
+      cars: new Set(today.map(r=>r.car).filter(car=>GT_CARS.has(car))).size,
       manual: today.some(r=>String(r.transmission).toLowerCase()==='manual')?1:0,
     };
     return dailyChallenges(day).map(task=>{
@@ -87,7 +89,7 @@
       podiums: all.filter(r=>Number(r.position)>=1&&Number(r.position)<=3).length,
       variants: new Set(all.map(r=>r.variant).filter(Boolean)).size,
       manual: all.some(r=>String(r.transmission).toLowerCase()==='manual')?1:0,
-      cars: new Set(all.map(r=>r.car).filter(Boolean)).size,
+      cars: new Set(all.map(r=>r.car).filter(car=>GT_CARS.has(car))).size,
       laps: Math.max(0,Number(safeTotals.laps)||0),
       overtakes: Math.max(0,Number(safeTotals.overtakes)||0),
     };
