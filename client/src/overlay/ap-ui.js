@@ -618,6 +618,12 @@
     const transRows = game.transmissionRandomized()
       ? D.TRANSMISSIONS.map((t) => `<li><span>${esc(t)}</span>${mark(game.transmissionUnlocked(t))}</li>`).join('')
       : '<li class="muted">Not randomized — both always available</li>';
+    const paintRows = s.paint_unlocks
+      ? D.PAINT_SCHEMES.map((name) => {
+        const unlocked = game.has(D.paintItem(name));
+        return `<li><span>${esc(name)}</span>${mark(unlocked)}</li>`;
+      }).join('')
+      : '<li class="muted">Not randomized — all local paint colors are available</li>';
     // Count filler items by name (Scud Coins have their own box).
     const filler = {};
     client.items.forEach((it) => { const n = client.itemName(it.item); if (D.FILLER_ITEMS.includes(n) && n !== 'Scud Coin') filler[n] = (filler[n] || 0) + 1; });
@@ -626,6 +632,7 @@
       <h4>GT cars</h4><ul class="list">${carRows}</ul>
       <h4>Hidden vehicles</h4><ul class="list">${hidden}</ul>
       <h4>Transmissions</h4><ul class="list">${transRows}</ul>
+      ${s.paint_unlocks ? `<h4>GT paint schemes</h4><ul class="list">${paintRows}</ul>` : ''}
       ${s.goal === 'trophy_hunt' ? `<h4>🏆 Trophy Pieces</h4><ul class="list"><li><span>Collected</span>
         <b>${game.trophyCount()}/${s.trophy_pieces_required}</b></li></ul>` : ''}
       <h4>Collectibles</h4><ul class="list">${fillerRows}</ul>`;
