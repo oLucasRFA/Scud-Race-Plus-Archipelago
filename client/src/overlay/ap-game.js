@@ -255,6 +255,16 @@
     const pos = Math.floor(Number(position));
     if (!(pos >= 1 && pos <= 40)) return fail(`Invalid position: ${position}`);
 
+    // Persist each accepted result in Archipelago DataStorage so another PC
+    // connected to the same seed/team/slot can recover the race history.
+    if (typeof client.recordRace === 'function') {
+      client.recordRace({
+        variant, car, transmission: transmission || null, position: pos, source,
+        laps: game.race && Number(game.race.completedLaps) || 0,
+        overtakes: game.race && Number(game.race.overtakes) || 0,
+      });
+    }
+
     const names = [D.locFinish(variant)];
     for (const rank of cumulative() ? [20, 15, 10, 5, 3] : [3]) {
       if (pos <= rank) names.push(D.locTop(variant, rank));
