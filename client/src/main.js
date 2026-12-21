@@ -171,7 +171,7 @@ function validateAddressDocument(value) {
   if (!Number.isInteger(value.version) || value.version < 1 || value.version > 100) throw new Error('Invalid map version.');
   if (typeof value.gameRef !== 'string' || !/^[a-f0-9]{7,40}$/i.test(value.gameRef)) throw new Error('Invalid gameRef.');
   if (!value.fields || typeof value.fields !== 'object' || Array.isArray(value.fields)) throw new Error('Missing fields object.');
-  const types = new Set(['u8','u16','u16be','u16le','u32','u32be','u32le','i8','i16','i16be','i16le','i32','i32be','i32le','f32','f32be','f32le']);
+  const types = new Set(['u8','i8','u16le','u16be','i16le','i16be','u32le','u32be','i32le','i32be','f32le','f32be']);
   for (const [name, field] of Object.entries(value.fields)) {
     if (field === null) continue;
     if (!field || typeof field !== 'object' || !['ram','heap'].includes(field.base)
