@@ -287,6 +287,18 @@
       <ul class="list" id="raceHistory"><li>No synchronized races yet.</li></ul>
     </section>
     <p class="muted">Race history and totals are shared by clients connected to the same seed, team and player slot.</p>
+    <section class="info-card">
+      <div class="card-heading"><h4>Notifications</h4><span>LOCAL PREFERENCES</span></div>
+      <label class="toggle-row"><input type="checkbox" id="notifyRaces"> Race results</label>
+      <label class="toggle-row"><input type="checkbox" id="notifyItems"> Received and sent items</label>
+      <label class="toggle-row"><input type="checkbox" id="notifyGoals"> Goal and milestone updates</label>
+      <small class="muted">Preferences are saved on this computer and do not affect other players.</small>
+    </section>
+    <section class="info-card">
+      <div class="card-heading"><h4>Application updates</h4><span>GITHUB RELEASES</span></div>
+      <div class="row"><button class="btn sec" id="checkUpdatesBtn" type="button">Check for updates</button></div>
+      <div id="updateStatus" class="muted">Check the latest published desktop release.</div>
+    </section>
   </div>
 
   <div class="tab" data-tab="yaml">
@@ -383,6 +395,8 @@
       } else if (root.activeElement) root.activeElement.blur(); // give the keyboard back to the game
     },
     toast(text, kind = 'info') {
+      const category = kind === 'goal' ? 'goals' : (/^🏁/.test(String(text)) ? 'races' : (/^📦/.test(String(text)) ? 'items' : null));
+      if (category && LS.getItem('scudap.notify.' + category) === 'off') return;
       const el = document.createElement('div');
       el.className = `toast ${kind}`;
       el.textContent = text;
@@ -496,6 +510,46 @@
   client.on('status', () => { renderHeader(); renderConn(); });
   client.on('connected', () => { ui.refresh(); ui.toast('✅ Connected to Archipelago', 'success'); });
   client.on('progress', () => { if (activeTab === 'stats') renderStats(); });
+  for (const name of ['Races','Items','Goals']) {
+    const key = 'scudap.notify.' + name.toLowerCase();
+    const input = $('notify' + name);
+    input.checked = LS.getItem(key) !== 'off';
+    input.addEventListener('change', () => LS.setItem(key, input.checked ? 'on' : 'off'));
+  }
+  $('checkUpdatesBtn').addEventListener('click', async () => {
+    const status = $('updateStatus');
+    const button = $('checkUpdatesBtn');
+    button.disabled = true;
+    status.textContent = 'Checking GitHub Releases…';
+    try {
+      const response = await fetch('https://api.github.com/repos/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store',
+      });
+      if (response.status === 404) throw new Error('No published release is available yet.');
+      if (!response.ok) throw new Error('GitHub returned HTTP ' + response.status);
+      const release = await response.json();
+      const latest = String(release.tag_name || '').replace(/^v/, '');
+      const current = String(ScudAP.version || '0.0.0').replace(/^v/, '');
+      const newer = (a, b) => {
+        const aa = a.split('.').map(Number), bb = b.split('.').map(Number);
+        for (let i = 0; i < Math.max(aa.length, bb.length); i++) {
+          const d = (aa[i] || 0) - (bb[i] || 0);
+          if (d) return d > 0;
+        }
+        return false;
+      };
+      status.textContent = latest && newer(latest, current)
+        ? 'Version ' + latest + ' is available. Open: ' + release.html_url
+        : 'You are using the latest published version (' + current + ').';
+      if (latest && newer(latest, current)) {
+        const link = document.createElement('a');
+        link.href = release.html_url; link.textContent = 'View release'; link.target = '_blank'; link.rel = 'noopener';
+        status.append(' ', link);
+      }
+    } catch (error) {
+      status.textContent = 'Update check failed: ' + error.message;
+    } finally { button.disabled = false; }
+  });
   client.on('refused', (errs) => { ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
   client.on('print', ({ text, data }) => {
     ui.log(text);
