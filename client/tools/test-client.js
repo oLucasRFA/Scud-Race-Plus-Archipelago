@@ -68,6 +68,19 @@ assert.strictEqual(c.getSharedProgress().wins, 1);
 c.recordRace({ id: 'local1', variant: 'Medium', position: 2, laps: 1, overtakes: 4 });
 assert.strictEqual(c.getSharedProgress().races, 2);
 assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].operation === 'update'), 'new race is uploaded with idempotent dictionary update');
-console.log('ok: shared race history sync and aggregation');
+c.updateSharedTotals('overtakes', 125);
+assert.equal(c.getSharedProgress().totals.overtakes, 125);
+assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].value._total_overtakes === 125),
+  'cumulative totals are uploaded as independent DataStorage keys');
+c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
+  remote1: { id: 'remote1', variant: 'Expert', position: 1, laps: 2, overtakes: 3, recordedAt: 100 },
+  remote2: { id: 'remote2', variant: 'Medium', position: 4, laps: 5, overtakes: 8, recordedAt: 200 },
+  _total_overtakes: 200, _total_laps: 15, _total_races: 9,
+} } });
+assert.equal(c.getSharedProgress().races, 3, 'race history merges remote and local records');
+assert.equal(c.getSharedProgress().totals.overtakes, 200, 'remote cumulative total wins when larger');
+assert.equal(c.getSharedProgress().totals.laps, 15);
+assert.equal(c.getSharedProgress().totals.races, 9);
+console.log('ok: shared race history, personal stats and cumulative milestone sync');
 
 console.log('all client tests passed');
