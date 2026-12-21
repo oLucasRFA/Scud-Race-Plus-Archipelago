@@ -1,6 +1,6 @@
 # Scud Race Plus × Archipelago player guide
 
-[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
+[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [Panel and HUD](#panel-hud-and-statistics) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
 
 ## Your first race
 
@@ -31,6 +31,7 @@ to every name in its row. Your settings determine which items exist.
 | `Transmission: ` | Automatic, Manual. Each unlocks its corresponding gearbox. |
 | `Trophy Piece` | Counts toward Trophy Hunt. Multiple pieces can be placed across worlds. |
 | `Podium` | Goal-only progression item. Awarded when the configured Top N location is checked; one per distinct variant in the `podium` goal. |
+| `Paint Scheme: ` | Eight optional cosmetic GT paint unlocks. They are shuffled only when `paint_unlocks: true`; each item unlocks one named palette color in GT paint studio. |
 | `Scud Coin` | Pays for a progression hint. |
 | `Pit Crew Cheer`, `Checkered Flag Sticker` | Cosmetic filler with no gameplay effect. |
 
@@ -41,16 +42,16 @@ always runs forward.
 
 ### Scud Coins
 
-Open **F9 → Items → Use coins for a hint**. The default cost is two coins.
-With five coins you can buy two hints and keep one coin. The generator records
-where your progression items were placed. The client selects a missing item
-at a location it has not already revealed and names the location and player.
-Goal requirements such as Manual for Final Boss get priority.
+Open **F9 → Items → Create global Archipelago hint**. The default cost is two
+coins. With five coins you can buy two hints and keep one coin. The generator
+records where progression items were placed. The client chooses an eligible
+location, prioritizes goal requirements such as Manual for Final Boss, and
+asks the Archipelago server to create an official priority hint. The server
+announces the hint in the multiworld chat and records it for the tracker.
 
-Hints and spending are saved locally for this seed and slot. Uncheck the
-chat-sharing option before purchase to keep your hint private. Scud Coins
-are independent of Archipelago server hint points. When no eligible target
-remains, the client leaves your coins untouched.
+Hint purchases are synchronized between computers for this seed and slot.
+They use Archipelago's real hint system rather than a private message or a
+custom chat line. When no eligible target remains, your coins are untouched.
 
 ## Checks
 
@@ -168,6 +169,7 @@ Scud Race Plus:
   lap_limit: 500                    # 5–500 laps
   scud_coin_percentage: 40          # 0–100 chance per filler slot
   coins_per_hint: 2                 # 1–5
+  paint_unlocks: false               # shuffle GT paint schemes as useful cosmetic items
   death_link: false
 ```
 
@@ -190,6 +192,13 @@ Scud Race Plus:
   above the limit gives no checks in that series.
 - **Coins.** The percentage applies independently to each remaining filler
   slot. Setting it to zero removes coin drops.
+- **Paint unlocks.** `paint_unlocks: true` adds up to eight useful cosmetic items
+  to the item pool. The option is off by default and does not change existing
+  seeds. If a very small seed has too few filler slots, the generator reduces
+  the number of paint items before reporting a progression-pool error.
+- **Saved presets.** Save custom YAML settings in the YAML tab, then load,
+  delete, export or import them as JSON. Presets are local to this computer;
+  they never change a generated or active seed.
 
 ## DeathLink
 
@@ -210,20 +219,99 @@ per second. It recognizes the race phase, checks your course, vehicle and
 transmission against your inventory, and tracks lap and position changes.
 At the finish it waits for the saved result to settle. This avoids counting
 cooldown position changes. The client maps each earned name to the server's
-location ID and sends `LocationChecks`. Archipelago distributes the items.
+location ID and sends \`LocationChecks\`. Archipelago distributes the items.
+
+Outgoing checks remain queued until Archipelago confirms them, so a brief
+connection drop does not silently discard earned locations. Unexpected
+WebSocket disconnections, including drops during the login handshake, trigger
+automatic reconnection with a growing retry delay.
 
 Use single-player mode for this integration. Linked arcade sessions are
-excluded. Reports are automatic. If a result is missing, check your connection,
-the race status and the messages in **Chat**.
+excluded. Reports are automatic. If a result is missing, check the connection
+state and messages in **Chat**.
 See the [RAM reference](memory-mapping.md) for offsets and the
 [build guide](building.md) for local tests.
+
+## Panel, HUD and statistics
+
+Press **F9** to open the Archipelago panel. The complete panel can be resized
+from its lower-right corner. Its dimensions are saved on this computer and
+restored the next time the client opens. The panel has **Connection**, **Items**,
+**Stats**, **Chat** and **YAML** tabs.
+
+### Session progress and race history
+
+The **Stats** tab presents session progress in colored, icon-led tiles for
+races, wins, Top 3 finishes, completed laps, overtakes and checked locations.
+It also shows recent races, best finishing position, average position and
+client-observed session duration. The duration uses the desktop client's clock,
+not the game's official race timer. Race history can be exported as CSV or JSON
+for analysis outside the client.
+
+Scud Race slots on the same Archipelago team can be compared through the
+multiworld standings. Race records and cumulative totals are stored through
+Archipelago DataStorage and shared by clients using the same seed, team and
+player slot. Each installation writes its own bounded race history. Records
+are merged by unique ID, while cumulative counters are merged independently
+per installation so concurrent progress from two computers is not lost.
+Connected clients refresh shared progress periodically.
+
+Notification preferences in **Stats** are local to each computer. Race-result,
+item and goal notifications can be enabled independently. Progress messages
+distinguish updates made on this computer from changes received from another
+installation, so a local check is not presented as remote activity.
+
+### Custom race HUD
+
+The **Race HUD** settings are in **F9 → Stats**. Enable **Show race HUD** to
+display the compact in-game panel. You can choose its screen corner, size and
+opacity, enable event sounds, and hide low-priority notifications.
+
+The layout editor can be enabled to drag widgets into a new order, remove
+widgets or add them again. Available widgets show the current course, car,
+transmission, race position, lap, overtakes, Archipelago goal progress and
+the next unfinished checks. The default layout includes course, position, lap,
+overtakes, goal progress and next checks.
+
+The **Next checks** widget can show one to five of the closest unfinished
+overtake, lap and race-finish milestones. Each entry includes its current
+progress and a progress bar. Completed or no-longer-relevant entries fade out
+as the list updates.
+
+HUD colors can use the Scud Race palette or **Custom** colors. Custom mode
+provides separate primary and accent color pickers. Widget order, colors and
+other HUD preferences are saved locally on this computer.
+
+### Checks, themes and settings backup
+
+The **Checks** view groups completed and remaining locations into collapsible
+sections for race results, cars and transmissions, race milestones and other
+checks. Each section shows its own completion count and progress bar. This
+replaces the former separate daily-challenge and achievement presentation.
+
+The panel supports four local themes: **Scud Race**, **Night Circuit**,
+**Retro Arcade** and **High Contrast**. The theme changes the Archipelago
+panel, not the game's original menu or HUD.
+
+Use **Settings backup** in the Stats area to export or restore supported local
+preferences. The backup includes panel dimensions, interface theme, HUD
+visibility and layout, custom HUD colors, notification preferences, controller
+configuration, GT paint colors, YAML presets and the compatible game memory
+map. It does not include passwords or server credentials, pending location
+checks, race progress or synchronized race history. A restored memory map must
+match the target game revision and map version.
 
 ## Chat and commands
 
 Press **F9 → Chat** and type a message. Press Enter or click Send. Use
-`!help` for the server command list, `!hint` for server hints and `!players`
-for players. The local `/help` command works offline. Chat also shows received
-items, race results and connection problems.
+\`!help\` for the server command list, \`!hint\` for server hints and \`!players\`
+for players. The local \`/help\` command works offline.
+
+Chat styling helps separate player names, item names, locations and hint
+messages. Progression, useful, filler and trap items use distinct visual
+treatments. Official hints also display their hint status, making priority
+hints easier to recognize. Chat includes received items, race results,
+connection messages and the server-rendered announcement for Scud Coin hints.
 
 ## Motion steering
 
@@ -257,6 +345,14 @@ Drag the model to rotate it, or enable automatic rotation. Choose a color
 or enter six hexadecimal digits such as `#2366E8`. Changes are saved on this
 PC per GT model. **Factory paint** removes the override. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
-In-game paint affects matching rendered panels, so reflections, decals and
-some other instances of the same model can look different. Hidden vehicles,
+In-game paint changes the dominant primary body-color material while keeping
+secondary body colors, trim, glass and decals unchanged. Reflections and some
+other instances of the same model can still look different. Hidden vehicles,
 selection card images and other players' clients are unchanged.
+
+By default the paint colors are local cosmetic settings. If the generated
+player YAML enables `paint_unlocks`, the Archipelago inventory controls the
+palette: each `Paint Scheme` item unlocks one swatch. The custom color and HEX
+inputs become available after you receive at least one paint scheme. Factory
+paint remains available. The setting is off by default and is independent of
+all racing progression goals.

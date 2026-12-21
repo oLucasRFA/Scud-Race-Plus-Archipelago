@@ -13,6 +13,7 @@ const ram = new Uint8Array(ap.engine.memory.buffer, ap.engine.ram);
 ap.ui = { log() {}, toast() {}, refresh() {}, wantsLive: () => false };
 for (const file of ['ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js']) env.load(file);
 const { game, client } = ap;
+assert.equal(typeof game.raceStatus, 'undefined', 'the retired memory diagnostic is not exposed by the game API');
 const D = env.g.ScudAPData;
 game.addresses = game.normalizeAddresses(map);
 const locations = D.allLocationNames();
@@ -52,7 +53,6 @@ client.on_ReceivedItems({ index: 0, items: inventory.map((_, i) => ({ item: i + 
 sample(21, 39, 0);
 sample(21, 37, 0);
 assert.deepEqual(checks, [D.locOvertakes(1), D.locOvertakes(2)], 'passes sent before time up');
-assert.match(game.raceStatus(), /Racing .*Passes: 2 this race, 2\/7 checked/);
 sample(21, 39, 0);
 sample(26, 0, 0); // time up, ignore stale/reset rank
 sample(27, 0, 0);
@@ -83,7 +83,6 @@ assert.deepEqual(checks.slice(6), [D.locLaps(2), D.locLaps(3), D.locLaps(4),
   D.locFinish('Beginner (Day)'), D.locCarAny('Porsche 911 GT2')]);
 const before = checks.length;
 client.slotData.lap_checks = client.slotData.overtake_checks = false;
-assert.match(game.raceStatus(), /Laps: off in slot/);
 sample(17, 38, 0);
 sample(21, 39, 0);
 sample(21, 0, 5);
@@ -94,13 +93,14 @@ client.slotData.lap_checks = client.slotData.overtake_checks = true;
 game.held.delete(D.courseItem('Beginner (Day)'));
 sample(17, 38, 0);
 sample(21, 39, 0);
-assert.match(game.raceStatus(), /Checks blocked: locked course/);
 sample(21, 0, 5);
 sample(23, 0, 6);
 sample(27, 0, 6);
 assert.equal(checks.length, before + 2, 'locked content cannot earn milestones');
 
 // Super Beginner, six laps with extra time. Raw rank 13 at the line, 19 by results.
+// Acknowledge checks from the previous replay before resetting the synthetic room state.
+client.acknowledgeChecks(Object.values(ids));
 client.checked.clear();
 client.missing = new Set(Object.values(ids));
 checks.length = 0;
@@ -151,7 +151,6 @@ sample(21, 33, 2);
 assert.deepEqual(checks, [D.locOvertakes(20), D.locLaps(5)]);
 connect('season', 1, checks.map(name => ids[name]));
 sample(21, 33, 2);
-assert.match(game.raceStatus(), /20 total .*5 total/);
 sample(21, 4, 3); // currently fifth, no placement until the finish
 assert.deepEqual(checks, [D.locOvertakes(40)]);
 sample(23, 7, 4, 7);
@@ -159,14 +158,12 @@ sample(23, 7, 4, 7);
 sample(23, 7, 4, 7);
 assert.deepEqual(checks.slice(1), [D.locFinish('Beginner (Day)'), ...[20, 15, 10].map(n => D.locTop('Beginner (Day)', n))]);
 connect('season', 2);
-assert.match(game.raceStatus(), /0 total .*0 total/);
 connect('other');
 sample(21, 39, 0);
 sample(21, 0, 5);
 sample(23, 0, 6, 0);
 sample(23, 0, 6, 0);
 sample(23, 0, 6, 0);
-assert.match(game.raceStatus(), /39 total .*6 total/);
 assert.deepEqual(checks, [D.locOvertakes(20), D.locLaps(5), D.locFinish('Beginner (Day)'),
   ...[20, 15, 10, 5, 4, 3, 2].map(n => D.locTop('Beginner (Day)', n)), D.locFirst('Beginner (Day)')]);
 console.log('ok: cumulative thresholds, time up, reconnect, slot isolation and finish-only positions');
@@ -223,9 +220,7 @@ for (const phase of [23, 26, 22, 23]) {
 }
 assert.deepEqual(checks.filter(n => /^Finish [0-9]/.test(n)), ['Finish 1 Race', 'Finish 3 Races']);
 connect('finishes', 1, checks.map(n => ids[n]));
-assert.match(game.raceStatus(), /Finishes: 3 total/);
 connect('finishes', 2);
-assert.match(game.raceStatus(), /Finishes: 0 total/);
 console.log('ok: repeat finishes, cooldown, time up, reconnect and slot isolation');
 
 // DeathLink only expires the current race. Replays, finishes and menu

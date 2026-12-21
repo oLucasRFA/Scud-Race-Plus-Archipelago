@@ -27,9 +27,15 @@ const sentIds = [];
 const client = {
   isConnected: true, items: [], checked: new Set(), missing: new Set(ids.values()), slot: 1,
   slotData: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'none', transmission_checks: false, overtake_checks: true, lap_checks: true, reverse_mode: 'off', hidden_locked: false, transmission_randomized: true },
-  itemName: (id) => `Item ${id}`, playerName: () => 'Me', locationId: (n) => ids.get(n),
+  itemName: (id) => `Item ${id}`, playerName: () => 'Me', gameOfPlayer: () => 'Scud Race Plus',
+  locationName: (id) => `Location ${id}`, locationId: (n) => ids.get(n),
   saveKey: (s) => `test.${s}`, on() {}, sendGoal() {},
   sendChecks(list) { sentIds.push(...list); list.forEach((id) => { this.checked.add(id); this.missing.delete(id); }); return list.length; },
+  createdHints: [],
+  createServerHint(location, player) { this.createdHints.push({ cmd: 'CreateHints', locations: [location], player, status: 30 }); return true; },
+  addCoinHint(hint) { this.sharedProgress._coin_hints_test = [...(this.sharedProgress._coin_hints_test || []), hint]; return true; },
+  sharedProgress: {},
+  serverHints: [],
 };
 ScudAP.client = client;
 const logs = [];
@@ -166,10 +172,13 @@ client.slotData = {
   ],
 };
 game.held.clear();
+client.createdHints.length = 0;
 const podiumHint = game.useCoinHint();
 assert(podiumHint.ok, 'a Scud Coin hint should be available');
-assert(podiumHint.text.startsWith('Podium is '), 'Podium progression should be hinted first');
-console.log('ok 10: Podium goal items receive hint priority');
+assert.deepStrictEqual(client.createdHints, [{ cmd: 'CreateHints', locations: [7002], player: 1, status: 30 }],
+  'Podium progression is created as a real priority hint on the server');
+assert.equal(game.coinStatus().spent, 1, 'a created server hint spends one coin unit');
+console.log('ok 10: Podium goal items receive official Archipelago hint priority');
 
 // 11) Custom Top 5 podium goal checks accept a 4th-place result.
 resetRaceState(); holdAll();

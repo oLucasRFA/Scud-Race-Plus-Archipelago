@@ -10,8 +10,15 @@ const OVERLAY = path.join(__dirname, '..', 'src', 'overlay');
 function createEnv() {
   const store = new Map();
   const intervals = [];
-  class FakeWebSocket {}
+  class FakeWebSocket {
+    constructor(url) { this.url=url; this.readyState=0; FakeWebSocket.instances.push(this); }
+    send(data) { this.sent=data; }
+    close() { this.readyState=3; if(this.onclose)this.onclose(); }
+    open() { this.readyState=1; if(this.onopen)this.onopen(); }
+    receive(data) { if(this.onmessage)this.onmessage({data}); }
+  }
   FakeWebSocket.OPEN = 1;
+  FakeWebSocket.instances = [];
   const g = {
     console, setTimeout, clearTimeout,
     setInterval: (fn) => { intervals.push(fn); return intervals.length; },   // never fires by itself: tests call game.poll()

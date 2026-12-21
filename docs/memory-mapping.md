@@ -1,11 +1,15 @@
 # Memory mapping guide
 
-The client ships a single-player map for the game revision pinned in
-`client/game-source.json`. Saved maps from an older format or another game
-revision are ignored without changing the saved file. A compatible user map
-takes precedence. Check **F9 → Connection**
-before testing. To use the bundled map again, close the client and move the
-user's `addresses.json` to a backup location.
+The client ships one bundled single-player RAM map for the game
+revision pinned in `client/game-source.json`. The memory reader uses this map
+internally to enforce inventory locks and report race checks automatically.
+Players do not need to edit RAM addresses for ordinary play.
+
+A compatible user-provided `addresses.json` takes precedence over the bundled
+map. Maps from an older format or another game revision are ignored without
+changing the saved file. The user map is stored in the application's local
+data folder; the Settings backup can include it. To return to the bundled map,
+close the client and move the local `addresses.json` to a backup location.
 
 ## Bundled map (version 3)
 
@@ -83,3 +87,19 @@ advance the cumulative totals. The first reading after joining a race
 establishes a baseline. Only the saved final position can award a placement.
 The player interface has no scanner. Validate changes to the bundled map
 using `client/tools/test-race-map.js` and fresh single-player captures.
+
+
+## What this map controls
+
+The RAM map is consumed by the desktop integration. It supports course, car
+and transmission selection locks, automatic race-phase detection, finish
+placement checks, lap and overtake milestones, and the active-race timer write
+used by incoming DeathLink. It does not change the APWorld's item or location
+IDs.
+
+The map is tied to the revision recorded in \`client/game-source.json\`.
+When the pinned game source changes, revalidate all offsets against fresh
+single-player captures before changing the bundled map. Keep \`addresses.json\`
+compatible with the documented map format and version. The automated test
+suite replays selected values through the reader and the Archipelago packet
+builder; a real-game smoke test is still needed to validate changed offsets.

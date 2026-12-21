@@ -1,68 +1,118 @@
 # Architecture
 
-```
-┌──────────────────────────── ScudRaceAP.exe (Electron) ─────────────────────────────┐
-│                                                                                      │
-│  main.js (Node)                                                                      │
-│   └─ HTTP server 127.0.0.1:47811  (COOP/COEP => SharedArrayBuffer + WebGPU OK)       │
-│        /            -> client/game/  (oLucasRFA/scudrace-plus-web, pinned fork commit)                 │
-│        /index.html  -> + <script src="/ap/ap-inject.js"> injected into <head>        │
-│        /ap/*        -> client/src/overlay/                                           │
-│        /ap-user/*   -> %APPDATA%/ScudRaceAP/addresses.json                           │
-│                                                                                      │
-│  BrowserWindow (Chromium) — page main thread                                         │
-│   ├─ ap-inject.js   Worker hook: observes engine-worker.js messages                  │
-│   │                 ready{memory, ram, control, input} · start{env} · link racing    │
-│   ├─ ap-data.js     item/location names (mirror of data.py)                          │
-│   ├─ ap-mem.js      reads/writes the engine's SharedArrayBuffer directly:            │
-│   │                 arcade RAM region, scanner, guards, ctl diagnostics              │
-│   ├─ ap-client.js   Archipelago protocol (WebSocket) ────────────────┐               │
-│   ├─ ap-game.js     rules, Reverse lock, locks, race detection, goals │               │
-│   └─ ap-ui.js       F9 panel + notifications                          │               │
-│                                                                       │               │
-│  engine-worker.js + pthreads (the game, untouched) ── shared memory ──┤               │
-└───────────────────────────────────────────────────────────────────────┼───────────────┘
-                                                                        │ wss://
-                                                               Archipelago server
-```
+## Runtime components
 
-## Why a local HTTP server instead of `file://`?
+The portable Windows application is an Electron shell around the pinned
+Scud Race Plus web port. The main process serves the game and integration from
+\`127.0.0.1:47811\`. The local origin is required for cross-origin isolation,
+\`SharedArrayBuffer\` and the game's WebAssembly workers. The ROM is selected
+by the player and stored locally by the web port; it is not part of this
+repository or the distributed application.
 
-The game needs *cross-origin isolation* (SharedArrayBuffer) and runs in
-workers/WebAssembly. That does not work over `file://`. The port is fixed
-because the ROM is stored in the IndexedDB of the `http://127.0.0.1:47811`
-origin.
+The page-side integration is split into these responsibilities:
 
-## Why the page, not a hook inside the engine worker?
+| Component | Responsibility |
+|---|---|
+| \`ap-inject.js\` and \`engine-patch.js\` | Observe the game worker's startup messages and expose the shared memory needed by the integration. |
+| \`ap-mem.js\` | Read the arcade RAM region and apply the input/menu guards used for locked content. |
+| \`ap-game.js\` | Interpret race state, enforce inventory locks, evaluate checks and goals, and control DeathLink effects. |
+| \`ap-client.js\` | Maintain the Archipelago WebSocket session, protocol packets, checks, hints and shared DataStorage. |
+| \`ap-ui.js\` | Render the F9 panel, tabs, chat, connection controls and notifications. |
+| \`hud.js\` | Render the optional in-race HUD and its local widget, layout and color settings. |
+| \`stats-renderer.js\` and \`stats-tools.js\` | Present session history, aggregate statistics, exports and multiworld comparisons. |
+| \`engagement.js\` | Group completed and remaining Archipelago locations into collapsible check categories. |
+| \`themes.js\` | Apply the selected local theme to the Archipelago panel. |
+| \`preset-manager.js\` | Save, import, export and apply local YAML presets. |
+| \`settings-backup.js\` | Validate and import/export supported local client preferences. |
 
-`engine-worker.js` says it in its header: once `main()` runs, the worker never
-returns to its event loop, so it can no longer receive messages. Up to v0.4 the
-client injected a hook into that worker and talked to it by messages — that
-could only work before the engine started. Since v0.5 the client keeps the
-`WebAssembly.Memory` the engine announces in its `ready` message and reads it
-from the page: the memory is a SharedArrayBuffer, so the page sees the live
-values while the engine runs.
+The Electron main process also owns the local HTTP server, WebHID permission
+handling and the desktop window. The game engine and worker are not modified
+at runtime beyond the small, pinned integration hooks.
 
-## How the locks work
+## Shared memory and automatic race checks
 
-- **Reverse** is an engine option of the whole session (`DAYTO_REVERSE`). The
-  client disables it in the game's own menus while it is locked and, as a last
-  resort, rewrites the option in the `start` message before the engine boots.
-- In single-player with the bundled map, `ap-game.js` filters steering
-  and accelerator input after the host samples the controller. During phase
-  17 a locked choice suppresses confirmation and triggers steering pulses
-  toward an available choice. Only the game changes its menu state.
-- The overlay draws badges over the locked cards in the centered 496 × 384
-  game area. Inventory updates refresh the badges and allowed choices.
-  Disconnecting releases the controls and hides both overlays.
-- Linked play skips the single-player input filter and race checks.
-- As a safety net, a race started with locked content never sends checks.
+The engine worker announces its WebAssembly memory and arcade RAM pointer in
+its startup message. The page retains that shared memory and reads live values
+while the game is running. The RAM pointer is probed again after engine
+startup because it may not be ready in the initial message.
 
-## Flow of a check (memory mode)
+The bundled memory map identifies the menu phase, course and vehicle cursors,
+transmission, active-race state, final finish result, current lap and live
+position. The game reader supplies this information to \`ap-game.js\`; the
+integration does not require the player to trigger a manual scan. See the
+[RAM reference](memory-mapping.md) for offsets, field meanings and limits.
 
-1. `inRace` goes up → the client records the course (+ session direction),
-   car and transmission at the start.
-2. During play the client sends cumulative milestones. At the finish it reads `finishPosition` for every placement check.
-3. It builds location names (`Medium: Finish the Race`, `Medium: Top 3`…),
-   converts them to IDs through the DataPackage and sends `LocationChecks`.
-4. If the goal is reached, it sends `StatusUpdate` (CLIENT_GOAL = 30).
+In single-player, the integration applies menu input guards while the game is
+choosing locked courses, cars or transmissions. It steers the selection toward
+an available choice and prevents confirmation of locked content. Linked arcade
+sessions bypass these single-player guards and automatic race checks.
+
+## Flow of a location check
+
+1. The reader detects the start of a race and records the course variant, car
+   and transmission.
+2. During the race, completed lap, overtake and finish-count milestones are
+   evaluated. At the finish, the saved finishing position authorizes placement
+   checks; transient rank changes during cooldown do not.
+3. The client maps earned location names to the IDs from the Archipelago
+   DataPackage and sends \`LocationChecks\`.
+4. Outgoing check IDs remain queued within the seed and slot until the server
+   acknowledges them in a \`RoomUpdate\` or a subsequent \`Connected\` packet.
+5. Goal completion is reported with \`StatusUpdate\`.
+
+## Connection reliability
+
+Public server endpoints prefer secure WebSockets (\`wss://\`). Local and LAN
+endpoints can use ordinary WebSockets (\`ws://\`), and explicit endpoint
+overrides remain available. Unexpected socket closes trigger reconnection
+whether they occur before or after authentication. Retry delay uses exponential
+backoff, starting at two seconds and capped at thirty seconds. A deliberate
+disconnect cancels the retry loop.
+
+## Cross-device progress
+
+Race history and cumulative progress are scoped to the Archipelago seed, team
+and player slot and stored with DataStorage. Each installation writes its own
+history key, so two clients do not replace one another's complete history.
+Records carry unique IDs and are merged by ID; each installation retains a
+bounded history of recent races.
+
+Cumulative laps, overtakes and race finishes use separate monotonic counters
+for each installation. On retrieval, the client merges each device counter by
+taking its maximum observed value and then aggregates the device totals. This
+avoids last-writer-wins loss when two computers race at the same time. A
+migration baseline preserves totals from earlier client versions.
+
+Coin purchases are also stored under installation-specific keys and merged by
+player/location identity. Shared progress is refreshed periodically while
+connected. The client tracks whether a progress event originated locally or
+arrived from another installation before showing a synchronization notice.
+
+## Scud Coin hints
+
+The client selects an eligible missing progression location, accounting for
+the active goal, then sends the Archipelago \`CreateHints\` command with
+priority status. The server creates the official hint record, distributes the
+standard Hint packet to the relevant slots and saves it for the multiworld
+tracker.
+
+Because the server's Hint packet is delivered to the receiving and finding
+slots rather than every player, the client mirrors the server-rendered wording
+into ordinary room chat for the rest of the room. The local echo is suppressed
+when the same announcement returns from the server, avoiding duplicate lines.
+The purchase record is synchronized independently per installation.
+
+## Interface and local preferences
+
+The F9 panel is resizable. Its dimensions are stored locally. The in-race HUD
+supports a configurable set of widgets, drag-and-drop ordering, optional
+elements, primary/accent colors, position, size, opacity and notification
+preferences. Its next-check widget calculates the closest unfinished lap,
+overtake and race-finish milestones, draws progress bars and fades removed
+entries from view.
+
+HUD settings, interface theme, controller preferences, paint colors, YAML
+presets and the compatible game memory map can be included in a settings
+backup. Credentials, queued checks, race progress and synchronized history
+are excluded. These preferences remain local unless separately synchronized
+by the feature that owns the data.

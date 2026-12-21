@@ -1,0 +1,136 @@
+'use strict';
+(() => {
+  const AP = window.ScudAP;
+  const host = document.getElementById('scudap-host');
+  const root = host && host.shadowRoot;
+  if (!AP || !root || !AP.client) return;
+  const client = AP.client;
+  const tab = root.querySelector('.tab[data-tab="stats"]');
+  if (!tab) return;
+  const box = document.createElement('section');
+  box.className = 'info-card';
+  box.innerHTML = '<div class="card-heading"><h4>Export and compare</h4><span>RACE DATA</span></div>' +
+    '<div class="row"><button class="btn sec" id="exportCsv" type="button">Export CSV</button>' +
+    '<button class="btn sec" id="exportJson" type="button">Export JSON</button></div>' +
+    '<div class="card-heading" style="margin-top:12px"><h4>Multiworld standings</h4><span>SCUD RACE SLOTS</span></div>' +
+    '<div id="playerComparison" class="muted">Connect to compare Scud Race players in this team.</div>';
+  tab.appendChild(box);
+  function getRecords(data) {
+    const records = [];
+    if (!data || typeof data !== 'object') return records;
+    for (const [key, value] of Object.entries(data)) {
+      if (key.startsWith('_history_') && Array.isArray(value)) records.push(...value);
+      else if (!key.startsWith('_') && value && typeof value === 'object' && value.id
+          && Number.isFinite(Number(value.position))) records.push(value);
+    }
+    const unique = new Map(records.filter(r => r && r.id).map(r => [String(r.id), r]));
+    return Array.from(unique.values()).sort((a, b) => (a.recordedAt || 0) - (b.recordedAt || 0));
+  }
+  function getTotals(data) {
+    const result = { overtakes: 0, laps: 0, races: 0 };
+    if (!data || typeof data !== 'object') return result;
+    for (const kind of Object.keys(result)) {
+      let sum = 0;
+      for (const [key, value] of Object.entries(data)) {
+        if (key.startsWith('_device_') && !key.includes('_baseline_') && key.endsWith('_' + kind)) {
+          sum += Math.max(0, Number(value) || 0);
+        }
+      }
+      const legacy = Math.max(Number(data['_total_' + kind]) || 0, Number(data._totals && data._totals[kind]) || 0);
+      const base = Number.isFinite(Number(data['_legacy_base_' + kind])) ? Number(data['_legacy_base_' + kind]) : legacy;
+      result[kind] = Math.max(legacy, base) + sum;
+    }
+    return result;
+  }
+  function stats(data) {
+    const records = getRecords(data);
+    return { races: records.length, wins: records.filter(r => Number(r.position) === 1).length,
+      podiums: records.filter(r => Number(r.position) <= 3).length, totals: getTotals(data) };
+  }
+  const remote = new Map();
+  let requestedKeys = [];
+  function renderComparison() {
+    const target = box.querySelector('#playerComparison');
+    if (!client.isConnected) { target.textContent = 'Connect to compare Scud Race players in this team.'; return; }
+    const rows = [{ name: client.playerName(client.slot), ...stats(client.sharedProgress || {}) }];
+    for (const player of requestedKeys) {
+      if (player.slot === client.slot) continue;
+      const data = remote.get(player.key);
+      rows.push(data ? { name: client.playerName(player.slot), ...stats(data) }
+        : { name: client.playerName(player.slot), waiting: true });
+    }
+    const table = document.createElement('table');
+    table.className = 'list';
+    const thead = document.createElement('thead');
+    const header = document.createElement('tr');
+    for (const label of ['Player', 'Races', 'Wins', 'Top 3', 'Laps', 'Overtakes']) {
+      const th = document.createElement('th'); th.textContent = label; header.appendChild(th);
+    }
+    thead.appendChild(header); table.appendChild(thead);
+    const body = document.createElement('tbody');
+    for (const row of rows) {
+      const line = document.createElement('tr');
+      const values = [row.name, row.waiting ? '…' : row.races, row.waiting ? '…' : row.wins,
+        row.waiting ? '…' : row.podiums, row.waiting ? '…' : row.totals.laps,
+        row.waiting ? '…' : row.totals.overtakes];
+      for (const value of values) { const cell = document.createElement('td'); cell.textContent = String(value); line.appendChild(cell); }
+      body.appendChild(line);
+    }
+    table.appendChild(body); target.replaceChildren(table);
+    const note = document.createElement('small');
+    note.className = 'muted';
+    note.textContent = 'Race history and cumulative milestones are synchronized through Archipelago DataStorage.';
+    target.appendChild(note);
+  }
+  function requestPlayerStats() {
+    if (!client.isConnected || !client.roomInfo || !client.roomInfo.seed_name) return;
+    const players = (client.players || []).filter(player => Number(player.team) === Number(client.team)
+      && player.slot !== undefined && player.slot !== null
+      && client.gameOfPlayer(player.slot) === window.ScudAPData.GAME_NAME);
+    const seed = client.roomInfo.seed_name;
+    requestedKeys = players.map(player => ({ slot: player.slot,
+      key: 'scudrace_progress_' + seed + '_' + client.team + '_' + player.slot }));
+    const keys = requestedKeys.filter(player => player.slot !== client.slot).map(player => player.key);
+    if (keys.length) client.send({ cmd: 'Get', keys: Array.from(new Set(keys)) });
+    renderComparison();
+  }
+  function download(name, type, text) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = name; anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  function csvCell(value) {
+    const text = value === null || value === undefined ? '' : String(value);
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  function exportRecords(format) {
+    const records = client.getSharedProgress ? client.getSharedProgress().records : [];
+    const seed = client.roomInfo && client.roomInfo.seed_name || 'offline';
+    if (format === 'json') {
+      download('scudrace-' + seed + '-history.json', 'application/json',
+        JSON.stringify({ seed, slot: client.slot, records }, null, 2));
+      return;
+    }
+    const headers = ['id', 'recordedAt', 'variant', 'car', 'transmission', 'position', 'laps', 'overtakes', 'durationMs', 'deviceId'];
+    const lines = [headers.join(','), ...records.map(record => headers.map(key => csvCell(record[key])).join(','))];
+    download('scudrace-' + seed + '-history.csv', 'text/csv;charset=utf-8', '\ufeff' + lines.join('\r\n'));
+  }
+  box.querySelector('#exportCsv').addEventListener('click', () => exportRecords('csv'));
+  box.querySelector('#exportJson').addEventListener('click', () => exportRecords('json'));
+  client.on('connected', () => { remote.clear(); requestPlayerStats(); });
+  client.on('disconnected', renderComparison);
+  client.on('retrieved', keys => {
+    for (const player of requestedKeys) {
+      if (Object.prototype.hasOwnProperty.call(keys, player.key)) remote.set(player.key, keys[player.key] || {});
+    }
+    renderComparison();
+  });
+  let refreshTimer = null;
+  client.on('progress', () => {
+    if (refreshTimer) return;
+    refreshTimer = setTimeout(() => { refreshTimer = null; renderComparison(); }, 500);
+  });
+  client.on('items', renderComparison);
+  setInterval(requestPlayerStats, 30000);
+  renderComparison();
+})();

@@ -111,13 +111,19 @@ class TestTrophyHunt(ScudRaceTestBase):
 
 
 class TestTrophyHuntClamped(ScudRaceTestBase):
-    options = {"goal": "trophy_hunt", "trophy_pieces_total": 50,
+    options = {"goal": "trophy_hunt", "trophy_pieces_total": 50, "paint_unlocks": True,
                "reverse_mode": "off", "car_checks": "off", "include_super_beginner": False,
                "overtake_checks": False, "lap_checks": False, "finish_race_checks": False}
 
     def test_total_lowered(self) -> None:
         self.assertLess(self.world.trophy_total, 50)
         self.assertGreaterEqual(self.world.trophy_total, 1)
+        pieces = [item for item in self.multiworld.itempool
+                  if item.player == self.player and item.name == "Trophy Piece"]
+        paints = [item for item in self.multiworld.itempool
+                  if item.player == self.player and item.name.startswith("Paint Scheme: ")]
+        self.assertGreaterEqual(len(pieces), 1, "optional paints must not consume the last Trophy Hunt slot")
+        self.assertLessEqual(len(paints), 8)
 
 
 class TestGrandSlam(ScudRaceTestBase):
@@ -157,6 +163,9 @@ class TestPodiumTopFive(ScudRaceTestBase):
             variant = variant_name(course, reverse)
             location = self.multiworld.get_location(f"{variant}: Top 5", self.player)
             self.assertEqual(location.item.name, "Podium")
+            top_three = self.multiworld.get_location(f"{variant}: Top 3", self.player)
+            self.assertTrue(top_three.item is None or top_three.item.name != "Podium",
+                            "Top 5 mode must not keep the progression event attached to Top 3")
 
     def test_slot_data_exposes_custom_position(self) -> None:
         self.assertEqual(self.world.fill_slot_data()["podium_position"], 5)
@@ -238,3 +247,28 @@ class TestCustomProgress(ScudRaceTestBase):
         self.assertNotIn("Overtake 20 Cars", names)
         self.assertIn("Complete 30 Laps", names)
         self.assertNotIn("Complete 5 Laps", names)
+
+class TestPaintUnlocks(ScudRaceTestBase):
+    options = {"paint_unlocks": True}
+
+    def test_paint_schemes_are_optional_useful_items(self) -> None:
+        from ..data import PAINT_SCHEMES, paint_item
+
+        pool = {item.name: item for item in self.multiworld.itempool if item.player == self.player}
+        for scheme in PAINT_SCHEMES:
+            name = paint_item(scheme)
+            self.assertIn(name, pool)
+            self.assertIn(ItemClassification.useful, pool[name].classification)
+        slot_data = self.world.fill_slot_data()
+        self.assertTrue(slot_data["paint_unlocks"])
+        self.assertEqual(slot_data["paint_schemes"], PAINT_SCHEMES)
+
+
+class TestPaintUnlocksOff(ScudRaceTestBase):
+    def test_paint_schemes_do_not_change_default_item_pool(self) -> None:
+        from ..data import PAINT_SCHEMES, paint_item
+
+        pool = {item.name for item in self.multiworld.itempool if item.player == self.player}
+        self.assertFalse(any(paint_item(scheme) in pool for scheme in PAINT_SCHEMES))
+        self.assertFalse(self.world.fill_slot_data()["paint_unlocks"])
+

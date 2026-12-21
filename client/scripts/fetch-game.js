@@ -47,11 +47,19 @@ function main() {
     fs.rmSync(DEST, { recursive: true, force: true });
   }
 
-  console.log(`Cloning ${cfg.repo} ...`);
-  git('clone', cfg.repo, DEST);
-  if (ref) {
-    console.log(`Pinning to version ${ref} ...`);
-    git('-C', DEST, 'checkout', '--detach', ref);
+  // Fetch only the pinned revision. A full clone downloads history that the
+  // desktop client never uses and is repeated by CI on clean runners.
+  console.log(`Fetching ${cfg.repo} at ${ref || 'default HEAD'} ...`);
+  fs.mkdirSync(DEST, { recursive: true });
+  try {
+    git('init', DEST);
+    git('-C', DEST, 'remote', 'add', 'origin', cfg.repo);
+    if (ref) git('-C', DEST, 'fetch', '--depth', '1', 'origin', ref);
+    else git('-C', DEST, 'fetch', '--depth', '1', 'origin', 'HEAD');
+    git('-C', DEST, 'checkout', '--detach', 'FETCH_HEAD');
+  } catch (error) {
+    fs.rmSync(DEST, { recursive: true, force: true });
+    throw error;
   }
 
   // Sanity check: the files the client relies on, and the license files.

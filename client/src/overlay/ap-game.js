@@ -59,11 +59,22 @@
 
   /** A mapped field must be {base: 'ram'|'heap', offset, type}; anything else is dropped. */
   function cleanField(f) {
-    if (!f || typeof f !== 'object') return null;
-    if (!['ram', 'heap'].includes(f.base) || !(f.offset >= 0) || !mem.TYPE_SIZE[f.type]) return null;
-    const result = { base: f.base, offset: Number(f.offset), type: f.type };
-    if (Array.isArray(f.activeValues)) result.activeValues = f.activeValues.filter(Number.isInteger);
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+    const offset = Number(f.offset);
+    if (!['ram', 'heap'].includes(f.base) || !Number.isSafeInteger(offset) || offset < 0
+        || !mem.TYPE_SIZE[f.type]) return null;
+    if (f.activeValues !== undefined && (!Array.isArray(f.activeValues)
+        || !f.activeValues.every(Number.isFinite))) return null;
+    if (f.base === 'ram' && offset + mem.TYPE_SIZE[f.type] > 8 * 1024 * 1024) return null;
+    const result = { base: f.base, offset, type: f.type };
+    if (Array.isArray(f.activeValues)) result.activeValues = f.activeValues.filter(Number.isFinite);
     return result;
+  }
+
+  function cleanValueMap(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(([key,label]) =>
+      typeof key === 'string' && key.length > 0 && typeof label === 'string' && label.length > 0));
   }
 
   function normalizeAddresses(a) {
@@ -74,12 +85,14 @@
     // engine ran (see ap-inject.js), so they are dropped with a note.
     const legacy = Object.values(fields).filter((f) => f && f.worker).length;
     if (legacy) log(`addresses.json: ${legacy} field(s) from the old worker format were dropped; map them again.`);
-    out.courseValues = (a && a.courseValues) || {};
-    out.carValues = (a && a.carValues) || {};
-    out.transmissionValues = (a && a.transmissionValues) || {};
-    out.positionValues = (a && a.positionValues) || {};
-    out.overtakeValues = (a && a.overtakeValues) || {};
-    out.lapValues = (a && a.lapValues) || {};
+    out.courseValues = cleanValueMap(a && a.courseValues);
+    out.carValues = cleanValueMap(a && a.carValues);
+    out.transmissionValues = cleanValueMap(a && a.transmissionValues);
+    out.positionValues = cleanValueMap(a && a.positionValues);
+    out.overtakeValues = cleanValueMap(a && a.overtakeValues);
+    out.lapValues = cleanValueMap(a && a.lapValues);
+    const invalid = Object.entries(fields).filter(([name,value]) => value && FIELD_NAMES.includes(name) && !out.fields[name]).length;
+    if (invalid) log(`addresses.json: ignored ${invalid} invalid memory field(s).`);
     out.positionBase = Number.isFinite(Number(a && a.positionBase)) ? Number(a.positionBase) : 1;
     return out;
   }
@@ -90,8 +103,8 @@
       fetchJson('/ap/addresses.json'),
       fetchJson('/ap-user/addresses.json').catch(() => null),
     ]);
-    const outdated = user && ((Number(user.version) || 0) < bundled.version
-      || (user.gameRef && user.gameRef !== bundled.gameRef));
+    const outdated = user && (Number(user.version) !== Number(bundled.version)
+      || user.gameRef !== bundled.gameRef);
     game.addresses = normalizeAddresses(user && !outdated ? user : bundled);
     game.addressesSource = outdated ? 'package (older user map ignored)' : user ? 'user (%APPDATA%)' : 'package default';
     if (outdated) log('Using the bundled RAM map. Your old addresses.json was left unchanged.');
@@ -262,6 +275,8 @@
         variant, car, transmission: transmission || null, position: pos, source,
         laps: game.race && Number(game.race.completedLaps) || 0,
         overtakes: game.race && Number(game.race.overtakes) || 0,
+        // Client-observed elapsed duration, not the arcade's official lap/race clock.
+        durationMs: game.race && game.race.startedAt ? Math.max(0, Date.now() - game.race.startedAt) : null,
       });
     }
 
@@ -394,10 +409,8 @@
   // ---------------------------------------------------------------------------
   // Scud Coins -> hints
   // ---------------------------------------------------------------------------
-  // The APWorld sends `hint_targets` in slot_data: where each of this player's
-  // progression items was placed. Each hint reveals one target that is still
-  // missing. Hints are shown locally (and optionally shared in chat); they do
-  // NOT spend the server's hint points.
+  // Scud Coins purchase official priority hints through the Archipelago server.
+  // The server stores them for the tracker and sends standard Hint messages.
   const HINT_PRIORITY = ['Course: ', 'Car: ', 'Transmission: ', 'Reverse', 'Hidden Vehicle: '];
 
   function hintPriority(itemName) {
@@ -414,8 +427,19 @@
 
   const loadJson = (key, def) => { try { return JSON.parse(LS.getItem(key)) ?? def; } catch (_) { return def; } };
 
-  /** Hints already bought in this seed/slot: [{item, player, location, text}]. */
-  game.coinHints = () => loadJson(client.saveKey('coinHints'), []);
+  /** Server-confirmed global hints registered for this seed and slot. */
+  game.coinHints = () => {
+    const local = loadJson(client.saveKey('coinHints'), []);
+    const shared = Object.entries(client.sharedProgress || {})
+      .filter(([key, value]) => key.startsWith('_coin_hints_') && Array.isArray(value))
+      .flatMap(([, value]) => value);
+    const unique = new Map();
+    for (const hint of [...shared, ...local]) {
+      if (!hint) continue;
+      unique.set(String(hint.player) + ':' + String(hint.location), hint);
+    }
+    return Array.from(unique.values());
+  };
 
   game.coinStatus = function () {
     const owned = client.items.filter((it) => client.itemName(it.item) === 'Scud Coin').length;
@@ -427,35 +451,39 @@
 
   function openHintTargets() {
     const hinted = new Set(game.coinHints().map((h) => `${h.player}:${h.location}`));
-    return (sd().hint_targets || []).filter((t) => !game.has(t.item) && !hinted.has(`${t.player}:${t.location}`));
+    const serverHinted = new Set((client.serverHints || []).filter(hint => {
+      const receiver = hint.receiving_player ?? hint.receivingPlayer ?? hint[0];
+      return receiver === undefined || Number(receiver) === Number(client.slot);
+    }).map(hint => Number(hint.location ?? hint[2])).filter(Number.isSafeInteger));
+    return (sd().hint_targets || []).filter((t) => !game.has(t.item)
+      && !hinted.has(`${t.player}:${t.location}`)
+      && !serverHinted.has(Number(t.location)));
   }
   game.hintsRemaining = () => openHintTargets().length;
 
   /**
-   * Spends coins for one hint.
-   * @param {{share?: boolean}} opts  share = also post the hint in the server chat
-   * @returns {{ok: boolean, text?: string, error?: string}}
+   * Spends one Scud Coin balance unit to create a persistent server-side
+   * Archipelago hint. The server broadcasts the real Hint message to clients
+   * and exposes it to the multiworld tracker.
    */
-  game.useCoinHint = function ({ share = false } = {}) {
+  game.useCoinHint = function () {
     if (!client.isConnected) return { ok: false, error: 'Connect to Archipelago first.' };
     const st = game.coinStatus();
     if (st.available < 1) return { ok: false, error: `Not enough Scud Coins (${st.left}/${st.perHint}).` };
     const t = openHintTargets().sort((a, b) => hintPriority(a.item) - hintPriority(b.item))[0];
     if (!t) return { ok: false, error: 'Nothing left to hint — all your items are found or hinted.' };
-
-    const where = t.player === client.slot
-      ? `in your own world at "${client.locationName(t.location)}"`
-      : `in ${client.playerName(t.player)}'s world at "${client.locationName(t.location, client.gameOfPlayer(t.player))}"`;
-    const text = `${t.item} is ${where}`;
+    if (typeof client.createServerHint !== 'function' || !client.createServerHint(t.location, t.player)) {
+      return { ok: false, error: 'Could not create the Archipelago hint.' };
+    }
+    const record = { ...t, text: `${t.item} · ${client.locationName(t.location, client.gameOfPlayer(t.player))}` };
     const list = game.coinHints();
-    list.push({ ...t, text });
+    list.push(record);
     LS.setItem(client.saveKey('coinHints'), JSON.stringify(list));
-
-    notify(`💡 ${text}`, 'success');
-    log(`Scud Coin hint: ${text}`);
-    if (share) client.say(`[Scud Coin hint] ${client.playerName(client.slot)}'s ${text}`);
+    if (typeof client.addCoinHint === 'function') client.addCoinHint(record);
+    notify('Archipelago hint created and shared with the multiworld.', 'success');
+    log('Scud Coin spent: a priority hint was created on the Archipelago server.');
     if (ScudAP.ui) ScudAP.ui.refresh();
-    return { ok: true, text };
+    return { ok: true, text: record.text };
   };
 
   // ---------------------------------------------------------------------------
@@ -673,7 +701,8 @@
       const valid = reasons.length === 0;
       const blocked = reasons.join(', ');
       game.race = { variant, car, transmission, valid, blocked, finishedSeen: finished, pending: null,
-        lastPosition: null, lastOvertakeCounter: null, overtakes: 0, lastLap: null, completedLaps: 0,
+        startedAt: Date.now(), lastPosition: null, lastOvertakeCounter: null, overtakes: 0,
+        lastLap: null, completedLaps: 0,
       };
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
       if (!valid && client.isConnected) {
@@ -722,16 +751,18 @@
   const milestones = kind => sd()[series[kind][0]] || [];
   const progressKey = kind => client.saveKey(`progress.${client.team || 0}.${kind}`);
   const totals = { overtakes: 0, laps: 0, races: 0 };
+  const localTotals = { overtakes: 0, laps: 0, races: 0 };
 
   function restoreTotals() {
     if (!cumulative()) return;
     for (const kind of Object.keys(series)) {
       const name = series[kind][1];
       const saved = Number(LS.getItem(progressKey(kind)));
+      localTotals[kind] = Number.isSafeInteger(saved) ? Math.max(0, saved) : 0;
+      if (client.updateSharedTotals) client.updateSharedTotals(kind, localTotals[kind]);
       const shared = client.getSharedProgress ? client.getSharedProgress().totals : {};
       const confirmed = milestones(kind).filter(n => isChecked(name(n)));
-      totals[kind] = Math.max(Number.isSafeInteger(saved) ? saved : 0, Number(shared && shared[kind]) || 0, 0, ...confirmed);
-      if (client.updateSharedTotals) client.updateSharedTotals(kind, totals[kind]);
+      totals[kind] = Math.max(Number(shared && shared[kind]) || 0, 0, ...confirmed);
       sendRaceMilestone(kind, 0, 0);
     }
   }
@@ -744,9 +775,11 @@
     const name = series[kind][1];
     let steps;
     if (cumulative()) {
-      totals[kind] += delta;
-      LS.setItem(progressKey(kind), String(totals[kind]));
-      if (client.updateSharedTotals) client.updateSharedTotals(kind, totals[kind]);
+      localTotals[kind] += delta;
+      LS.setItem(progressKey(kind), String(localTotals[kind]));
+      if (client.updateSharedTotals) client.updateSharedTotals(kind, localTotals[kind]);
+      const shared = client.getSharedProgress ? client.getSharedProgress().totals : {};
+      totals[kind] = Math.max(Number(shared && shared[kind]) || 0, totals[kind]);
       steps = milestones(kind).filter(n => n <= totals[kind]);
     } else {
       steps = Array.from({ length: Math.min(count, passing ? 7 : 5) }, (_, i) => i + 1);
@@ -815,40 +848,30 @@
     game.reportRace({ variant: race.variant, car: race.car, transmission: race.transmission, position: pos, source: 'auto' });
   }
 
-  // Diagnostics for the Connection tab. Only locations present in this slot can be sent.
-  game.raceStatus = function () {
-    const map = game.addresses;
-    if (!map) return 'Waiting for RAM map';
-    const prefix = `Map v${map.version || '?'} · `;
-    if (!client.isConnected) return prefix + 'Connect to Archipelago to send checks';
-    if (!mem.ready()) return prefix + 'Waiting for game RAM';
-    if (!game.capabilities().autoRace) return prefix + 'Incomplete RAM map. Restore the bundled addresses.json.';
-    const race = game.race;
-    if (race && !race.valid) return prefix + 'Checks blocked: ' + race.blocked;
-    if (!race && client.inventoryReady === false) return prefix + 'Waiting for inventory';
-    const state = race ? `${race.variant} · ${race.car} · ${race.finishedSeen ? 'Finish' : 'Racing'}`
-      : game.live.selecting ? 'Selecting' : 'Waiting for race';
-    function progress(enabled, mapped, makeName, max, count) {
-      if (enabled === false) return 'off in slot';
-      if (!mapped) return 'unmapped';
-      const kind = Object.keys(series).find(key => series[key][1] === makeName);
-      const steps = cumulative() ? milestones(kind) : Array.from({ length: max }, (_, i) => i + 1);
-      const ids = steps.map(n => client.locationId(makeName(n)));
-      const present = ids.filter(id => id !== undefined && (client.missing.has(id) || client.checked.has(id)));
-      if (!present.length) return 'absent from slot';
-      if (cumulative()) {
-        const next = steps.find(n => n > totals[kind]);
-        return `${totals[kind]} total · ${next ? 'next at ' + next : 'complete'}`;
+  function syncSharedMilestones(meta = {}) {
+    if (!client.isConnected || !cumulative() || !client.getSharedProgress) return;
+    const shared = client.getSharedProgress().totals || {};
+    for (const kind of Object.keys(series)) {
+      totals[kind] = Math.max(totals[kind], Number(shared[kind]) || 0);
+      const makeName = series[kind][1];
+      const pending = client.readPendingChecks ? client.readPendingChecks() : new Set();
+      const names = milestones(kind).filter(n => n <= totals[kind]).map(makeName)
+        .filter(name => {
+          const id = client.locationId(name);
+          return id !== undefined && client.missing.has(id) && !pending.has(id);
+        });
+      const sent = client.sendChecks(names.map(name => client.locationId(name)));
+      if (sent && meta.source === 'remote' && meta.remoteAdvanced) {
+        const message = 'Progress synchronized from another computer: ' + names.slice(0, sent).join(' · ');
+        log(message);
+        notify(message, 'success');
       }
-      return `${count || 0} this race, ${present.filter(id => client.checked.has(id)).length}/${present.length} checked`;
     }
-    const passes = (field('currentPosition') && Object.keys(map.positionValues).length)
-      || (field('overtakeCounter') && Object.keys(map.overtakeValues).length);
-    const laps = field('currentLap') && Object.keys(map.lapValues).length;
-    return prefix + state + ' · Passes: ' + progress(sd().overtake_checks, passes, D.locOvertakes, 7, race?.overtakes)
-      + ' · Laps: ' + progress(sd().lap_checks, laps, D.locLaps, 5, race?.completedLaps)
-      + (milestones('races').length ? ' · Finishes: ' + progress(true, true, D.locRaces, 0) : '');
-  };
+    game.checkGoal();
+  }
+  // This is a small threshold-only scan. Keep it synchronous so milestone
+  // checks are visible to the client as soon as the shared counter advances.
+  client.on('progress', (progress, meta) => syncSharedMilestones(meta));
 
   function pollLoop() {
     try {
