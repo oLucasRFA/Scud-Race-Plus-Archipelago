@@ -362,11 +362,20 @@
         // When the server has no legacy aggregate, a saved local total belongs
         // in this device's new counter. If a legacy aggregate exists, the local
         // value is already represented by that max-merged value and stays a baseline.
+        const baselineKey = '_device_' + this.deviceId + '_baseline_' + kind;
+        const counterKey = this.deviceCounterKey(kind);
+        const localBaseline = Math.max(0, Number(merged[baselineKey]) || 0);
         if (merged[baseKey] === 0) {
-          const baselineKey = '_device_' + this.deviceId + '_baseline_' + kind;
-          const counterKey = this.deviceCounterKey(kind);
-          merged[counterKey] = Math.max(Number(merged[counterKey]) || 0, Number(merged[baselineKey]) || 0);
+          // No legacy base exists, so all pre-response local progress becomes
+          // the first per-device counter value.
+          merged[counterKey] = Math.max(Number(merged[counterKey]) || 0, localBaseline);
           merged[baselineKey] = 0;
+        } else if (localBaseline > merged[baseKey]) {
+          // If this computer advanced beyond the legacy aggregate before its
+          // first DataStorage response, migrate only that excess as new progress.
+          merged[counterKey] = Math.max(Number(merged[counterKey]) || 0,
+            localBaseline - merged[baseKey]);
+          merged[baselineKey] = merged[baseKey];
         }
       }
       this.sharedProgress = merged;
@@ -445,8 +454,9 @@
       const previousCounter = Number(this.sharedProgress[key]) || 0;
       if (!Number.isFinite(Number(this.sharedProgress[baselineKey]))) {
         const legacyBase = Number(this.sharedProgress['_legacy_base_' + kind]) || 0;
-        this.sharedProgress[baselineKey] = (!this.sharedProgressLoaded || legacyBase > 0)
-          ? Math.max(0, Number(value) || 0) : 0;
+        const current = Math.max(0, Number(value) || 0);
+        this.sharedProgress[baselineKey] = !this.sharedProgressLoaded
+          ? current : legacyBase > 0 ? Math.min(current, legacyBase) : 0;
       }
       const baseline = Number(this.sharedProgress[baselineKey]) || 0;
       const next = Math.max(Number(this.sharedProgress[key]) || 0, Math.max(0, (Number(value) || 0) - baseline));
