@@ -9,6 +9,7 @@ window.ScudAP.mountYaml = form => {
       trophy_pieces_total: [10,1,50,'trophy_hunt'],
       trophy_pieces_percentage: [70,1,100,'trophy_hunt'],
       podium_required: [5,1,9,'podium'],
+      podium_position: [3,1,5,'podium'],
       final_boss_wins_required: [3,0,8,'final_boss'],
       check_percentage_required: [70,10,100,'check_percentage'],
     },
