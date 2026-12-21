@@ -16,6 +16,7 @@ const records=[
   {id:'r1',recordedAt:utc,position:1,variant:'Expert',car:'Porsche 911 GT2',transmission:'Manual',laps:7,overtakes:45},
   {id:'r2',recordedAt:utc+60000,position:2,variant:'Medium',car:'Ferrari F40',transmission:'Automatic',laps:5,overtakes:40},
   {id:'r3',recordedAt:utc-86400000,position:1,variant:'Beginner',car:'Dodge Viper GTS-R',transmission:'Manual',laps:7,overtakes:80},
+  {id:'r4',recordedAt:utc+120000,position:4,variant:'Expert Reverse',car:'Cat',transmission:'Automatic',laps:0,overtakes:0},
 ];
 const progress=E.dailyProgress(records,day);
 assert(progress.every(x=>Number.isFinite(x.progress)&&x.progress>=0&&x.progress<=x.target),'daily progress stays within target bounds');
@@ -25,6 +26,6 @@ assert(result.find(x=>x.id==='hundred-races').complete,'race milestone achieveme
 assert(result.find(x=>x.id==='hundred-laps').complete,'lap milestone achievements use synchronized totals');
 assert(result.find(x=>x.id==='thousand-overtakes').complete,'overtake milestone achievements use synchronized totals');
 assert(result.find(x=>x.id==='first-win').complete,'win achievement reads a race result');
-assert(result.find(x=>x.id==='all-gt-cars').progress===3,'car variety counts distinct recorded cars');
+assert(result.find(x=>x.id==='all-gt-cars').progress===3,'car variety counts distinct GT cars, not hidden vehicles');
 assert.throws(()=>E.dailyChallenges('not-a-date'));
 console.log('ok: daily challenges and local achievement calculations');
