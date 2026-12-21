@@ -384,6 +384,7 @@
   function hintPriority(itemName) {
     const s = sd();
     if (s.goal === 'trophy_hunt' && itemName === D.TROPHY_PIECE) return -2;
+    if (s.goal === 'podium' && itemName === D.PODIUM_ITEM) return -2;
     if (s.goal === 'final_boss' && s.final_boss
         && itemName === D.transmissionItem(s.final_boss.transmission)) return -2;
     // Courses required by the goal come first.
