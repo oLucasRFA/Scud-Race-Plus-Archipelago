@@ -28,7 +28,7 @@
   * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
   .panel {
     --race-blue: #3478e5;
-    --race-red: #d62c32;
+    --race-orange: #f28b32;
     --race-metal: #929aa4;
     position: fixed; top: 14px; right: 14px;
     width: min(472px, calc(100vw - 28px));
@@ -43,7 +43,7 @@
   }
   .panel::before {
     content: ""; position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: 5px;
-    background: linear-gradient(90deg, var(--race-red) 0 25%, #e8e9e8 25% 27%,
+    background: linear-gradient(90deg, var(--race-orange) 0 25%, #e8e9e8 25% 27%,
       #343940 27% 73%, var(--race-blue) 73% 100%);
   }
   .panel.open { display: flex; }
@@ -53,15 +53,15 @@
     background: linear-gradient(105deg, #252b34, #14181e 65%, #101318);
   }
   .brand-mark {
-    width: 39px; height: 35px; flex: 0 0 39px; display: grid; place-items: center;
-    border: 1px solid #aab2bc; background: linear-gradient(145deg, #4a515a, #15191f 70%);
-    box-shadow: inset 0 0 0 2px #ffffff16, 0 2px 4px #0008;
-    transform: skewX(-8deg); color: #fff;
+    width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center;
+    padding: 2px; overflow: hidden; border: 1px solid #7da8ec; border-radius: 4px;
+    background: radial-gradient(circle at 50% 42%, #315d9e, #101722 72%);
+    box-shadow: inset 0 0 0 2px #ffffff16, 0 2px 5px #0009, 0 0 10px #3478e522;
   }
-  .brand-mark span { transform: skewX(8deg); font: italic 900 19px/1 Impact, "Arial Black", sans-serif; letter-spacing: -1px; }
+  .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .brand-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .brand-copy b { color: #f3f4f5; font: italic 900 16px/1 Impact, "Arial Black", sans-serif; letter-spacing: 1px; white-space: nowrap; }
-  .brand-copy b span { color: #ed4248; }
+  .brand-copy b span { color: #ff9b3d; }
   .brand-copy small { color: #9ea8b5; font: 700 8px/1.2 Arial, sans-serif; letter-spacing: .19em; white-space: nowrap; }
   header .sp { flex: 1; }
   .connection-state {
@@ -96,7 +96,7 @@
   nav button.active {
     color: #fff; border-color: #477bd3;
     background: linear-gradient(#2a5eae, #173b78);
-    box-shadow: inset 0 -2px 0 var(--race-red), inset 0 1px #ffffff38;
+    box-shadow: inset 0 -2px 0 var(--race-orange), inset 0 1px #ffffff38;
   }
   .tab { display: none; flex: 1 1 auto; min-height: 0; padding: 13px 14px 15px; overflow: auto; }
   .tab.active { display: block; }
@@ -140,7 +140,7 @@
   ul.list li:nth-child(even) { background: #ffffff05; }
   ul.list li small { font-size: 9px; }
   h4 { margin: 13px 0 6px; color: #e6ebf0; font-size: 10px; text-transform: uppercase; letter-spacing: .14em; }
-  h4::before { content: ""; display: inline-block; width: 3px; height: 9px; margin-right: 7px; background: #d62c32; vertical-align: -1px; }
+  h4::before { content: ""; display: inline-block; width: 3px; height: 9px; margin-right: 7px; background: #f28b32; vertical-align: -1px; }
   #coinBox { padding: 12px; border: 1px solid #485463; border-top: 2px solid #d6a846; border-radius: 3px; background: linear-gradient(135deg, #24251f, #14171a 62%); }
   #coinBox h4 { margin-top: 0; color: #e8c36b; }
   #coinInfo { line-height: 1.65; }
@@ -181,7 +181,7 @@
     animation: in .2s ease-out; max-width: 100%;
   }
   .toast.unlock { border-left-color: #49d28a; } .toast.warn { border-left-color: #f1bd4e; }
-  .toast.success { border-left-color: #4385ed; } .toast.death { border-left-color: #ff5269; background: #441627; }
+  .toast.success { border-left-color: #f28b32; } .toast.death { border-left-color: #ff5269; background: #441627; }
   .toast.goal { border-left-color: #ffd700; font-size: 14px; }
   .toast.out { opacity: 0; transition: opacity .4s; }
   @keyframes in { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -194,7 +194,7 @@
     position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 2147483644;
     pointer-events: none; width: max-content; max-width: min(92vw, 780px);
     padding: 8px 14px; color: #fff; background: rgba(8,16,30,.94);
-    border-top: 2px solid #4385ed; border-radius: 3px;
+    border-top: 2px solid #f28b32; border-radius: 3px;
     font: 600 clamp(11px,1.4vw,14px)/1.4 system-ui; text-align: center;
   }
   #selection strong { color: #7af6cf; } #selection small { color: #ffbf78; letter-spacing: .12em; }
@@ -206,7 +206,7 @@
     .panel { top: 8px; right: 8px; width: calc(100vw - 16px); height: calc(100vh - 16px); max-height: calc(100vh - 16px); }
     .panel-header { gap: 7px; padding: 13px 9px 10px; }
     .brand-copy b { font-size: 14px; } .brand-copy small { font-size: 7px; letter-spacing: .12em; }
-    .brand-mark { width: 33px; height: 31px; flex-basis: 33px; }
+    .brand-mark { width: 36px; height: 36px; flex-basis: 36px; }
     .connection-state { padding: 5px 6px; } .connection-state small { max-width: 76px; font-size: 9px; }
     nav { gap: 3px; padding: 7px 7px; }
     nav button { gap: 3px; padding: 8px 2px; font-size: 9px; letter-spacing: .02em; }
@@ -229,7 +229,7 @@
 <div class="hint">F9 · Archipelago</div>
 <section class="panel" role="dialog" aria-label="Archipelago panel">
   <header class="panel-header">
-    <div class="brand-mark" aria-hidden="true"><span>SR</span></div>
+    <div class="brand-mark"><img src="/ap/arcade-wheel.png" alt="Scud Race Plus application icon"></div>
     <div class="brand-copy"><b>SCUD RACE <span>PLUS</span></b><small>ARCHIPELAGO MULTIWORLD</small></div>
     <span class="sp"></span>
     <div class="connection-state" aria-live="polite"><span class="dot" id="dot"></span><small id="hdrStatus">disconnected</small></div>
@@ -283,7 +283,7 @@
   </div>
   <div class="tab" data-tab="log" aria-label="Archipelago chat">
     <div class="log" id="logBox" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="Chat messages"></div>
-    <div class="row" style="margin-top:6px"><input id="sayInput" placeholder="Message, !hint or /help" aria-label="Chat message">
+    <div class="row" style="margin-top:6px"><input id="sayInput" placeholder="Message, !help or !hint" aria-label="Chat message">
       <button class="btn small" id="sayBtn" type="button" style="flex:0 0 auto">Send</button></div>
   </div>
 
