@@ -895,7 +895,8 @@
         return `${totals[kind]} total · ${next ? 'next at ' + next : 'complete'}`;
       }
       const confirmed = present.filter(id => client.checked.has(id)).length;
-      const pending = client.readPendingChecks ? present.filter(id => client.readPendingChecks().has(id)).length : 0;
+      const pendingSet = client.readPendingChecks ? client.readPendingChecks() : new Set();
+      const pending = present.filter(id => pendingSet.has(id)).length;
       return `${count || 0} this race, ${confirmed}/${present.length} confirmed, ${pending} pending`;
     }
     const passes = (field('currentPosition') && Object.keys(map.positionValues).length)
