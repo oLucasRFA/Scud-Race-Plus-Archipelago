@@ -112,40 +112,6 @@
   };
   game.normalizeAddresses = normalizeAddresses;
 
-  game.getDiagnostics = function () {
-    const map = game.addresses || {};
-    const capabilities = game.capabilities();
-    const mapped = {};
-    for (const name of FIELD_NAMES) {
-      const f = map.fields && map.fields[name];
-      mapped[name] = f ? { base: f.base, offset: f.offset, type: f.type } : null;
-    }
-    return {
-      clientVersion: ScudAP.version || 'unknown',
-      gameRef: map.gameRef || null,
-      mapVersion: map.version || null,
-      mapSource: game.addressesSource,
-      memoryReady: !!mem.ready(),
-      memoryError: game.memoryError || null,
-      phase: mem.ready() ? mem.phase() : null,
-      sessionDirection: game.engineReverse(),
-      capabilities,
-      fields: mapped,
-      counts: {
-        courses: Object.keys(map.courseValues || {}).length,
-        cars: Object.keys(map.carValues || {}).length,
-        transmissions: Object.keys(map.transmissionValues || {}).length,
-        positions: Object.keys(map.positionValues || {}).length,
-        overtakes: Object.keys(map.overtakeValues || {}).length,
-        laps: Object.keys(map.lapValues || {}).length,
-      },
-      raceStatus: game.raceStatus(),
-      connected: !!client.isConnected,
-      seed: client.roomInfo && client.roomInfo.seed_name || null,
-      slot: client.creds && client.creds.slot || null,
-    };
-  };
-
   game.saveAddresses = async function () {
     const r = await fetch('/ap-user/addresses.json', {
       method: 'PUT',
@@ -464,7 +430,18 @@
   const loadJson = (key, def) => { try { return JSON.parse(LS.getItem(key)) ?? def; } catch (_) { return def; } };
 
   /** Hints already bought in this seed/slot: [{item, player, location, text}]. */
-  game.coinHints = () => loadJson(client.saveKey('coinHints'), []);
+  game.coinHints = () => {
+    const local = loadJson(client.saveKey('coinHints'), []);
+    const shared = Object.entries(client.sharedProgress || {})
+      .filter(([key, value]) => key.startsWith('_coin_hints_') && Array.isArray(value))
+      .flatMap(([, value]) => value);
+    const unique = new Map();
+    for (const hint of [...shared, ...local]) {
+      if (!hint) continue;
+      unique.set(String(hint.player) + ':' + String(hint.location), hint);
+    }
+    return Array.from(unique.values());
+  };
 
   game.coinStatus = function () {
     const owned = client.items.filter((it) => client.itemName(it.item) === 'Scud Coin').length;
@@ -476,35 +453,39 @@
 
   function openHintTargets() {
     const hinted = new Set(game.coinHints().map((h) => `${h.player}:${h.location}`));
-    return (sd().hint_targets || []).filter((t) => !game.has(t.item) && !hinted.has(`${t.player}:${t.location}`));
+    const serverHinted = new Set((client.serverHints || []).filter(hint => {
+      const receiver = hint.receiving_player ?? hint.receivingPlayer ?? hint[0];
+      return receiver === undefined || Number(receiver) === Number(client.slot);
+    }).map(hint => Number(hint.location ?? hint[2])).filter(Number.isSafeInteger));
+    return (sd().hint_targets || []).filter((t) => !game.has(t.item)
+      && !hinted.has(`${t.player}:${t.location}`)
+      && !serverHinted.has(Number(t.location)));
   }
   game.hintsRemaining = () => openHintTargets().length;
 
   /**
-   * Spends coins for one hint.
-   * @param {{share?: boolean}} opts  share = also post the hint in the server chat
-   * @returns {{ok: boolean, text?: string, error?: string}}
+   * Spends one Scud Coin balance unit to create a persistent server-side
+   * Archipelago hint. The server broadcasts the real Hint message to clients
+   * and exposes it to the multiworld tracker.
    */
-  game.useCoinHint = function ({ share = false } = {}) {
+  game.useCoinHint = function () {
     if (!client.isConnected) return { ok: false, error: 'Connect to Archipelago first.' };
     const st = game.coinStatus();
     if (st.available < 1) return { ok: false, error: `Not enough Scud Coins (${st.left}/${st.perHint}).` };
     const t = openHintTargets().sort((a, b) => hintPriority(a.item) - hintPriority(b.item))[0];
     if (!t) return { ok: false, error: 'Nothing left to hint — all your items are found or hinted.' };
-
-    const where = t.player === client.slot
-      ? `in your own world at "${client.locationName(t.location)}"`
-      : `in ${client.playerName(t.player)}'s world at "${client.locationName(t.location, client.gameOfPlayer(t.player))}"`;
-    const text = `${t.item} is ${where}`;
+    if (typeof client.createServerHint !== 'function' || !client.createServerHint(t.location, t.player)) {
+      return { ok: false, error: 'Could not create the Archipelago hint.' };
+    }
+    const record = { ...t, text: `${t.item} · ${client.locationName(t.location, client.gameOfPlayer(t.player))}` };
     const list = game.coinHints();
-    list.push({ ...t, text });
+    list.push(record);
     LS.setItem(client.saveKey('coinHints'), JSON.stringify(list));
-
-    notify(`💡 ${text}`, 'success');
-    log(`Scud Coin hint: ${text}`);
-    if (share) client.say(`[Scud Coin hint] ${client.playerName(client.slot)}'s ${text}`);
+    if (typeof client.addCoinHint === 'function') client.addCoinHint(record);
+    notify('Archipelago hint created and shared with the multiworld.', 'success');
+    log('Scud Coin spent: a priority hint was created on the Archipelago server.');
     if (ScudAP.ui) ScudAP.ui.refresh();
-    return { ok: true, text };
+    return { ok: true, text: record.text };
   };
 
   // ---------------------------------------------------------------------------
@@ -907,7 +888,7 @@
       + (milestones('races').length ? ' · Finishes: ' + progress(true, true, D.locRaces, 0) : '');
   };
 
-  function syncSharedMilestones() {
+  function syncSharedMilestones(meta = {}) {
     if (!client.isConnected || !cumulative() || !client.getSharedProgress) return;
     const shared = client.getSharedProgress().totals || {};
     for (const kind of Object.keys(series)) {
@@ -920,7 +901,7 @@
           return id !== undefined && client.missing.has(id) && !pending.has(id);
         });
       const sent = client.sendChecks(names.map(name => client.locationId(name)));
-      if (sent) {
+      if (sent && meta.source === 'remote' && meta.remoteAdvanced) {
         const message = 'Progress synchronized from another computer: ' + names.slice(0, sent).join(' · ');
         log(message);
         notify(message, 'success');
@@ -930,7 +911,7 @@
   }
   // This is a small threshold-only scan. Keep it synchronous so milestone
   // checks are visible to the client as soon as the shared counter advances.
-  client.on('progress', syncSharedMilestones);
+  client.on('progress', (progress, meta) => syncSharedMilestones(meta));
 
   function pollLoop() {
     try {

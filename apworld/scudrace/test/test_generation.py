@@ -163,6 +163,9 @@ class TestPodiumTopFive(ScudRaceTestBase):
             variant = variant_name(course, reverse)
             location = self.multiworld.get_location(f"{variant}: Top 5", self.player)
             self.assertEqual(location.item.name, "Podium")
+            top_three = self.multiworld.get_location(f"{variant}: Top 3", self.player)
+            self.assertNotEqual(top_three.item.name, "Podium",
+                                "Top 5 mode must not keep the progression event attached to Top 3")
 
     def test_slot_data_exposes_custom_position(self) -> None:
         self.assertEqual(self.world.fill_slot_data()["podium_position"], 5)

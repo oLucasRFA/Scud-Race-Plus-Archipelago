@@ -1,6 +1,19 @@
 'use strict';
 // A static YAML template cannot react to edits. Build a fresh player file
 // with just the goal-specific ranges that the selected goal consumes.
+window.ScudAP.serializeYaml = (slot, values) => {
+  const normalized = { ...values };
+  if (normalized.goal === 'podium') {
+    const position = Number(normalized.podium_position);
+    normalized.podium_position = Number.isInteger(position) ? Math.max(1, Math.min(5, position)) : 3;
+  }
+  const lines = ['name: ' + JSON.stringify(String(slot).trim()), 'game: Scud Race Plus', 'Scud Race Plus:'];
+  for (const [name, value] of Object.entries(normalized)) {
+    if (value === undefined || value === null) continue;
+    lines.push('  ' + name + ': ' + JSON.stringify(value));
+  }
+  return lines.join('\\n') + '\\n';
+};
 window.ScudAP.mountYaml = form => {
   const groups = {
     'Victory': {
@@ -79,7 +92,8 @@ window.ScudAP.mountYaml = form => {
     filter();
   });
   const labels = { finish_race_interval:'Finish interval after 10', overtake_interval:'Interval in 20-car blocks',
-    lap_interval:'Interval in 5-lap blocks', scud_coin_percentage:'Scud Coin chance (%)' };
+    lap_interval:'Interval in 5-lap blocks', scud_coin_percentage:'Scud Coin chance (%)',
+    podium_position:'Podium position (Top N)' };
   presets.trophy_hunt = { goal:'trophy_hunt', trophy_pieces_total:15, trophy_pieces_percentage:70,
     reverse_mode:'single_item', car_checks:'per_car', include_super_beginner:true, hidden_vehicles:true,
     randomize_transmission:true, starting_transmission:'automatic', transmission_checks:true,
@@ -128,9 +142,10 @@ window.ScudAP.mountYaml = form => {
     }
   }
   function filter() {
+    const selectedGoal = form.elements.namedItem('goal')?.value || 'win_all_courses';
     for (const field of controls) {
       if (!field.dataset.goal) continue;
-      field.disabled = field.dataset.goal !== form.elements.goal.value;
+      field.disabled = field.dataset.goal !== selectedGoal;
       field.parentElement.hidden = field.disabled;
     }
   }
@@ -138,15 +153,19 @@ window.ScudAP.mountYaml = form => {
   filter();
   form.onsubmit = event => {
     event.preventDefault();
-    const slot = form.elements.player.value.trim();
-    const lines = ['name: ' + JSON.stringify(slot), 'game: Scud Race Plus', 'Scud Race Plus:'];
+    const slot = form.elements.namedItem('player').value.trim();
+    const values = {};
     for (const f of controls) {
       if (f.disabled) continue;
-      const value = f.type === 'checkbox' ? f.checked : f.type === 'number' ? Number(f.value) : f.value;
-      lines.push('  ' + f.name + ': ' + JSON.stringify(value));
+      values[f.name] = f.type === 'checkbox' ? f.checked : f.type === 'number' ? Number(f.value) : f.value;
     }
+    // Podium position is explicitly persisted, never inferred from the default.
+    if (values.goal === 'podium' && !Object.prototype.hasOwnProperty.call(values, 'podium_position')) {
+      values.podium_position = Number(form.elements.namedItem('podium_position')?.value) || 3;
+    }
+    const yaml = window.ScudAP.serializeYaml(slot, values);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type:'application/yaml'}));
+    a.href = URL.createObjectURL(new Blob([yaml], {type:'application/yaml'}));
     a.download = slot.replace(/[^\w-]/g,'_') + '.yaml';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);

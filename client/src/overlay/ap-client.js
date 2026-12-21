@@ -58,6 +58,8 @@
       this.pendingSharedProgress = {};
       this.sharedProgressWriteTimer = null;
       this.sharedProgressCache = null;
+      this.hintsKeyValue = null;
+      this.serverHints = [];
     }
 
     // ---- events -------------------------------------------------------------
@@ -244,6 +246,8 @@
       this.sharedProgressLoaded = false;
       try { this.sharedProgress = JSON.parse(LS.getItem(this.saveKey('sharedProgress')) || '{}') || {}; } catch (_) { this.sharedProgress = {}; }
       this.sharedProgressKeyValue = null;
+      this.hintsKeyValue = '_read_hints_' + this.team + '_' + this.slot;
+      this.serverHints = [];
       this.invalidateSharedProgressCache();
       const scope = this.saveKey('deathLink.' + this.team);
       if (this.deathScope !== scope) {
@@ -278,7 +282,8 @@
     loadSharedProgress() {
       if (!this.isConnected) return;
       this.sharedProgressKeyValue = this.sharedProgressKey();
-      this.send({ cmd: 'Get', keys: [this.sharedProgressKeyValue] });
+      this.hintsKeyValue = this.hintsKeyValue || ('_read_hints_' + this.team + '_' + this.slot);
+      this.send({ cmd: 'Get', keys: [this.sharedProgressKeyValue, this.hintsKeyValue] });
       this.flushSharedProgressWrite();
     }
 
@@ -319,9 +324,16 @@
 
     on_Retrieved(p) {
       const key = this.sharedProgressKeyValue;
-      this.emit('retrieved', p.keys || {});
-      if (!key || !p.keys || !Object.prototype.hasOwnProperty.call(p.keys, key)) return;
-      const remote = p.keys[key] && typeof p.keys[key] === 'object' ? p.keys[key] : {};
+      const values = p.keys || {};
+      this.emit('retrieved', values);
+      if (this.hintsKeyValue && Object.prototype.hasOwnProperty.call(values, this.hintsKeyValue)) {
+        const hintValue = values[this.hintsKeyValue];
+        this.serverHints = Array.isArray(hintValue) ? hintValue.slice()
+          : Array.isArray(hintValue && hintValue.hints) ? hintValue.hints.slice() : [];
+      }
+      if (!key || !Object.prototype.hasOwnProperty.call(values, key)) return;
+      const previousTotals = this.getSharedProgress().totals;
+      const remote = values[key] && typeof values[key] === 'object' ? values[key] : {};
       const local = this.sharedProgress || {};
       const merged = { ...remote, ...local };
       // Merge per-device histories by record ID. Each device writes only its
@@ -334,6 +346,22 @@
         }
         merged[historyKey] = Array.from(records.values())
           .sort((a, b) => (a.recordedAt || 0) - (b.recordedAt || 0)).slice(-200);
+      }
+      // Coin purchases are stored in a per-device list, so simultaneous writes
+      // from different computers cannot overwrite each other's hint records.
+      const coinHintKeys = new Set(Object.keys(remote).concat(Object.keys(local))
+        .filter(entryKey => entryKey.startsWith('_coin_hints_')));
+      for (const hintKey of coinHintKeys) {
+        const hints = new Map();
+        for (const hint of [
+          ...(Array.isArray(remote[hintKey]) ? remote[hintKey] : []),
+          ...(Array.isArray(local[hintKey]) ? local[hintKey] : []),
+        ]) {
+          if (hint && Number.isSafeInteger(Number(hint.player)) && Number.isSafeInteger(Number(hint.location))) {
+            hints.set(String(hint.player) + ':' + String(hint.location), hint);
+          }
+        }
+        merged[hintKey] = Array.from(hints.values()).slice(-500);
       }
       // G-Counter state is merged pointwise by maximum for every installation,
       // not just this device. This is the CRDT join operation.
@@ -391,7 +419,7 @@
       this.sharedProgressWriteTimer = null;
       const delta = {};
       for (const [entryKey, value] of Object.entries(merged)) {
-        if (entryKey.startsWith('_history_')) {
+        if (entryKey.startsWith('_history_') || entryKey.startsWith('_coin_hints_')) {
           if (JSON.stringify(value) !== JSON.stringify(remote[entryKey])) delta[entryKey] = value;
         } else if (entryKey.startsWith('_device_') || entryKey.startsWith('_legacy_base_')
             || entryKey.startsWith('_total_')) {
@@ -407,7 +435,18 @@
         this.send({ cmd: 'Set', key, default: {}, want_reply: false,
           operations: [{ operation: 'update', value: delta }] });
       }
-      this.emit('progress', this.getSharedProgress());
+      const summary = this.getSharedProgress();
+      const remoteAdvanced = Object.entries(remote).some(([entryKey, value]) => {
+        if (!entryKey.startsWith('_device_') || entryKey.includes('_baseline_')
+            || entryKey.startsWith('_device_' + this.deviceId + '_')) return false;
+        return (Number(value) || 0) > (Number(local[entryKey]) || 0);
+      }) || Object.entries(remote).some(([entryKey, value]) => {
+        if (!entryKey.startsWith('_history_') || entryKey === '_history_' + this.deviceId
+            || !Array.isArray(value)) return false;
+        const known = new Set((Array.isArray(local[entryKey]) ? local[entryKey] : []).map(r => String(r && r.id)));
+        return value.some(r => r && r.id && !known.has(String(r.id)));
+      });
+      this.emit('progress', summary, { source: 'remote', remoteAdvanced, totals: summary.totals, previousTotals });
     }
 
     deviceCounterKey(kind) { return '_device_' + this.deviceId + '_' + kind; }
@@ -473,7 +512,7 @@
       if (!hadBaseline || next > previousCounter) {
         this.scheduleSharedProgressWrite({ [baselineKey]: this.sharedProgress[baselineKey], [key]: next });
       }
-      this.emit('progress', this.getSharedProgress());
+      this.emit('progress', this.getSharedProgress(), { source: 'local' });
     }
 
     persistSharedProgress() {
@@ -500,7 +539,38 @@
         this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
           operations: [{ operation: 'update', value: { [historyKey]: this.sharedProgress[historyKey] } }] });
       }
-      this.emit('progress', this.getSharedProgress());
+      this.emit('progress', this.getSharedProgress(), { source: 'local' });
+    }
+
+    createServerHint(location, worldPlayer) {
+      const id = Number(location), player = Number(worldPlayer);
+      if (!this.isConnected || !Number.isSafeInteger(id) || !Number.isSafeInteger(player)) return false;
+      // Hint status 30 is HINT_PRIORITY. 'player' identifies the world containing
+      // the hinted location; the server verifies it contains an item for this slot.
+      this.send({ cmd: 'CreateHints', locations: [id], player, status: 30 });
+      return true;
+    }
+
+    addCoinHint(hint) {
+      if (!hint || !Number.isSafeInteger(Number(hint.player)) || !Number.isSafeInteger(Number(hint.location))) return false;
+      this.sharedProgress = this.sharedProgress || {};
+      const listKey = '_coin_hints_' + this.deviceId;
+      const key = String(Number(hint.player)) + ':' + String(Number(hint.location));
+      const entries = new Map((Array.isArray(this.sharedProgress[listKey]) ? this.sharedProgress[listKey] : [])
+        .filter(item => item && Number.isSafeInteger(Number(item.player)) && Number.isSafeInteger(Number(item.location)))
+        .map(item => [String(item.player) + ':' + String(item.location), item]));
+      if (entries.has(key)) return false;
+      const record = { ...hint, player: Number(hint.player), location: Number(hint.location), deviceId: this.deviceId, createdAt: Date.now() };
+      entries.set(key, record);
+      this.sharedProgress[listKey] = Array.from(entries.values()).slice(-500);
+      this.persistSharedProgress();
+      if (this.isConnected && this.sharedProgressKeyValue) {
+        this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
+          operations: [{ operation: 'update', value: { [listKey]: this.sharedProgress[listKey] } }] });
+      }
+      this.invalidateSharedProgressCache();
+      this.emit('progress', this.getSharedProgress(), { source: 'local' });
+      return true;
     }
 
     on_ReceivedItems(p) {
@@ -534,6 +604,11 @@
 
     on_PrintJSON(p) {
       const text = (p.data || []).map((part) => this.renderPart(part)).join('');
+      if (p.type === 'Hint' && p.item && Number.isSafeInteger(Number(p.item.location))) {
+        this.serverHints.push({ receiving_player: p.receiving, finding_player: p.item.player,
+          location: p.item.location, found: !!p.found, status: 30 });
+        if (this.serverHints.length > 500) this.serverHints.shift();
+      }
       this.emit('print', { text, parts: p.data || [], type: p.type, data: p });
     }
 

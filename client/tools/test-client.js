@@ -15,6 +15,8 @@ const connected = (seed, missing) => {
   c.on_Connected({ slot: 1, team: 0, players: [], slot_info: {}, slot_data: {}, checked_locations: [], missing_locations: missing });
 };
 const checkPackets = () => sent.filter((p) => p.cmd === 'LocationChecks');
+const progressEvents = [];
+c.on('progress', (summary, meta) => progressEvents.push(meta));
 assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('archipelago.gg:38281')), ['wss://archipelago.gg:38281']);
 assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('192.168.1.20:38281')), ['ws://192.168.1.20:38281']);
 assert.deepStrictEqual(Array.from(c.constructor.candidateUrls('[::1]:38281')), ['ws://[::1]:38281']);
@@ -96,6 +98,7 @@ assert.strictEqual(refreshedSummary.races, 3);
 assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].operation === 'update'), 'new race is uploaded with idempotent dictionary update');
 c.updateSharedTotals('overtakes', 125);
 assert.equal(c.getSharedProgress().totals.overtakes, 125);
+assert.equal(progressEvents.at(-1)?.source, 'local', 'locally updated counters are marked local');
 assert.strictEqual(c.flushSharedProgressWrite(), true, 'batched counters can be flushed on demand');
 assert(sent.some((p) => p.cmd === 'Set' && Object.keys(p.operations[0].value).some(k => k.startsWith('_device_') && k.endsWith('_overtakes'))),
   'cumulative totals are uploaded under a per-device counter key');
@@ -105,6 +108,8 @@ c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
   _device_remote_races: 2,
 } } });
 assert.equal(c.getSharedProgress().totals.overtakes, 175, 'per-device counters add concurrent progress instead of taking max');
+assert.equal(progressEvents.at(-1)?.source, 'remote');
+assert.equal(progressEvents.at(-1)?.remoteAdvanced, true, 'another device counter is identified as remote progress');
 assert.equal(c.getSharedProgress().totals.laps, 7);
 assert.equal(c.getSharedProgress().totals.races, 2);
 c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
@@ -145,6 +150,18 @@ assert.equal(c.sharedProgress[c.deviceCounterKey('laps').replace('laps','baselin
 c.updateSharedTotals('laps', 151);
 assert.equal(c.getSharedProgress().totals.laps, 151,
   'subsequent local increments continue above the migrated baseline');
+
+// CreateHints is the official server-side Archipelago hint protocol.
+sent.length = 0;
+connected('HINT-SEED', [10, 11, 12]);
+assert.equal(c.createServerHint(7002, 4), true);
+const hintPacket = sent.find(packet => packet.cmd === 'CreateHints');
+assert.deepStrictEqual(hintPacket, { cmd: 'CreateHints', locations: [7002], player: 4, status: 30 });
+assert.equal(c.addCoinHint({ player: 4, location: 7002, item: 'Podium' }), true);
+assert.equal(c.addCoinHint({ player: 4, location: 7002, item: 'Podium' }), false,
+  'the same location cannot spend another Scud Coin on a duplicate hint');
+assert.equal(c.sharedProgress['_coin_hints_' + c.deviceId].length, 1);
+console.log('ok: Scud Coins create priority hints and synchronize coin spends');
 
 // A device keeps a bounded recent history while preserving its own cumulative counters.
 for (let i=0;i<205;i++) c.recordRace({id:'bounded-'+i,variant:'Medium',position:5,laps:0,overtakes:0});
