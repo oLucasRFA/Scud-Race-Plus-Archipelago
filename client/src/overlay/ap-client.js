@@ -557,7 +557,9 @@
     }
 
     writePendingChecks(set) {
-      LS.setItem(this.queueKey(), JSON.stringify(Array.from(set)));
+      const ids = Array.from(set || []);
+      if (ids.length) LS.setItem(this.queueKey(), JSON.stringify(ids));
+      else LS.removeItem(this.queueKey());
     }
 
     acknowledgeChecks(confirmed) {
