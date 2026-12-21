@@ -396,7 +396,9 @@
       const key = this.deviceCounterKey(kind);
       const baselineKey = '_device_' + this.deviceId + '_baseline_' + kind;
       if (!Number.isFinite(Number(this.sharedProgress[baselineKey]))) {
-        this.sharedProgress[baselineKey] = Math.max(0, Number(value) || 0);
+        const legacyBase = Number(this.sharedProgress['_legacy_base_' + kind]) || 0;
+        this.sharedProgress[baselineKey] = (!this.sharedProgressLoaded || legacyBase > 0)
+          ? Math.max(0, Number(value) || 0) : 0;
       }
       const baseline = Number(this.sharedProgress[baselineKey]) || 0;
       const next = Math.max(Number(this.sharedProgress[key]) || 0, Math.max(0, (Number(value) || 0) - baseline));
