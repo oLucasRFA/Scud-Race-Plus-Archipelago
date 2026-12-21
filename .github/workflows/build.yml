@@ -31,13 +31,9 @@ jobs:
         with:
           path: client/game
           key: scudrace-game-${{ hashFiles('client/game-source.json') }}
-      - name: Client - install, download the game, syntax check and tests
+      - name: Client - install dependencies
         working-directory: client
-        run: |
-          npm install --no-audit --no-fund
-          npm run fetch-game   # the engine-worker patch is tested against the real game file
-          npm run check
-          npm test
+        run: npm install --no-audit --no-fund
 
       - name: Export generated dependency lock for repository pinning
         uses: actions/upload-artifact@v6
@@ -45,6 +41,13 @@ jobs:
           name: client-package-lock
           path: client/package-lock.json
           if-no-files-found: error
+
+      - name: Client - download the game, syntax check and tests
+        working-directory: client
+        run: |
+          npm run fetch-game   # the engine-worker patch is tested against the real game file
+          npm run check
+          npm test
 
       - name: Names must be identical in Python and JavaScript
         run: python tools/check_names.py
