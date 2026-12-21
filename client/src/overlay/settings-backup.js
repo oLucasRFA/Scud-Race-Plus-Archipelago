@@ -54,6 +54,7 @@
       if(key.endsWith('.position')&&!['bottom-left','bottom-right','top-left','top-right'].includes(raw))throw new Error('Invalid HUD position.');
       if(key.endsWith('.size')&&!['0.85','1','1.15'].includes(raw))throw new Error('Invalid HUD size.');
       if(key.endsWith('.opacity')&&(!Number.isInteger(Number(raw))||Number(raw)<35||Number(raw)>100))throw new Error('Invalid HUD opacity.');
+      if(key==='scudap.ui.theme'&&!['scud','night','arcade','contrast'].includes(raw))throw new Error('Invalid interface theme.');
       if(key.includes('notify.')||key==='scudap.hud.enabled')if(!['on','off'].includes(raw))throw new Error('Invalid notification or HUD preference.');
       if(key==='scudap.motion.v1'){
         const settings=JSON.parse(raw);
