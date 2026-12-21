@@ -290,12 +290,21 @@
         this.sharedProgress._totals[kind] = this.sharedProgress[totalKey];
       }
       this.persistSharedProgress();
-      // Upload locally cached records that were created while offline or before
-      // the first DataStorage response arrived. Dictionary update is idempotent.
-      if (Object.keys(local).length) {
+      // Upload only local records/counters absent or behind on the server.
+      // Avoid rewriting the complete history on every 30-second refresh.
+      const delta = {};
+      for (const [entryKey, value] of Object.entries(local)) {
+        if (entryKey === '_totals') continue;
+        if (entryKey.startsWith('_total_')) {
+          if ((Number(value) || 0) > (Number(remote[entryKey]) || 0)) delta[entryKey] = value;
+        } else if (!Object.prototype.hasOwnProperty.call(remote, entryKey)) {
+          delta[entryKey] = value;
+        }
+      }
+      if (Object.keys(delta).length) {
         this.send({
           cmd: 'Set', key, default: {}, want_reply: false,
-          operations: [{ operation: 'update', value: local }],
+          operations: [{ operation: 'update', value: delta }],
         });
       }
       this.emit('progress', this.getSharedProgress());
