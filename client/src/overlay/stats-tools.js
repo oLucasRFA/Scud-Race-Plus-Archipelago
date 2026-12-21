@@ -89,6 +89,44 @@
     note.textContent='Comparison uses synchronized race history and cumulative milestone counters for this team.';
     target.appendChild(note);
   }
+  function championshipStorageKey() {
+    const seed=client.roomInfo?.seed_name || 'noseed';
+    return 'scudrace_championship_' + seed + '_' + client.team;
+  }
+  let sharedChampionship = null;
+  function publishChampionship(state) {
+    if (!client.isConnected || !state) return false;
+    const metadata = {
+      schema: 1,
+      active: !!state.active,
+      startedAt: Number(state.startedAt) || 0,
+      points: Array.isArray(state.points) ? state.points.map(Number) : [],
+      startedBy: state.startedBy || client.playerName(client.slot),
+      updatedAt: Number(state.updatedAt) || Date.now(),
+    };
+    sharedChampionship = metadata;
+    client.send({cmd:'Set',key:championshipStorageKey(),default:{},want_reply:false,
+      operations:[{operation:'update',value:metadata}]});
+    return true;
+  }
+  function mergeChampionship(metadata) {
+    if (!metadata || metadata.schema !== 1 || !Number.isFinite(Number(metadata.updatedAt))
+        || !Array.isArray(metadata.points) || !metadata.points.every(n=>Number.isInteger(n)&&n>=0&&n<=10000)) return;
+    if (sharedChampionship && Number(sharedChampionship.updatedAt) > Number(metadata.updatedAt)) return;
+    sharedChampionship = {
+      schema:1,active:!!metadata.active,startedAt:Number(metadata.startedAt)||0,
+      points:metadata.points.map(Number),startedBy:String(metadata.startedBy||'Player'),
+      updatedAt:Number(metadata.updatedAt),
+    };
+    const current=loadSeason() || {races:[],processed:[]};
+    const state={...current,...sharedChampionship,
+      races:Array.isArray(current.races)?current.races:[],
+      processed:Array.isArray(current.processed)?current.processed:[]};
+    saveSeason(state);
+    season.querySelector('#seasonPoints').value=state.points.join(',');
+    renderSeason(state);
+    ingestSeason();
+  }
   function requestPlayerStats() {
     if (!client.isConnected || !client.roomInfo?.seed_name) return;
     const players = (client.players || []).filter(p => Number(p.team) === Number(client.team)
@@ -96,12 +134,16 @@
     const seed=client.roomInfo.seed_name;
     requestedKeys=players.map(p=>({slot:p.slot,key:'scudrace_progress_' + seed + '_' + client.team + '_' + p.slot}));
     const keys=requestedKeys.filter(p=>p.slot!==client.slot).map(p=>p.key);
-    if(keys.length) client.send({cmd:'Get',keys});
+    keys.push(championshipStorageKey());
+    client.send({cmd:'Get',keys:Array.from(new Set(keys))});
     renderComparison();
   }
   client.on('retrieved', keys => {
     for(const p of requestedKeys) if(Object.prototype.hasOwnProperty.call(keys,p.key)) remote.set(p.key,keys[p.key]||{});
+    const shared = keys[championshipStorageKey()];
+    if (shared && typeof shared === 'object') mergeChampionship(shared);
     renderComparison();
+    ingestSeason();
   });
 
   function download(name,type,text) {
@@ -154,7 +196,10 @@
   function renderSeason(state=loadSeason()) {
     const target=season.querySelector('#seasonStatus');
     const list=season.querySelector('#seasonResults');
-    if(!state){target.textContent='No active championship.';list.replaceChildren();return;}
+    if(!state || !(Number(state.startedAt)>0)){
+      target.textContent='No active championship. Start one while connected to share it with the multiworld.';
+      list.replaceChildren();return;
+    }
     const points=(state.points||[]).map(Number);
     const entries=[{slot:client.slot,name:client.playerName(client.slot),data:client.sharedProgress||{}}];
     for(const player of requestedKeys){
@@ -169,7 +214,8 @@
         wins:results.filter(r=>Number(r.position)===1).length};
     }).sort((a,b)=>b.score-a.score||b.wins-a.wins||a.name.localeCompare(b.name));
     const ownPoints=scores.find(r=>r.slot===client.slot)?.score||0;
-    target.textContent=(state.active?'Active':'Finished')+' · '+(state.races?.length||0)+' of your races recorded · Your score '+ownPoints+' pts';
+    target.textContent=(state.active?'Active':'Finished')+' · Started by '+(state.startedBy||'Player')+
+      ' · '+(state.races?.length||0)+' of your races recorded · Your score '+ownPoints+' pts';
     list.replaceChildren();
     if(!scores.length){const li=document.createElement('li');li.textContent='Waiting for race results.';list.appendChild(li);return;}
     for(const [index,row] of scores.entries()){
@@ -182,20 +228,32 @@
     }
   }
   season.querySelector('#seasonStart').addEventListener('click',()=>{
+    if(!client.isConnected){AP.ui?.toast('Connect to the Archipelago multiworld before starting a shared championship.','warn');return;}
     const points=season.querySelector('#seasonPoints').value.split(',').map(s=>Number(s.trim()));
-    if(!points.length||points.some(n=>!Number.isInteger(n)||n<0||n>10000)){AP.ui?.toast('Enter valid non-negative whole-number points.','warn');return;}
-    saveSeason({active:true,startedAt:Date.now(),points,races:[],processed:[]});
-    renderSeason();
-    AP.ui?.toast('Championship started. New race results will count toward the standings.','success');
+    if(!points.length||points.length>40||points.some(n=>!Number.isInteger(n)||n<0||n>10000)){
+      AP.ui?.toast('Enter up to 40 non-negative whole-number point values.','warn');return;
+    }
+    const now=Date.now();
+    const state={active:true,startedAt:now,points,races:[],processed:[],
+      startedBy:client.playerName(client.slot),updatedAt:now};
+    saveSeason(state);
+    publishChampionship(state);
+    renderSeason(state);
+    AP.ui?.toast('Shared championship started for this multiworld.','success');
   });
   season.querySelector('#seasonFinish').addEventListener('click',()=>{
-    const state=loadSeason();if(!state)return;state.active=false;saveSeason(state);renderSeason(state);
+    if(!client.isConnected){AP.ui?.toast('Connect to the multiworld to finish the shared championship.','warn');return;}
+    const state=loadSeason();if(!state||!(state.startedAt>0))return;
+    state.active=false;state.updatedAt=Date.now();saveSeason(state);publishChampionship(state);renderSeason(state);
   });
   season.querySelector('#seasonReset').addEventListener('click',()=>{
-    LS.removeItem(seasonKey());renderSeason(null);
+    if(!client.isConnected){AP.ui?.toast('Connect to the multiworld to reset the shared championship.','warn');return;}
+    const state={active:false,startedAt:0,points:[],races:[],processed:[],
+      startedBy:client.playerName(client.slot),updatedAt:Date.now()};
+    saveSeason(state);publishChampionship(state);renderSeason(state);
   });
 
-  client.on('connected',()=>{remote.clear();requestPlayerStats();renderComparison();renderSeason();});
+  client.on('connected',()=>{remote.clear();sharedChampionship=null;requestPlayerStats();renderComparison();renderSeason();});
   client.on('disconnected',renderComparison);
   client.on('retrieved',ingestSeason);
   client.on('progress',()=>{renderComparison();ingestSeason();});
