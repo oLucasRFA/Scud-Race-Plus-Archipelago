@@ -18,6 +18,7 @@
 │   │                 arcade RAM region, scanner, guards, ctl diagnostics              │
 │   ├─ ap-client.js   Archipelago protocol (WebSocket) ────────────────┐               │
 │   ├─ ap-game.js     rules, Reverse lock, locks, race detection, goals │               │
+│   ├─ stats-renderer.js statistics view rendering                      │               │
 │   ├─ ap-ui.js       F9 panel + notifications                          │               │
 │   ├─ hud.js         in-race HUD + alert preferences                     │               │
 │   ├─ stats-tools.js history export + multiworld championship             │               │
