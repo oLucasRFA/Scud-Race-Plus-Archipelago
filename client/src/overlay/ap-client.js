@@ -55,6 +55,8 @@
       this.creds = null;
       this.deviceId = LS.getItem('scudap.deviceId') || uuid();
       LS.setItem('scudap.deviceId', this.deviceId);
+      this.pendingSharedProgress = {};
+      this.sharedProgressWriteTimer = null;
     }
 
     // ---- events -------------------------------------------------------------
@@ -275,6 +277,30 @@
       if (!this.isConnected) return;
       this.sharedProgressKeyValue = this.sharedProgressKey();
       this.send({ cmd: 'Get', keys: [this.sharedProgressKeyValue] });
+      this.flushSharedProgressWrite();
+    }
+
+    scheduleSharedProgressWrite(values) {
+      if (!values || typeof values !== 'object') return;
+      this.pendingSharedProgress = { ...(this.pendingSharedProgress || {}), ...values };
+      if (!this.isConnected || !this.sharedProgressLoaded || !this.sharedProgressKeyValue
+          || this.sharedProgressWriteTimer) return;
+      this.sharedProgressWriteTimer = setTimeout(() => {
+        this.sharedProgressWriteTimer = null;
+        this.flushSharedProgressWrite();
+      }, 1000);
+    }
+
+    flushSharedProgressWrite() {
+      if (this.sharedProgressWriteTimer) clearTimeout(this.sharedProgressWriteTimer);
+      this.sharedProgressWriteTimer = null;
+      const pending = this.pendingSharedProgress || {};
+      if (!Object.keys(pending).length || !this.isConnected || !this.sharedProgressLoaded
+          || !this.sharedProgressKeyValue) return false;
+      this.pendingSharedProgress = {};
+      this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
+        operations: [{ operation: 'update', value: pending }] });
+      return true;
     }
 
     startSharedProgressSync() {
@@ -346,6 +372,11 @@
       this.sharedProgress = merged;
       this.sharedProgressLoaded = true;
       this.persistSharedProgress();
+      // The Get response includes all local pre-response changes. Any queued
+      // aggregate writes are now represented in the merged state and delta.
+      this.pendingSharedProgress = {};
+      if (this.sharedProgressWriteTimer) clearTimeout(this.sharedProgressWriteTimer);
+      this.sharedProgressWriteTimer = null;
       const delta = {};
       for (const [entryKey, value] of Object.entries(merged)) {
         if (entryKey.startsWith('_history_')) {
@@ -410,6 +441,8 @@
       this.sharedProgress = this.sharedProgress || {};
       const key = this.deviceCounterKey(kind);
       const baselineKey = '_device_' + this.deviceId + '_baseline_' + kind;
+      const hadBaseline = Object.prototype.hasOwnProperty.call(this.sharedProgress, baselineKey);
+      const previousCounter = Number(this.sharedProgress[key]) || 0;
       if (!Number.isFinite(Number(this.sharedProgress[baselineKey]))) {
         const legacyBase = Number(this.sharedProgress['_legacy_base_' + kind]) || 0;
         this.sharedProgress[baselineKey] = (!this.sharedProgressLoaded || legacyBase > 0)
@@ -419,9 +452,8 @@
       const next = Math.max(Number(this.sharedProgress[key]) || 0, Math.max(0, (Number(value) || 0) - baseline));
       this.sharedProgress[key] = next;
       this.persistSharedProgress();
-      if (this.isConnected && this.sharedProgressKeyValue) {
-        this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
-          operations: [{ operation: 'update', value: { [baselineKey]: this.sharedProgress[baselineKey], [key]: next } }] });
+      if (!hadBaseline || next > previousCounter) {
+        this.scheduleSharedProgressWrite({ [baselineKey]: this.sharedProgress[baselineKey], [key]: next });
       }
       this.emit('progress', this.getSharedProgress());
     }
