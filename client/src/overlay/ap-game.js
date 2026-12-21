@@ -925,14 +925,9 @@
     }
     game.checkGoal();
   }
-  let sharedMilestoneSyncTimer = null;
-  client.on('progress', () => {
-    if (sharedMilestoneSyncTimer) return;
-    sharedMilestoneSyncTimer = setTimeout(() => {
-      sharedMilestoneSyncTimer = null;
-      syncSharedMilestones();
-    }, 200);
-  });
+  // This is a small threshold-only scan. Keep it synchronous so milestone
+  // checks are visible to the client as soon as the shared counter advances.
+  client.on('progress', syncSharedMilestones);
 
   function pollLoop() {
     try {
