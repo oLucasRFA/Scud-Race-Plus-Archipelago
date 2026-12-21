@@ -239,7 +239,8 @@
   ScudAP.client?.on('disconnected', refresh);
   canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); el('Spin').checked = false; };
   canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) rotation += e.movementX * .015; };
-  window.ScudAP.garage = {capture, panels};
+  window.ScudAP.garage = {capture, panels, refresh};
+  window.ScudAP.refreshGarage = refresh;
   refresh();
 
   function createPreview() {

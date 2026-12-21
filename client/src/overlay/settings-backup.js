@@ -21,7 +21,7 @@
     'scudap.notify.races','scudap.notify.items','scudap.notify.goals',
     'scudap.notify.sound','scudap.notify.quiet',
     'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity','scudap.ui.theme',
-    'scudap.motion.v1','scudap.customPresets.v1',
+    'scudap.motion.v1','scudap.customPresets.v1','scudap.addressProfiles.v1',
     'scudap.paint.0','scudap.paint.1','scudap.paint.2','scudap.paint.3',
   ]);
   const $=id=>section.querySelector('#backup'+id);
@@ -65,6 +65,10 @@
         const doc=JSON.parse(raw);
         if(!doc||typeof doc!=='object'||Array.isArray(doc))throw new Error('Invalid custom presets backup.');
       }
+      if(key==='scudap.addressProfiles.v1'){
+        result[key]=JSON.stringify(AP.game.validateAddressProfiles(JSON.parse(raw)));
+        continue;
+      }
       result[key]=raw;
     }
     return result;
@@ -84,6 +88,7 @@
     AP.refreshPresets?.();
     AP.refreshGarage?.();
     AP.refreshTheme?.();
+    AP.refreshDiagnostics?.();
     for(const name of ['Races','Items','Goals']){
       const input=root.querySelector('#notify'+name);
       if(input)input.checked=localStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
@@ -111,6 +116,9 @@
         await AP.game.saveAddresses();
       }
       for(const [key,value] of Object.entries(preferences))localStorage.setItem(key,value);
+      if(preferences['scudap.addressProfiles.v1']) {
+        await AP.game.importAddressProfiles(JSON.parse(preferences['scudap.addressProfiles.v1']));
+      }
       refreshVisibleControls();
       status('Settings restored. Restart the client to apply any saved controller configuration.');
     }catch(error){status('Import failed: '+error.message,true);}

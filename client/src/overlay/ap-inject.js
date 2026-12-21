@@ -95,7 +95,7 @@
   });
 
   // ---- 3. Load the rest of the layer ---------------------------------------
-  const scripts = ['ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'yaml.js',
+  const scripts = ['ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'memory-profiles.js', 'yaml.js',
     'stats-renderer.js', 'ap-ui.js', 'engagement-data.js', 'stats-tools.js',
     'engagement.js', 'themes.js', 'hud.js', 'preset-manager.js', 'diagnostics.js',
     'settings-backup.js'];
