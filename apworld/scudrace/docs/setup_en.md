@@ -24,7 +24,7 @@ Single Player session, so the client can enforce the Reverse option.
 ## Race reporting
 
 Open **F9 → Connection** to check your current totals. The client reports
-finishes automatically. Use **F9 → Chat** for messages, `!hint` and `/help`.
+finishes automatically. Use **F9 → Chat** for messages, `!hint` and `!help`.
 **F9 → YAML** exports a new player file with only the selected goal's settings.
 
 ## DeathLink
