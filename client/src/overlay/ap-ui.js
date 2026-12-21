@@ -289,7 +289,7 @@
     <p class="muted">Race history and totals are shared by clients connected to the same seed, team and player slot.</p>
     <section class="info-card">
       <div class="card-heading"><h4>Notifications</h4><span>LOCAL PREFERENCES</span></div>
-      <label class="toggle-row"><input type="checkbox" id="notifyRaces"> Race results</label>
+      <label class="toggle-row"><input type="checkbox" id="notifyRaces"> Race results and milestone updates</label>
       <label class="toggle-row"><input type="checkbox" id="notifyItems"> Received and sent items</label>
       <label class="toggle-row"><input type="checkbox" id="notifyGoals"> Goal and milestone updates</label>
       <small class="muted">Preferences are saved on this computer and do not affect other players.</small>
@@ -587,7 +587,7 @@
     const average = stats.records.length
       ? (stats.records.reduce((sum, r) => sum + (Number(r.position) || 0), 0) / stats.records.length).toFixed(1) : '—';
     const uniqueCourses = new Set(stats.records.map((r) => r.variant).filter(Boolean)).size;
-    box.innerHTML = `<b>${stats.races}</b> races · <b>${stats.wins}</b> wins · <b>${stats.podiums}</b> Top 3 finishes<br>
+    box.innerHTML = `<b>${stats.races}</b> races · <b>${stats.wins}</b> wins (${stats.races ? Math.round(stats.wins * 100 / stats.races) : 0}% win rate) · <b>${stats.podiums}</b> Top 3 finishes<br>
       <b>${stats.laps}</b> completed laps · <b>${stats.overtakes}</b> overtakes<br>
       <b>${uniqueCourses}</b> distinct variants · best finish <b>${best === null ? '—' : 'P' + best}</b> · average finish <b>${average}</b><br>
       <b>${checked}/${total}</b> locations checked (${completion}%)<br>
