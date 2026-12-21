@@ -101,6 +101,8 @@ sample(27, 0, 6);
 assert.equal(checks.length, before + 2, 'locked content cannot earn milestones');
 
 // Super Beginner, six laps with extra time. Raw rank 13 at the line, 19 by results.
+// Acknowledge checks from the previous replay before resetting the synthetic room state.
+client.acknowledgeChecks(Object.values(ids));
 client.checked.clear();
 client.missing = new Set(Object.values(ids));
 checks.length = 0;
