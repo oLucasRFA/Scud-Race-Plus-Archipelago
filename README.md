@@ -37,7 +37,7 @@ overtake rivals and finish races to send items across games.
 - **Multiworld standings:** compare race totals, wins, Top 3 finishes, laps and overtakes across Scud Race players in the same team.
 - **GT paint progression:** optionally shuffle eight cosmetic paint scheme items into the multiworld. The setting is disabled by default and existing item IDs remain unchanged.
 - **Custom YAML presets:** save, load, delete, import and export local configuration presets.
-- **Memory diagnostics:** inspect mapped fields and feature availability, and export a support report without including the server password.
+- **Memory diagnostics and profiles:** inspect mapped fields and feature availability, export a support report without the server password, and keep up to 20 named RAM maps tied to exact game revisions. Matching profiles can be switched, imported and exported.
 - **Settings backup:** export and restore local interface, controller, paint, preset and memory-map preferences without including credentials, pending checks or race progress.
 - **Daily challenges and local achievements:** three date-based UTC objectives and a separate achievement collection, independent from Archipelago progression.
 - **Interface themes:** Scud Race, Night Circuit, Retro Arcade and High Contrast color schemes for the Archipelago panel.

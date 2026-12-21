@@ -136,7 +136,7 @@ jobs:
             - Added three deterministic UTC daily challenges and a local achievement collection independent from Archipelago progression.
             - Added Scud Race, Night Circuit, Retro Arcade and High Contrast themes for the Archipelago panel.
             - Added local YAML preset management with save, load, delete, import and export.
-            - Added exportable memory diagnostics and stricter validation and atomic persistence for custom memory maps.
+            - Added exportable memory diagnostics, up to 20 named memory-map profiles per exact game revision, and stricter validation and atomic persistence for custom memory maps.
             - Improved WebSocket reconnection during handshakes and kept location checks queued until server acknowledgement.
             - Added per-installation synchronized history and mergeable cumulative counters with a bounded history.
             - Added pinned game source caching, shallow fetching and automated release version consistency checks.

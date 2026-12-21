@@ -36,6 +36,18 @@ Addresses are stored **relative to the arcade RAM** the engine reports
 (`{"base": "ram", "offset": …}`), so they survive restarts even if the engine
 allocates its memory differently. See `source-analysis.md` for what is known.
 
+## Named memory-map profiles
+
+Open **F9 → Connection → Memory map profiles** to save alternate maps by name.
+The client stores up to 20 profiles locally, including their exact `gameRef` and
+map schema version. A profile is selectable only when both values match the
+running game. When the pinned game revision changes, matching saved profiles
+can be selected automatically; incompatible profiles remain stored but are
+never applied to the wrong build. Use **Export profiles** and **Import profiles**
+to transfer profiles between computers. Profiles are also included in Settings
+backup. The active map continues to be written to the regular user
+`addresses.json` file for compatibility with older client builds.
+
 ## Fields
 
 | Field                | Meaning                                                        | Required for |

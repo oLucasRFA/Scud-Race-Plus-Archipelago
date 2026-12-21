@@ -188,4 +188,44 @@ assert.equal(game.goalProgress().done, true, 'the local goal display counts a co
 assert.match(game.goalProgress().text, /Top 5/);
 console.log('ok 11: configurable Top 5 podium accepts 4th place and advances goal');
 
-console.log('all game tests passed');
+async function testAddressProfiles() {
+  env.load('memory-profiles.js');
+  await game.memoryProfilesReady;
+  env.store.remove('scudap.addressProfiles.v1');
+  const gameRef = 'abcdef1234567890abcdef1234567890abcdef12';
+  const baseMap = {
+    version: 3, gameRef,
+    fields: { courseCursor: field(OFF.course), carCursor: field(OFF.car) },
+    courseValues: { 0: 'Beginner (Day)', 2: 'Medium' },
+    carValues: { 0: 'Porsche 911 GT2' },
+  };
+  game.addresses = game.normalizeAddresses(baseMap);
+
+  await game.saveAddressProfile('Default map');
+  game.addresses.fields.courseCursor.offset = OFF.course + 10;
+  await game.saveAddressProfile('Alternate layout');
+  await game.useAddressProfile('Default map');
+  assert.strictEqual(game.addresses.fields.courseCursor.offset, OFF.course,
+    'loading a named profile restores its own field map');
+  assert.strictEqual(game.activeAddressProfile, 'Default map');
+
+  const exported = game.exportAddressProfiles();
+  assert.strictEqual(Object.keys(exported.profiles).length, 2);
+  await game.deleteAddressProfile('Alternate layout');
+  assert.strictEqual(game.getAddressProfiles().length, 1);
+  await game.importAddressProfiles(exported);
+  assert.strictEqual(game.getAddressProfiles().length, 2,
+    'import restores named profiles');
+
+  const futureMap = { ...baseMap, version: 4, gameRef: '1234567890abcdef1234567890abcdef12345678' };
+  await game.importAddressProfiles({ schema: 1, activeProfile: 'Future build', profiles: { 'Future build': futureMap } });
+  const future = game.getAddressProfiles().find(profile => profile.name === 'Future build');
+  assert(future && !future.compatible, 'profiles for other builds are retained but not selectable');
+  await assert.rejects(() => game.useAddressProfile('Future build'), /different game revision/);
+  console.log('ok: versioned memory profiles, import/export and game compatibility');
+}
+
+testAddressProfiles().then(() => console.log('all game tests passed')).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
