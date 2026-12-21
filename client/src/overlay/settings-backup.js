@@ -20,7 +20,7 @@
   const allowedKeys=new Set([
     'scudap.notify.races','scudap.notify.items','scudap.notify.goals',
     'scudap.notify.sound','scudap.notify.quiet',
-    'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
+    'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity','scudap.ui.theme',
     'scudap.motion.v1','scudap.customPresets.v1',
     'scudap.paint.0','scudap.paint.1','scudap.paint.2','scudap.paint.3',
   ]);
@@ -82,6 +82,7 @@
     AP.ui?.refresh?.();
     AP.refreshPresets?.();
     AP.refreshGarage?.();
+    AP.refreshTheme?.();
     for(const name of ['Races','Items','Goals']){
       const input=root.querySelector('#notify'+name);
       if(input)input.checked=localStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
