@@ -258,6 +258,16 @@ The **Connection** tab also includes an exportable memory diagnostic report.
 It includes the map version, mapped offsets, feature availability and current
 connection context. It does not include the server password.
 
+**Daily challenges** rotate at 00:00 UTC and are selected deterministically by
+date, so players see the same three objectives on that date. Progress is
+calculated from the race records available to the client. **Local achievements**
+are separate from Archipelago checks and items. Once unlocked, they are saved
+on this computer for the current seed and slot.
+
+**Interface theme** offers Scud Race blue and orange, Night Circuit, Retro
+Arcade and High Contrast palettes. The choice applies only to the Archipelago
+panel and can be included in Settings backup.
+
 **Settings backup** in the Stats tab exports or restores local interface
 preferences, DSU configuration, GT paint colors, custom YAML presets and the
 current memory map. Credentials, pending checks, race progress and synchronized
