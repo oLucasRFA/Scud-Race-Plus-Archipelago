@@ -296,7 +296,11 @@
   // ---------------------------------------------------------------------------
   const isChecked = (name) => client.checked.has(client.locationId(name));
   const won = (v) => isChecked(D.locFirst(v));
-  const podium = (v) => isChecked(D.locTop3(v));
+  const podium = (v) => {
+    const position = Math.min(5, Math.max(1, Number(sd().podium_position) || 3));
+    if (position === 1) return won(v);
+    return isChecked(position === 3 ? D.locTop3(v) : D.locTop(v, position));
+  };
 
   game.trophyCount = () => client.items.filter((it) => client.itemName(it.item) === D.TROPHY_PIECE).length;
 
@@ -344,7 +348,9 @@
       }
       case 'podium': {
         const count = variants.filter(podium).length;
-        return { done: count >= (s.podium_required || 1), text: `${Math.min(count, s.podium_required)}/${s.podium_required} podiums (Top 3)` };
+        const position = Math.min(5, Math.max(1, Number(s.podium_position) || 3));
+        return { done: count >= (s.podium_required || 1),
+          text: `${Math.min(count, s.podium_required)}/${s.podium_required} podiums (Top ${position})` };
       }
       case 'final_boss': {
         const fb = s.final_boss || {};
