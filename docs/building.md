@@ -81,8 +81,8 @@ version. For example:
 ```sh
 git switch main
 git pull --ff-only origin main
-git tag -a v1.5.0 -m "Scud Race Plus × Archipelago v1.2.0"
-git push origin v1.2.0
+git tag -a v1.5.0 -m "Scud Race Plus × Archipelago v1.5.0"
+git push origin v1.5.0
 ```
 
 The workflow runs checks on normal pushes to `main`, but the **Publish the
