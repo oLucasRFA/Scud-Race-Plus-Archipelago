@@ -39,7 +39,7 @@ render();
 assert.match(elements.statsSummary.innerHTML,/50% win rate/);
 assert.match(elements.statsSummary.innerHTML,/average <b>2.0/);
 assert.match(elements.statsSummary.innerHTML,/Observed session duration/);
-assert.match(elements.statsSummary.innerHTML,/2\/4 locations checked/);
+assert.match(elements.statsSummary.innerHTML,/2\/4<\/b> locations checked/);
 assert.match(elements.raceHistory.innerHTML,/Expert Reverse/);
 assert.match(elements.raceHistory.innerHTML,/Ferrari F40/);
 console.log('ok: isolated statistics renderer');
