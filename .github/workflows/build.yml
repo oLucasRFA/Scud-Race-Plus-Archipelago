@@ -5,7 +5,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -26,6 +26,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Restore pinned game source cache
+        uses: actions/cache@v4
+        with:
+          path: client/game
+          key: scudrace-game-${{ hashFiles('client/game-source.json') }}
       - name: Client - install, download the game, syntax check and tests
         working-directory: client
         run: |
@@ -36,6 +41,9 @@ jobs:
 
       - name: Names must be identical in Python and JavaScript
         run: python tools/check_names.py
+
+      - name: Release versions must match
+        run: python tools/check_versions.py
 
       - name: Build the APWorld
         run: |
@@ -79,6 +87,11 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Restore pinned game source cache
+        uses: actions/cache@v4
+        with:
+          path: client/game
+          key: scudrace-game-${{ hashFiles('client/game-source.json') }}
       - name: Download the game and build
         working-directory: client
         run: |
