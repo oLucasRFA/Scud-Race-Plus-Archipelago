@@ -56,4 +56,18 @@ assert.strictEqual(c.lastConnection().seed, 'CCC', 'same server+slot keeps the s
 c.connect({ server: 'other:38281', slot: 'Player', password: '' });
 assert.strictEqual(c.lastConnection().seed, undefined, 'another server forgets it');
 console.log('ok: lastConnection seed handling');
+// Shared race history is restored from Archipelago DataStorage and merged with local records.
+sent.length = 0;
+connected('SYNC-SEED', [10, 11, 12]);
+const getPacket = sent.find((p) => p.cmd === 'Get');
+assert(getPacket, 'connect requests shared progress');
+assert.strictEqual(getPacket.keys[0], 'scudrace_progress_SYNC-SEED_0_1');
+c.on_Retrieved({ keys: { [getPacket.keys[0]]: { remote1: { id: 'remote1', variant: 'Expert', position: 1, laps: 2, overtakes: 3, recordedAt: 100 } } } });
+assert.strictEqual(c.getSharedProgress().races, 1);
+assert.strictEqual(c.getSharedProgress().wins, 1);
+c.recordRace({ id: 'local1', variant: 'Medium', position: 2, laps: 1, overtakes: 4 });
+assert.strictEqual(c.getSharedProgress().races, 2);
+assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].operation === 'update'), 'new race is uploaded with idempotent dictionary update');
+console.log('ok: shared race history sync and aggregation');
+
 console.log('all client tests passed');
