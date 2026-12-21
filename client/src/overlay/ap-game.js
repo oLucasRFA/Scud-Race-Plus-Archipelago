@@ -904,6 +904,28 @@
       + (milestones('races').length ? ' · Finishes: ' + progress(true, true, D.locRaces, 0) : '');
   };
 
+  function syncSharedMilestones() {
+    if (!client.isConnected || !cumulative() || !client.getSharedProgress) return;
+    const shared = client.getSharedProgress().totals || {};
+    for (const kind of Object.keys(series)) {
+      totals[kind] = Math.max(totals[kind], Number(shared[kind]) || 0);
+      const makeName = series[kind][1];
+      const ids = milestones(kind).filter(n => n <= totals[kind])
+        .map(n => client.locationId(makeName(n)))
+        .filter(id => id !== undefined && client.missing.has(id));
+      const sent = client.sendChecks(ids);
+      if (sent) {
+        const names = milestones(kind).filter(n => n <= totals[kind])
+          .map(n => makeName(n)).filter(name => client.pendingChecks?.has(client.locationId(name)));
+        const message = 'Progress synchronized from another computer: ' + names.join(' · ');
+        log(message);
+        notify(message, 'success');
+      }
+    }
+    game.checkGoal();
+  }
+  client.on('progress', syncSharedMilestones);
+
   function pollLoop() {
     try {
       if (ScudAP.engine.env?.DAYTO_CENTRAL_NODES) {
