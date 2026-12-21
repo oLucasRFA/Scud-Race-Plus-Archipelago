@@ -127,13 +127,14 @@ class TestGrandSlam(ScudRaceTestBase):
 class TestPodium(ScudRaceTestBase):
     options = {"goal": "podium", "podium_required": 5}
 
-    def test_top3_locations_hold_podium_events(self) -> None:
+    def test_top3_locations_hold_podium_progression_items(self) -> None:
         for course, reverse in self.world.variants:
             variant = variant_name(course, reverse)
             location = self.multiworld.get_location(f"{variant}: Top 3", self.player)
             self.assertIsNotNone(location.item)
             self.assertEqual(location.item.name, "Podium")
             self.assertIsNotNone(location.item.code)
+            self.assertIn(ItemClassification.progression, location.item.classification)
         pool_names = [item.name for item in self.multiworld.itempool if item.player == self.player]
         self.assertNotIn("Podium", pool_names)
 
