@@ -91,6 +91,7 @@ assert.strictEqual(c.getSharedProgress().races, 3);
 assert(sent.some((p) => p.cmd === 'Set' && p.operations[0].operation === 'update'), 'new race is uploaded with idempotent dictionary update');
 c.updateSharedTotals('overtakes', 125);
 assert.equal(c.getSharedProgress().totals.overtakes, 125);
+assert.strictEqual(c.flushSharedProgressWrite(), true, 'batched counters can be flushed on demand');
 assert(sent.some((p) => p.cmd === 'Set' && Object.keys(p.operations[0].value).some(k => k.startsWith('_device_') && k.endsWith('_overtakes'))),
   'cumulative totals are uploaded under a per-device counter key');
 c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
