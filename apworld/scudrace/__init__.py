@@ -205,19 +205,20 @@ class ScudRaceWorld(World):
     def create_items(self) -> None:
         names = self._pool_item_names()
         open_slots = len(self.multiworld.get_unfilled_locations(self.player))
-        # Paint schemes are optional cosmetics. If a deliberately small seed has
-        # fewer filler slots than requested paints, lower only the paint count.
-        if len(names) > open_slots and self.options.paint_unlocks.value:
+        # Paint schemes are optional cosmetics. Preserve one free slot for
+        # Trophy Hunt before allocating the remaining free slots to cosmetics.
+        minimum_free = 1 if self.options.goal.value == self.options.goal.option_trophy_hunt else 0
+        if len(names) + minimum_free > open_slots and self.options.paint_unlocks.value:
             paint_names = [n for n in names if n in self.item_name_groups["Paints"]]
             requested_paints = len(paint_names)
-            while len(names) > open_slots and paint_names:
+            while len(names) + minimum_free > open_slots and paint_names:
                 removed = paint_names.pop()
                 names.remove(removed)
-            retained_paints = requested_paints - (requested_paints - len([n for n in names if n in self.item_name_groups["Paints"]]))
+            retained_paints = len([n for n in names if n in self.item_name_groups["Paints"]])
             if retained_paints < requested_paints:
                 logging.warning(f"[{GAME_NAME}] {self.player_name}: shuffled paint schemes "
                                 f"lowered from {requested_paints} to {retained_paints} "
-                                "to fit available filler slots.")
+                                "to preserve progression space and fit available locations.")
         if len(names) > open_slots:
             raise Exception(
                 f"[{GAME_NAME}] {self.player_name}: {len(names)} items for "
