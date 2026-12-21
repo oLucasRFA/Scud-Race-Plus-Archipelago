@@ -66,3 +66,17 @@ values while the engine runs.
 3. It builds location names (`Medium: Finish the Race`, `Medium: Top 3`…),
    converts them to IDs through the DataPackage and sends `LocationChecks`.
 4. If the goal is reached, it sends `StatusUpdate` (CLIENT_GOAL = 30).
+
+## Shared data
+
+Race records are stored under a per-installation history key inside the
+seed/team/slot DataStorage record. Each installation keeps a bounded history,
+so concurrent computers do not overwrite the same array. Cumulative milestones
+use per-installation monotonic counters. A merge takes the maximum value for
+each installation and sums the counters, while a migration baseline preserves
+totals written by earlier client versions.
+
+The client keeps outgoing location checks in a seed-and-slot-scoped queue until
+the server confirms them in `RoomUpdate` or the next `Connected) packet.
+The in-race HUD and Stats tools subscribe to client events; they do not read
+memory independently.
