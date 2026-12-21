@@ -925,7 +925,14 @@
     }
     game.checkGoal();
   }
-  client.on('progress', syncSharedMilestones);
+  let sharedMilestoneSyncTimer = null;
+  client.on('progress', () => {
+    if (sharedMilestoneSyncTimer) return;
+    sharedMilestoneSyncTimer = setTimeout(() => {
+      sharedMilestoneSyncTimer = null;
+      syncSharedMilestones();
+    }, 200);
+  });
 
   function pollLoop() {
     try {
