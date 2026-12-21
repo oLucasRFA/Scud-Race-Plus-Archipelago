@@ -155,13 +155,30 @@
     const target=season.querySelector('#seasonStatus');
     const list=season.querySelector('#seasonResults');
     if(!state){target.textContent='No active championship.';list.replaceChildren();return;}
-    const totals=new Map();
-    for(const r of state.races||[])totals.set(r.variant,(totals.get(r.variant)||0)+Number(r.points||0));
-    const sorted=Array.from(totals.entries()).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
-    target.textContent=(state.active?'Active':'Finished')+' · '+(state.races?.length||0)+' races · '+sorted.reduce((n,x)=>n+x[1],0)+' points';
+    const points=(state.points||[]).map(Number);
+    const entries=[{slot:client.slot,name:client.playerName(client.slot),data:client.sharedProgress||{}}];
+    for(const player of requestedKeys){
+      if(player.slot===client.slot)continue;
+      const data=remote.get(player.key);
+      if(data)entries.push({slot:player.slot,name:client.playerName(player.slot),data});
+    }
+    const scores=entries.map(entry=>{
+      const results=getRecords(entry.data).filter(r=>(Number(r.recordedAt)||0)>=state.startedAt);
+      const score=results.reduce((sum,r)=>sum+(points[Math.max(0,Math.floor(Number(r.position)||40)-1)]||0),0);
+      return {name:entry.name,slot:entry.slot,score,races:results.length,
+        wins:results.filter(r=>Number(r.position)===1).length};
+    }).sort((a,b)=>b.score-a.score||b.wins-a.wins||a.name.localeCompare(b.name));
+    const ownPoints=scores.find(r=>r.slot===client.slot)?.score||0;
+    target.textContent=(state.active?'Active':'Finished')+' · '+(state.races?.length||0)+' of your races recorded · Your score '+ownPoints+' pts';
     list.replaceChildren();
-    for(const [variant,score] of sorted.slice(0,12)){
-      const li=document.createElement('li');li.textContent=variant+' · '+score+' pts';list.appendChild(li);
+    if(!scores.length){const li=document.createElement('li');li.textContent='Waiting for race results.';list.appendChild(li);return;}
+    for(const [index,row] of scores.entries()){
+      const li=document.createElement('li');
+      li.textContent=(index+1)+'. '+row.name+' · '+row.score+' pts · '+row.races+' races · '+row.wins+' wins';
+      list.appendChild(li);
+    }
+    if(scores.length===1&&requestedKeys.length>1){
+      const li=document.createElement('li');li.className='muted';li.textContent='Waiting for other players’ synchronized race records.';list.appendChild(li);
     }
   }
   season.querySelector('#seasonStart').addEventListener('click',()=>{
