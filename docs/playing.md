@@ -104,10 +104,10 @@ you meet its condition. Repeat wins on one variant count once.
 | `check_percentage` | Complete the specified fraction of your own enabled checks. At 70% of 246 you need 173. |
 
 For `podium`, `podium_required` is the number of distinct variants that must
-have a Top 3 result. It is not the finishing position: setting it to `5`
-requires five different variants with a 1st, 2nd or 3rd place finish. Finishing
-4th or 5th does not count, and repeating a podium on the same variant does not
-add progress. The Top 3 location must be checked by the client.
+meet the configured finishing-position threshold. `podium_position` sets that
+threshold: `1` means Top 1, `2` means Top 2, through `5` for Top 5. Each
+variant counts once, regardless of repeat results. The matching position
+location must be checked by the client.
 
 Percentages round up. Win, podium and prerequisite counts are capped at the
 number of eligible variants. Final Boss still requires driving Manual when
