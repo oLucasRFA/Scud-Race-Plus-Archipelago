@@ -301,23 +301,33 @@
         merged[historyKey] = Array.from(records.values())
           .sort((a, b) => (a.recordedAt || 0) - (b.recordedAt || 0)).slice(-200);
       }
+      // G-Counter state is merged pointwise by maximum for every installation,
+      // not just this device. This is the CRDT join operation.
+      const deviceKeys = new Set(Object.keys(remote).concat(Object.keys(local)).filter(k => k.startsWith('_device_')));
+      for (const deviceKey of deviceKeys) {
+        merged[deviceKey] = Math.max(0, Number(remote[deviceKey]) || 0, Number(local[deviceKey]) || 0);
+      }
+      // Preserve v1.2's max-merged total as a fixed migration base, then add
+      // only post-migration per-device increments to it.
+      for (const kind of ['overtakes','laps','races']) {
+        const baseKey = '_legacy_base_' + kind;
+        const remoteBase = Number(remote[baseKey]);
+        const localBase = Number(local[baseKey]);
+        const legacy = Math.max(Number(remote['_total_' + kind]) || 0,
+          Number(local['_total_' + kind]) || 0, Number(remote._totals && remote._totals[kind]) || 0,
+          Number(local._totals && local._totals[kind]) || 0);
+        merged[baseKey] = Number.isFinite(remoteBase) || Number.isFinite(localBase)
+          ? Math.max(Number.isFinite(remoteBase) ? remoteBase : 0, Number.isFinite(localBase) ? localBase : 0)
+          : legacy;
+      }
       this.sharedProgress = merged;
       this.persistSharedProgress();
-      // Per-device monotonic counters are a small grow-only counter (G-Counter):
-      // concurrent clients update distinct keys, then totals are summed.
       const delta = {};
-      for (const kind of ['overtakes', 'laps', 'races']) {
-        const deviceKey = this.deviceCounterKey(kind);
-        const localValue = Number(local[deviceKey]) || 0;
-        const remoteValue = Number(remote[deviceKey]) || 0;
-        if (localValue > remoteValue) delta[deviceKey] = localValue;
-        else if (remoteValue > localValue) this.sharedProgress[deviceKey] = remoteValue;
-      }
-      for (const [entryKey, value] of Object.entries(local)) {
+      for (const [entryKey, value] of Object.entries(merged)) {
         if (entryKey.startsWith('_history_')) {
-          if (JSON.stringify(value) !== JSON.stringify(remote[entryKey])) delta[entryKey] = this.sharedProgress[entryKey];
-        } else if (entryKey.startsWith('_device_')) {
-          // Counter updates are handled above, one key per device and metric.
+          if (JSON.stringify(value) !== JSON.stringify(remote[entryKey])) delta[entryKey] = value;
+        } else if (entryKey.startsWith('_device_') || entryKey.startsWith('_legacy_base_')) {
+          if ((Number(value) || 0) > (Number(remote[entryKey]) || 0)) delta[entryKey] = value;
         } else if (entryKey !== '_totals' && !Object.prototype.hasOwnProperty.call(remote, entryKey)) {
           delta[entryKey] = value;
         }
@@ -341,8 +351,15 @@
       const unique = new Map(records.filter((r) => r && r.id).map((r) => [String(r.id), r]));
       const history = Array.from(unique.values()).sort((a, b) => (b.recordedAt || 0) - (a.recordedAt || 0)).slice(0, 500);
       const sum = (kind) => Object.entries(data).reduce((n, [key, value]) =>
-        key.startsWith('_device_') && key.endsWith('_' + kind) ? n + Math.max(0, Number(value) || 0) : n, 0);
+        key.startsWith('_device_') && !key.includes('_baseline_') && key.endsWith('_' + kind)
+          ? n + Math.max(0, Number(value) || 0) : n, 0);
       const legacyTotals = data._totals || {};
+      const total = kind => {
+        const legacy = Math.max(Number(data['_total_' + kind]) || 0, Number(legacyTotals[kind]) || 0);
+        const base = Number.isFinite(Number(data['_legacy_base_' + kind]))
+          ? Number(data['_legacy_base_' + kind]) : legacy;
+        return Math.max(legacy, base + sum(kind));
+      };
       return {
         records: history,
         races: history.length,
@@ -351,9 +368,9 @@
         laps: history.reduce((n, r) => n + (Number(r.laps) || 0), 0),
         overtakes: history.reduce((n, r) => n + (Number(r.overtakes) || 0), 0),
         totals: {
-          overtakes: Math.max(sum('overtakes'), Number(data._total_overtakes) || 0, Number(legacyTotals.overtakes) || 0),
-          laps: Math.max(sum('laps'), Number(data._total_laps) || 0, Number(legacyTotals.laps) || 0),
-          races: Math.max(sum('races'), Number(data._total_races) || 0, Number(legacyTotals.races) || 0),
+          overtakes: total('overtakes'),
+          laps: total('laps'),
+          races: total('races'),
         },
       };
     }
@@ -362,12 +379,17 @@
       if (!['overtakes', 'laps', 'races'].includes(kind) || !Number.isFinite(Number(value))) return;
       this.sharedProgress = this.sharedProgress || {};
       const key = this.deviceCounterKey(kind);
-      const next = Math.max(Number(this.sharedProgress[key]) || 0, Math.max(0, Number(value) || 0));
+      const baselineKey = '_device_' + this.deviceId + '_baseline_' + kind;
+      if (!Number.isFinite(Number(this.sharedProgress[baselineKey]))) {
+        this.sharedProgress[baselineKey] = Math.max(0, Number(value) || 0);
+      }
+      const baseline = Number(this.sharedProgress[baselineKey]) || 0;
+      const next = Math.max(Number(this.sharedProgress[key]) || 0, Math.max(0, (Number(value) || 0) - baseline));
       this.sharedProgress[key] = next;
       this.persistSharedProgress();
       if (this.isConnected && this.sharedProgressKeyValue) {
         this.send({ cmd: 'Set', key: this.sharedProgressKeyValue, default: {}, want_reply: false,
-          operations: [{ operation: 'update', value: { [key]: next } }] });
+          operations: [{ operation: 'update', value: { [baselineKey]: this.sharedProgress[baselineKey], [key]: next } }] });
       }
       this.emit('progress', this.getSharedProgress());
     }
