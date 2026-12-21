@@ -191,7 +191,7 @@ console.log('ok 11: configurable Top 5 podium accepts 4th place and advances goa
 async function testAddressProfiles() {
   env.load('memory-profiles.js');
   await game.memoryProfilesReady;
-  env.store.remove('scudap.addressProfiles.v1');
+  env.store.delete('scudap.addressProfiles.v1');
   const gameRef = 'abcdef1234567890abcdef1234567890abcdef12';
   const baseMap = {
     version: 3, gameRef,
