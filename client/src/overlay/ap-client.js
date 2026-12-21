@@ -292,8 +292,7 @@
       const merged = { ...remote, ...local };
       // Merge per-device histories by record ID. Each device writes only its
       // own history property, avoiding cross-device last-writer-wins races.
-      for ( (const historyKey of Object.keys(remote).concat(Object.keys(local)))
-        .filter((k) => k.startsWith('_history_'))) {
+      for (const historyKey of new Set(Object.keys(remote).concat(Object.keys(local)).filter((k) => k.startsWith('_history_')))) {
         const records = new Map();
         for (const r of [...(Array.isArray(remote[historyKey]) ? remote[historyKey] : []),
           ...(Array.isArray(local[historyKey]) ? local[historyKey] : [])]) {
