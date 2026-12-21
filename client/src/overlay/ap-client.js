@@ -327,6 +327,12 @@
         merged[baseKey] = hasMigrationMarker
           ? Math.max(Number.isFinite(remoteBase) ? remoteBase : 0, Number.isFinite(localBase) ? localBase : 0)
           : legacy;
+        // Keep legacy aggregate keys monotonic while new-device counters remain
+        // independent. Old clients can keep writing their aggregate without
+        // masking increments from installations using the G-Counter format.
+        merged['_total_' + kind] = legacy;
+        merged._totals = merged._totals || {};
+        merged._totals[kind] = legacy;
         // When the server has no legacy aggregate, a saved local total belongs
         // in this device's new counter. If a legacy aggregate exists, the local
         // value is already represented by that max-merged value and stays a baseline.
@@ -344,10 +350,13 @@
       for (const [entryKey, value] of Object.entries(merged)) {
         if (entryKey.startsWith('_history_')) {
           if (JSON.stringify(value) !== JSON.stringify(remote[entryKey])) delta[entryKey] = value;
-        } else if (entryKey.startsWith('_device_') || entryKey.startsWith('_legacy_base_')) {
+        } else if (entryKey.startsWith('_device_') || entryKey.startsWith('_legacy_base_')
+            || entryKey.startsWith('_total_')) {
           if (!Object.prototype.hasOwnProperty.call(remote, entryKey)
               || (Number(value) || 0) > (Number(remote[entryKey]) || 0)) delta[entryKey] = value;
-        } else if (entryKey !== '_totals' && !Object.prototype.hasOwnProperty.call(remote, entryKey)) {
+        } else if (entryKey === '_totals') {
+          if (JSON.stringify(value) !== JSON.stringify(remote[entryKey])) delta[entryKey] = value;
+        } else if (!Object.prototype.hasOwnProperty.call(remote, entryKey)) {
           delta[entryKey] = value;
         }
       }
@@ -379,7 +388,8 @@
           ? Number(data['_legacy_base_' + kind]) : legacy;
         const pendingLocal = this.sharedProgressLoaded ? 0
           : Number(data['_device_' + this.deviceId + '_baseline_' + kind]) || 0;
-        return Math.max(legacy, base + sum(kind), pendingLocal);
+        return Math.max(legacy, base) + sum(kind) > pendingLocal
+          ? Math.max(legacy, base) + sum(kind) : pendingLocal;
       };
       return {
         records: history,
