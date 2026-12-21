@@ -133,6 +133,8 @@ jobs:
             - Added CSV and JSON export for available race history, including car, transmission, position, laps, overtakes and client-observed session duration.
             - Added multiworld race comparisons for Scud Race slots in the same team.
             - Added eight optional GT paint scheme items that unlock palette colors in GT paint studio. The YAML option is disabled by default.
+            - Added three deterministic UTC daily challenges and a local achievement collection independent from Archipelago progression.
+            - Added Scud Race, Night Circuit, Retro Arcade and High Contrast themes for the Archipelago panel.
             - Added local YAML preset management with save, load, delete, import and export.
             - Added exportable memory diagnostics and stricter validation and atomic persistence for custom memory maps.
             - Improved WebSocket reconnection during handshakes and kept location checks queued until server acknowledgement.
