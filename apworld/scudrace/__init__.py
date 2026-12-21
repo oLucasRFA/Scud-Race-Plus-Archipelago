@@ -304,13 +304,14 @@ class ScudRaceWorld(World):
             menu.connect(region, f"Select {vname}", drive_rule)
 
             self._add_location(region, loc_finish(vname))
-            for rank in (20, 15, 10, 5, 3):
+            for rank in (20, 15, 10, 5, 4, 3, 2):
                 self._add_location(region, loc_top(vname, rank))
-                if rank == 3 and self.options.goal.value == self.options.goal.option_podium:
-                    # One event per variant: repeat podiums cannot satisfy the goal.
-                    self.multiworld.get_location(loc_top(vname, 3), self.player).place_locked_item(
-                        self.create_item(PODIUM_ITEM))
             self._add_location(region, loc_first(vname))
+            if self.options.goal.value == self.options.goal.option_podium:
+                threshold = self.options.podium_position.value
+                target = loc_first(vname) if threshold == 1 else loc_top(vname, threshold)
+                self.multiworld.get_location(target, self.player).place_locked_item(
+                    self.create_item(PODIUM_ITEM))
 
             if per_course_and_car:
                 for car in cars_allowed_on(course):
@@ -434,6 +435,7 @@ class ScudRaceWorld(World):
             "goal": self.options.goal.current_key,
             "wins_required": self.options.wins_required.value,
             "podium_required": self.options.podium_required.value,
+            "podium_position": self.options.podium_position.value,
             "trophy_pieces_total": self.trophy_total,
             "trophy_pieces_required": self.trophy_required,
             "check_percentage_required": self.options.check_percentage_required.value,
