@@ -568,8 +568,17 @@
       return;
     }
     const stats = client.getSharedProgress ? client.getSharedProgress() : { records: [], races: 0, wins: 0, podiums: 0, laps: 0, overtakes: 0 };
-    box.innerHTML = `<b>${stats.races}</b> races · <b>${stats.wins}</b> wins · <b>${stats.podiums}</b> podiums<br>
-      <b>${stats.laps}</b> completed laps · <b>${stats.overtakes}</b> overtakes`;
+    const checked = client.checked ? client.checked.size : 0;
+    const total = checked + (client.missing ? client.missing.size : 0);
+    const completion = total ? Math.round(checked * 100 / total) : 0;
+    const best = stats.records.length ? Math.min(...stats.records.map((r) => Number(r.position) || 40)) : null;
+    const average = stats.records.length
+      ? (stats.records.reduce((sum, r) => sum + (Number(r.position) || 0), 0) / stats.records.length).toFixed(1) : '—';
+    const uniqueCourses = new Set(stats.records.map((r) => r.variant).filter(Boolean)).size;
+    box.innerHTML = `<b>${stats.races}</b> races · <b>${stats.wins}</b> wins · <b>${stats.podiums}</b> Top 3 finishes<br>
+      <b>${stats.laps}</b> completed laps · <b>${stats.overtakes}</b> overtakes<br>
+      <b>${uniqueCourses}</b> distinct variants · best finish <b>${best === null ? '—' : 'P' + best}</b> · average finish <b>${average}</b><br>
+      <b>${checked}/${total}</b> locations checked (${completion}%)`;
     const recent = stats.records.slice().sort((a, b) => (b.recordedAt || 0) - (a.recordedAt || 0)).slice(0, 20);
     list.innerHTML = recent.length ? recent.map((r) => {
       const date = r.recordedAt ? new Date(r.recordedAt).toLocaleString() : 'Unknown date';
