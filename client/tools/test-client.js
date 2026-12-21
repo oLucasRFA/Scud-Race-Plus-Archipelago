@@ -104,12 +104,29 @@ assert.equal(c.getSharedProgress().totals.races, 2);
 c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
   remote1: { id: 'remote1', variant: 'Expert', position: 1, laps: 2, overtakes: 3, recordedAt: 100 },
   remote2: { id: 'remote2', variant: 'Medium', position: 4, laps: 5, overtakes: 8, recordedAt: 200 },
+  _device_remote_overtakes: 50, _device_remote_laps: 7, _device_remote_races: 2,
   _total_overtakes: 200, _total_laps: 15, _total_races: 9,
+  _totals: { overtakes: 200, laps: 15, races: 9 },
 } } });
 assert.equal(c.getSharedProgress().races, 4, 'race history merges remote and local records');
-assert.equal(c.getSharedProgress().totals.overtakes, 200, 'remote cumulative total wins when larger');
-assert.equal(c.getSharedProgress().totals.laps, 15);
-assert.equal(c.getSharedProgress().totals.races, 9);
+assert.equal(c.getSharedProgress().totals.overtakes, 375,
+  'legacy aggregate and per-device increments are both preserved');
+assert.equal(c.getSharedProgress().totals.laps, 22);
+assert.equal(c.getSharedProgress().totals.races, 11);
+c.on_Retrieved({ keys: { [getPacket.keys[0]]: {
+  _device_remote_overtakes: 50, _device_remote_laps: 7, _device_remote_races: 2,
+  _total_overtakes: 210, _total_laps: 17, _total_races: 10,
+  _totals: { overtakes: 210, laps: 17, races: 10 },
+} } });
+assert.equal(c.getSharedProgress().totals.overtakes, 385,
+  'a legacy client can advance its aggregate without masking new-device increments');
+assert.equal(c.getSharedProgress().totals.laps, 24);
+assert.equal(c.getSharedProgress().totals.races, 12);
+
+// A device keeps a bounded recent history while preserving its own cumulative counters.
+for (let i=0;i<205;i++) c.recordRace({id:'bounded-'+i,variant:'Medium',position:5,laps:0,overtakes:0});
+assert(c.getSharedProgress().records.filter(r=>r.deviceId===c.deviceId).length<=200,
+  'each installation retains no more than 200 recent race records');
 console.log('ok: shared race history, personal stats and cumulative milestone sync');
 
 console.log('all client tests passed');
