@@ -722,8 +722,10 @@
     for (const kind of Object.keys(series)) {
       const name = series[kind][1];
       const saved = Number(LS.getItem(progressKey(kind)));
+      const shared = client.getSharedProgress ? client.getSharedProgress().totals : {};
       const confirmed = milestones(kind).filter(n => isChecked(name(n)));
-      totals[kind] = Math.max(Number.isSafeInteger(saved) ? saved : 0, 0, ...confirmed);
+      totals[kind] = Math.max(Number.isSafeInteger(saved) ? saved : 0, Number(shared && shared[kind]) || 0, 0, ...confirmed);
+      if (client.updateSharedTotals) client.updateSharedTotals(kind, totals[kind]);
       sendRaceMilestone(kind, 0, 0);
     }
   }
@@ -738,6 +740,7 @@
     if (cumulative()) {
       totals[kind] += delta;
       LS.setItem(progressKey(kind), String(totals[kind]));
+      if (client.updateSharedTotals) client.updateSharedTotals(kind, totals[kind]);
       steps = milestones(kind).filter(n => n <= totals[kind]);
     } else {
       steps = Array.from({ length: Math.min(count, passing ? 7 : 5) }, (_, i) => i + 1);
@@ -892,6 +895,17 @@
   });
 
   client.on('checked', () => { game.checkGoal(); if (ScudAP.ui) ScudAP.ui.refresh(); });
+  client.on('progress', (progress) => {
+    if (!cumulative() || !progress || !progress.totals) return;
+    for (const kind of Object.keys(series)) {
+      const remote = Number(progress.totals[kind]) || 0;
+      if (remote > totals[kind]) {
+        totals[kind] = remote;
+        LS.setItem(progressKey(kind), String(remote));
+        sendRaceMilestone(kind, 0, 0);
+      }
+    }
+  });
   client.on('connected', ({ slotData }) => {
     game.race = game.lastSelection = null;
     refreshHeld();
