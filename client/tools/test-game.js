@@ -176,13 +176,16 @@ resetRaceState(); holdAll();
 client.checked.clear();
 client.missing = new Set(ids.values());
 client.slotData = { courses: D.COURSES, variants: D.COURSES, goal: 'podium',
-  podium_position: 5, car_checks: 'off', transmission_checks: false,
+  podium_position: 5, podium_required: 1, variants: ['Medium'],
+  car_checks: 'off', transmission_checks: false,
   reverse_mode: 'off', hidden_locked: false, transmission_randomized: false };
 const customPodium = game.reportRace({ variant: 'Medium', car: 'Porsche 911 GT2',
   transmission: 'Automatic', position: 4, source: 'manual' });
 assert.equal(customPodium.error, undefined);
 assert.deepStrictEqual(sentIds, [ids.get(D.locFinish('Medium')), ids.get(D.locTop('Medium', 5))],
   '4th place checks the finish and configured Top 5 location only');
-console.log('ok 11: configurable Top 5 podium accepts 4th place');
+assert.equal(game.goalProgress().done, true, 'the local goal display counts a configured Top 5 result');
+assert.match(game.goalProgress().text, /Top 5/);
+console.log('ok 11: configurable Top 5 podium accepts 4th place and advances goal');
 
 console.log('all game tests passed');
