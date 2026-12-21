@@ -16,7 +16,7 @@ Single Player menu): the client only allows it once you own a Reverse item.
 ## What counts as a location check?
 
 Each enabled course and direction has its own **Finish the Race**, **Top 20**,
-**Top 15**, **Top 10**, **Top 5**, **Top 3** and **1st Place** checks.
+**Top 15**, **Top 10**, **Top 5**, **Top 4**, **Top 3**, **Top 2** and **1st Place** checks.
 Only the final position counts. Finishing eighth earns Top 20, Top 15 and
 Top 10 even if you reached fifth earlier. A win earns every remaining
 placement for that variant. Time up earns no finish or placement checks.
