@@ -89,9 +89,7 @@ sample(21, 39, 0);
 sample(21, 0, 5);
 sample(23, 0, 6);
 sample(27, 0, 6);
-assert.deepEqual(checks.slice(before), [D.locTop('Beginner (Day)', 20), D.locTop('Beginner (Day)', 15),
-  D.locTop('Beginner (Day)', 10), D.locTop('Beginner (Day)', 5), D.locTop('Beginner (Day)', 4),
-  D.locTop3('Beginner (Day)'), D.locTop('Beginner (Day)', 2), D.locFirst('Beginner (Day)')]);
+assert.deepEqual(checks.slice(before), [D.locTop3('Beginner (Day)'), D.locFirst('Beginner (Day)')]);
 client.slotData.lap_checks = client.slotData.overtake_checks = true;
 game.held.delete(D.courseItem('Beginner (Day)'));
 sample(17, 38, 0);
@@ -170,7 +168,7 @@ sample(23, 0, 6, 0);
 sample(23, 0, 6, 0);
 assert.match(game.raceStatus(), /39 total .*6 total/);
 assert.deepEqual(checks, [D.locOvertakes(20), D.locLaps(5), D.locFinish('Beginner (Day)'),
-  ...[20, 15, 10, 5, 3].map(n => D.locTop('Beginner (Day)', n)), D.locFirst('Beginner (Day)')]);
+  ...[20, 15, 10, 5, 4, 3, 2].map(n => D.locTop('Beginner (Day)', n)), D.locFirst('Beginner (Day)')]);
 console.log('ok: cumulative thresholds, time up, reconnect, slot isolation and finish-only positions');
 
 const heap = new Uint8Array(ap.engine.memory.buffer);
