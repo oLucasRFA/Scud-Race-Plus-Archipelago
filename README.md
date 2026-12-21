@@ -39,6 +39,8 @@ overtake rivals and finish races to send items across games.
 - **Custom YAML presets:** save, load, delete, import and export local configuration presets.
 - **Memory diagnostics:** inspect mapped fields and feature availability, and export a support report without including the server password.
 - **Settings backup:** export and restore local interface, controller, paint, preset and memory-map preferences without including credentials, pending checks or race progress.
+- **Daily challenges and local achievements:** three date-based UTC objectives and a separate achievement collection, independent from Archipelago progression.
+- **Interface themes:** Scud Race, Night Circuit, Retro Arcade and High Contrast color schemes for the Archipelago panel.
 - **Connection and progress reliability:** unexpected WebSocket drops during the handshake reconnect automatically; location checks remain queued until acknowledged; DataStorage histories are bounded per installation and cumulative progress uses per-device mergeable counters.
 - **Memory map validation and build improvements:** stricter and atomic user-map saves, shallow fetching of the pinned game revision, source caching in CI, and version consistency checks.
 
