@@ -388,8 +388,7 @@
           ? Number(data['_legacy_base_' + kind]) : legacy;
         const pendingLocal = this.sharedProgressLoaded ? 0
           : Number(data['_device_' + this.deviceId + '_baseline_' + kind]) || 0;
-        return Math.max(legacy, base) + sum(kind) > pendingLocal
-          ? Math.max(legacy, base) + sum(kind) : pendingLocal;
+        return Math.max(Math.max(legacy, base) + sum(kind), pendingLocal);
       };
       return {
         records: history,
