@@ -158,8 +158,8 @@ class ScudRaceWorld(World):
 
     def create_item(self, name: str) -> ScudRaceItem:
         if name == VICTORY_ITEM:
-            # Podium is an event item placed on each variant's Top 3 location.
-            # The server evaluates the goal from checked locations.
+            # Victory is the internal completion event. Podium is a separate,
+            # coded progression item awarded by checked Top 3 locations.
             return ScudRaceItem(name, ItemClassification.progression, None, self.player)
         if name == TROPHY_PIECE:
             # Skip progression balancing: pieces are numerous and only needed for the goal.
