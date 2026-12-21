@@ -2,8 +2,11 @@
 // Meshes stay in this process. Identify body sections by vertex count and a
 // fingerprint of model-space positions in the pinned Model 3 renderer.
 (() => {
-  const ScudAP = window.ScudAP;
-  const D = window.ScudAPData;
+  const ScudAP = window.ScudAP || {};
+  const D = window.ScudAPData || {
+    PAINT_SCHEMES: ['Azure Blue','Racing Red','Golden Yellow','Emerald Green','Midnight Black','Pearl White','Royal Violet','Carbon Silver'],
+    paintItem: name => 'Paint Scheme: ' + name,
+  };
   const cars = [
     ['Porsche 911 GT2', '#ffd330', 1.05, 1.30, [[1230,1059512320,2833246157],[942,1028521984,3559811661],[486,3205177344,713786093]]],
     ['Dodge Viper GTS-R', '#346ddd', 1.20, 1.24, [[966,1059840000,2814099821],[387,3206717440,2819548687],[354,1027735552,3213822781]]],
@@ -197,6 +200,10 @@
   let render, rotation = .72;
   function refresh() {
     const id = selected();
+    if (randomizedPaints() && !canUseCustomColor()) {
+      cars.forEach((_,i) => { localStorage.removeItem(key(i)); paintColors[i] = null; });
+      for (const part of parts) paint(part);
+    }
     const hex = localStorage.getItem(key(id)) || cars[id][1];
     el('Hex').value = hex.toUpperCase();
     el('Hex').setCustomValidity('');
