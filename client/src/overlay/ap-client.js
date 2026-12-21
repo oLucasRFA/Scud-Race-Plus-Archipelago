@@ -110,6 +110,7 @@
         this.ws = null;
         if (!opened) { this.tryUrls(urls, i + 1); return; } // try the next URL
         const wasConnected = this.state === 'connected';
+        this.stopSharedProgressSync();
         this.setState('disconnected');
         this.emit('disconnected');
         if (!this.manualClose && wasConnected) this.scheduleReconnect();
@@ -130,6 +131,7 @@
       const wasConnected = this.isConnected;
       this.manualClose = true;
       clearTimeout(this.reconnectTimer);
+      this.stopSharedProgressSync();
       if (this.ws) { const ws = this.ws; this.ws = null; try { ws.close(); } catch (_) { /* */ } }
       if (this.state !== 'disconnected') this.setState('disconnected');
       if (wasConnected) this.emit('disconnected');
@@ -245,6 +247,7 @@
       this.emit('checked', this.checked);
       this.flushQueue();
       this.loadSharedProgress();
+      this.startSharedProgressSync();
     }
 
     /** Archipelago DataStorage: one shared record per seed/team/slot. */
@@ -257,6 +260,18 @@
       if (!this.isConnected) return;
       this.sharedProgressKeyValue = this.sharedProgressKey();
       this.send({ cmd: 'Get', keys: [this.sharedProgressKeyValue] });
+    }
+
+    startSharedProgressSync() {
+      this.stopSharedProgressSync();
+      // DataStorage has no push subscription. Poll so a second running client
+      // sees race records written by another computer without reconnecting.
+      this.sharedProgressTimer = setInterval(() => this.loadSharedProgress(), 30000);
+    }
+
+    stopSharedProgressSync() {
+      if (this.sharedProgressTimer) clearInterval(this.sharedProgressTimer);
+      this.sharedProgressTimer = null;
     }
 
     on_Retrieved(p) {
