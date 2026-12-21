@@ -71,6 +71,7 @@ TRANSMISSIONS: List[str] = [
 ]
 
 TROPHY_PIECE = "Trophy Piece"
+PODIUM_ITEM = "Podium"
 
 # Final Boss goal: the last race must be won with this transmission.
 FINAL_BOSS_TRANSMISSION = "Manual"
@@ -176,7 +177,7 @@ def all_item_names() -> List[str]:
     # Added in 0.4.0.
     names.append(TROPHY_PIECE)
     # Added in 1.1.1: awarded only when a Top 3 location is checked.
-    names.append("Podium")
+    names.append(PODIUM_ITEM)
     return names
 
 

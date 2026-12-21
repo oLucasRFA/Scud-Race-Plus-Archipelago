@@ -19,7 +19,7 @@ from worlds.AutoWorld import WebWorld, World
 
 from .data import (
     COURSES, FILLER_ITEMS, FINAL_BOSS_TRANSMISSION, GAME_NAME, GT_CARS, HIDDEN_VEHICLES,
-    ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
+    ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, PODIUM_ITEM, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
     SUPER_BEGINNER, TRANSMISSIONS, TROPHY_PIECE, VICTORY_ITEM, car_item, cars_allowed_on,
     course_item, loc_car_any, loc_car_course, loc_finish, loc_first, loc_top,
     loc_transmission, loc_overtakes, loc_laps, loc_races, reverse_item, transmission_item, variant_name,
@@ -309,7 +309,7 @@ class ScudRaceWorld(World):
                 if rank == 3 and self.options.goal.value == self.options.goal.option_podium:
                     # One event per variant: repeat podiums cannot satisfy the goal.
                     self.multiworld.get_location(loc_top(vname, 3), self.player).place_locked_item(
-                        self.create_item("Podium"))
+                        self.create_item(PODIUM_ITEM))
             self._add_location(region, loc_first(vname))
 
             if per_course_and_car:
@@ -382,7 +382,7 @@ class ScudRaceWorld(World):
 
         if goal.value == goal.option_podium:
             needed = self.options.podium_required.value
-            return lambda state: state.has("Podium", self.player, needed)
+            return lambda state: state.has(PODIUM_ITEM, self.player, needed)
 
         if goal.value == goal.option_final_boss:
             final = self.final_variant

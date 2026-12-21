@@ -21,6 +21,7 @@
   const REVERSE_SINGLE_ITEM = 'Reverse Courses';
   const TRANSMISSIONS = ['Automatic', 'Manual'];
   const TROPHY_PIECE = 'Trophy Piece';
+  const PODIUM_ITEM = 'Podium';
 
   // --- Name builders (identical to the Python ones) -------------------------
   const courseItem = (c) => `Course: ${c}`;
@@ -59,6 +60,7 @@
       ...FILLER_ITEMS,
       ...TRANSMISSIONS.map(transmissionItem), // added in 0.2.0
       TROPHY_PIECE,                           // added in 0.4.0
+      PODIUM_ITEM,                             // added in 1.1.1
     ];
   }
 
@@ -90,7 +92,7 @@
 
   const D = {
     GAME_NAME, COURSES, REVERSIBLE_COURSES, SUPER_BEGINNER, GT_CARS, HIDDEN_VEHICLES,
-    FILLER_ITEMS, REVERSE_SINGLE_ITEM, TRANSMISSIONS, TROPHY_PIECE,
+    FILLER_ITEMS, REVERSE_SINGLE_ITEM, TRANSMISSIONS, TROPHY_PIECE, PODIUM_ITEM,
     courseItem, reverseItem, carItem, transmissionItem, variantName, parseVariant,
     locFinish, locTop, locTop3, locFirst, locCarAny, locCarCourse, locTransmission, locOvertakes, locLaps, locRaces, carsAllowedOn,
     allItemNames, allLocationNames,
