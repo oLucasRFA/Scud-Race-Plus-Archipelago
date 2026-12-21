@@ -16,8 +16,8 @@ class Goal(Choice):
     - **trophy_hunt**: collect Trophy Pieces shuffled across the multiworld
       (see `trophy_pieces_total` and `trophy_pieces_percentage`).
     - **grand_slam**: win (1st place) on EVERY course variant, Reverse included.
-    - **podium**: finish in the Top 3 on a number of different course variants
-      (see `podium_required`).
+    - **podium**: finish within the configured Top 1 through Top 5 on a number
+      of different course variants (see `podium_required` and `podium_position`).
     - **final_boss**: win the final race (Expert Reverse — or Expert if Reverse is
       off — with the Manual transmission) after winning `final_boss_wins_required`
       other course variants.
