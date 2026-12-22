@@ -42,6 +42,9 @@ assert.match(nativeHost, /CROSS_ORIGIN_ISOLATED_ALLOWLIST/);
 assert.match(nativeHost, /setCrossOriginIsolatedAllowlist/);
 assert.match(nativeHost, /Document-Isolation-Policy/);
 assert.match(nativeHost, /onShowFileChooser/);
+const manifest = fs.readFileSync(path.join(clientDir, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+assert.match(manifest, /android:usesCleartextTraffic="true"/);
+
 assert.match(nativeHost, /parseResult/);
 
 const addressSource = fs.readFileSync(path.join(clientDir, 'src', 'overlay', 'ap-game.js'), 'utf8');
