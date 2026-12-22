@@ -3,11 +3,17 @@ package io.github.scudraceap;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
@@ -17,13 +23,21 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.core.view.WindowCompat;
 import androidx.webkit.Profile;
+import androidx.webkit.ServiceWorkerClientCompat;
+import androidx.webkit.ServiceWorkerControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -36,6 +50,9 @@ public final class MainActivity extends Activity {
 
     private WebView webView;
     private ValueCallback<Uri[]> fileChooserCallback;
+    private boolean compatibilityMode = false;
+    private String startupStage = "native startup";
+    private String webViewVersion = "unknown";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,14 +65,30 @@ public final class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(
             (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         );
-        createWebView();
+        PackageInfo provider = WebViewCompat.getCurrentWebViewPackage(this);
+        if (provider != null) webViewVersion = provider.packageName + " " + provider.versionName;
+        Log.i(TAG, "WebView: " + webViewVersion + "; " + Build.MODEL);
+        createWebViewSafely();
+    }
+
+    private void createWebViewSafely() {
+        if (isFinishing() || isDestroyed()) return;
+        startupStage = "creating WebView";
+        try {
+            createWebView();
+        } catch (RuntimeException error) {
+            Log.e(TAG, "WebView startup failed", error);
+            if (webView != null) disposeWebView(webView, false);
+            showRecovery("Falha ao iniciar o WebView", error.toString());
+        }
     }
 
     private void createWebView() {
         WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
             .setDomain(ASSET_HOST)
-            .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(getApplicationContext()))
             .build();
+        configureServiceWorkerLoader(assetLoader);
 
         webView = new WebView(this);
         if (!enableCrossOriginIsolation()) {
@@ -90,8 +123,7 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                WebResourceResponse response = assetLoader.shouldInterceptRequest(request.getUrl());
-                return response == null ? null : withCrossOriginIsolation(response);
+                return interceptAsset(assetLoader, request.getUrl());
             }
 
             @Override
@@ -116,10 +148,17 @@ public final class MainActivity extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
-                Log.e(TAG, "WebView renderer exited; crashed=" + detail.didCrash());
-                view.destroy();
-                webView = null;
-                createWebView();
+                final boolean active = view == webView;
+                String reason = detail.didCrash() ? "O processo gráfico do WebView falhou." :
+                    "O Android encerrou o processo do WebView.";
+                Log.e(TAG, reason + " stage=" + startupStage);
+                // A dead renderer must be detached before destruction. Do not
+                // recreate it inside this callback: a GPU/heap failure may recur.
+                disposeWebView(view, true);
+                if (active && !isFinishing() && !isDestroyed()) {
+                    showRecovery(reason, "Renderer crashed=" + detail.didCrash()
+                        + "; priority=" + detail.rendererPriorityAtExit());
+                }
                 return true;
             }
         });
@@ -147,6 +186,11 @@ public final class MainActivity extends Activity {
 
             @Override
             public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                final String marker = "[ScudAP Android] ";
+                if (message.message().startsWith(marker) && message.message().length() < 110) {
+                    startupStage = message.message().substring(marker.length());
+                    Log.i(TAG, "Startup stage: " + startupStage);
+                }
                 if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
                     Log.e(TAG, message.sourceId() + ":" + message.lineNumber() + " " + message.message());
                 } else {
@@ -157,7 +201,91 @@ public final class MainActivity extends Activity {
         });
 
         setContentView(webView);
-        webView.loadUrl(START_URL);
+        startupStage = "loading local menu";
+        // Existing upstream CPU tile compositor avoids compiling GPU compute
+        // pipelines in the optional mobile compatibility profile. 3D is still
+        // rendered with WebGPU; this is not software WebGPU.
+        webView.loadUrl(START_URL + (compatibilityMode ? "?cputile=1" : ""));
+    }
+
+    private void disposeWebView(WebView view, boolean rendererGone) {
+        if (webView == view) {
+            ValueCallback<Uri[]> callback = fileChooserCallback;
+            fileChooserCallback = null;
+            webView = null;
+            if (!rendererGone && callback != null) callback.onReceiveValue(null);
+        }
+        if (view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
+        }
+        // Do not call stopLoading/evaluateJavascript on a terminated renderer.
+        view.destroy();
+    }
+
+    private void showRecovery(String title, String reason) {
+        String report = "ScudRaceAP Android\n" + Build.MANUFACTURER + " " + Build.MODEL +
+            " / Android " + Build.VERSION.RELEASE + "\nWebView: " + webViewVersion +
+            "\nMode: " + (compatibilityMode ? "compatibility / CPU tiles" : "standard / GPU tiles") +
+            "\nStage: " + startupStage + "\n" + reason;
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad, pad, pad);
+        layout.setBackgroundColor(Color.BLACK);
+        TextView heading = new TextView(this);
+        heading.setText(title);
+        heading.setTextSize(22);
+        heading.setTextColor(Color.WHITE);
+        layout.addView(heading);
+        TextView explanation = new TextView(this);
+        explanation.setText("O aplicativo permaneceu aberto. Você pode tentar novamente ou trocar o modo gráfico sem apagar a ROM e as configurações.");
+        explanation.setTextColor(Color.LTGRAY);
+        explanation.setTextSize(16);
+        layout.addView(explanation);
+        TextView details = new TextView(this);
+        details.setText(report);
+        details.setTextColor(Color.WHITE);
+        details.setTextIsSelectable(true);
+        layout.addView(details);
+        Button retry = new Button(this);
+        retry.setText("Tentar novamente");
+        retry.setOnClickListener(v -> createWebViewSafely());
+        layout.addView(retry);
+        Button switchMode = new Button(this);
+        switchMode.setText(compatibilityMode ? "Tentar modo gráfico padrão" : "Tentar modo de compatibilidade");
+        switchMode.setOnClickListener(v -> { compatibilityMode = !compatibilityMode; createWebViewSafely(); });
+        layout.addView(switchMode);
+        Button copy = new Button(this);
+        copy.setText("Copiar diagnóstico");
+        copy.setOnClickListener(v -> {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("ScudRaceAP diagnosis", report));
+            copy.setText("Diagnóstico copiado");
+        });
+        layout.addView(copy);
+        scroll.addView(layout);
+        setContentView(scroll);
+    }
+
+    private static void configureServiceWorkerLoader(WebViewAssetLoader loader) {
+        // Older installations might already have a hosting-only service worker.
+        // Its requests must resolve to the same packaged assets, never the
+        // public Internet for the synthetic HTTPS origin.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE)
+            && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
+            ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(new ServiceWorkerClientCompat() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                    return interceptAsset(loader, request.getUrl());
+                }
+            });
+        }
+    }
+
+    private static WebResourceResponse interceptAsset(WebViewAssetLoader loader, Uri uri) {
+        WebResourceResponse response = loader.shouldInterceptRequest(uri);
+        return response == null ? null : withCrossOriginIsolation(response, uri);
     }
 
     private boolean enableCrossOriginIsolation() {
@@ -191,24 +319,44 @@ public final class MainActivity extends Activity {
             .show();
     }
 
-    private WebResourceResponse withCrossOriginIsolation(WebResourceResponse response) {
+    private static WebResourceResponse withCrossOriginIsolation(WebResourceResponse response, Uri uri) {
+        // AssetsPathHandler uses a three-argument WebResourceResponse with a
+        // null stream for missing files. Its raw status/reason are 0/null;
+        // passing those into the six-argument constructor throws on the
+        // WebView IO thread and can kill the entire application.
+        InputStream data = response.getData();
+        boolean missing = data == null;
+        int statusCode = missing ? 404 : 200;
+        String reasonPhrase = missing ? "Not Found" : "OK";
+        if (missing) data = new ByteArrayInputStream(new byte[0]);
+        String mime = missing ? "text/plain" : response.getMimeType();
+        String encoding = missing ? "UTF-8" : response.getEncoding();
+        String path = uri.getPath();
+        // AssetsPathHandler's platform MIME table varies by Android version.
+        // Explicit types prevent nosniff and streaming WASM from failing.
+        if (!missing && path != null) {
+            if (path.endsWith(".wasm")) { mime = "application/wasm"; encoding = null; }
+            else if (path.endsWith(".js") || path.endsWith(".mjs")) { mime = "text/javascript"; encoding = "UTF-8"; }
+            else if (path.endsWith(".wgsl")) { mime = "text/plain"; encoding = "UTF-8"; }
+            else if (path.endsWith(".html")) { mime = "text/html"; encoding = "UTF-8"; }
+        }
         Map<String, String> headers = new HashMap<>();
         if (response.getResponseHeaders() != null) headers.putAll(response.getResponseHeaders());
         headers.put("Cross-Origin-Opener-Policy", "same-origin");
         headers.put("Cross-Origin-Embedder-Policy", "require-corp");
         headers.put("Cross-Origin-Resource-Policy", "same-origin");
-        if ("text/html".equalsIgnoreCase(response.getMimeType())) {
+        if ("text/html".equalsIgnoreCase(mime)) {
             headers.put("Document-Isolation-Policy", "isolate-and-require-corp");
         }
         headers.put("Cache-Control", "no-cache");
         headers.put("X-Content-Type-Options", "nosniff");
         return new WebResourceResponse(
-            response.getMimeType(),
-            response.getEncoding(),
-            response.getStatusCode(),
-            response.getReasonPhrase(),
+            mime,
+            encoding,
+            statusCode,
+            reasonPhrase,
             headers,
-            response.getData()
+            data
         );
     }
 
@@ -263,8 +411,7 @@ public final class MainActivity extends Activity {
             webView.stopLoading();
             webView.setWebChromeClient(null);
             webView.setWebViewClient(null);
-            webView.destroy();
-            webView = null;
+            disposeWebView(webView, false);
         }
         super.onDestroy();
     }

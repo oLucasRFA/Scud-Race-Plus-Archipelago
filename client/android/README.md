@@ -6,7 +6,7 @@ layout and phone tilt steering from the pinned web source.
 
 ## Build locally
 
-Install Node.js 24, Git, JDK 17, Android SDK Platform 37 and Android Build Tools
+Install Node.js 24, Git, JDK 17, Android SDK Platform 36 and Android Build Tools
 36.0.0. Then run:
 
 ```sh
@@ -25,6 +25,11 @@ signed with the standard Android debug key and can be installed directly.
 They are not production release signatures for Google Play.
 
 ## Android runtime
+
+- The cold launch no longer allocates the WebAssembly engine or compiles the WebGPU renderer until a ROM is selected. A saved ROM can be opened via **Use saved ROM**; intentional in-game restarts still restore it automatically.
+- The normal profile retains GPU tile rendering. The optional Android compatibility profile keeps WebGPU for 3D, but uses the existing CPU tile compositor and a 50% default 3D render scale (saved preferences take precedence). This is not a software-only rendering mode.
+- If the WebView renderer exits, the app detaches and destroys it, then shows a shareable diagnostic with the Android/WebView version and last startup stage. Retry or switch the graphics profile from that screen. No automatic crash loop.
+- The packaged Android client serves WASM, JavaScript and shader files with explicit MIME types. Missing optional assets return a valid HTTP 404 instead of copying the asset loader's unset status and reason into the WebView response. The hosting-only COI reload script is removed; native isolation headers are used instead.
 
 - AndroidX WebViewAssetLoader serves the app from a stable HTTPS origin.
 - A narrow WebView profile allowlist plus Document-Isolation-Policy enables

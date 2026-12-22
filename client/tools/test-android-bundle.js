@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const clientDir = path.resolve(__dirname, '..');
 const www = path.join(clientDir, 'android', 'app', 'src', 'main', 'assets');
@@ -22,6 +23,30 @@ assert.match(html, /\/ap\/ap-inject\.js/);
 assert.match(html, /\/ap\/menu\.css/);
 assert.match(html, /\/ap\/garage\.js/);
 assert.match(html, /data-client-version="[^"]+"/);
+assert.doesNotMatch(html, /<script[^>]+coi-register\.js/);
+assert.match(html, /id="androidSavedRom"/);
+assert.match(html, /role="status">Choose your ROM to start\./);
+
+const main = read('main.js');
+assert.match(main, /async function importZip\(file\) \{\s*try \{ await ensureEngine\(\)/);
+assert.match(main, /if \(restarting\) void restoreAndroidRom\(\)/);
+assert.match(main, /else void androidRomStore\.read\(\)/);
+assert.doesNotMatch(main, /else engineReady\.then\(/);
+assert.match(main, /gpuTilegen: !params\.has\('cputile'\), adapter/);
+
+// Exercise the actual generated startup function with a fake engine. Merely
+// loading the module must not create an engine, and concurrent calls reuse it.
+const startupFunction = main.match(/function ensureEngine\(\) \{[\s\S]*?\n\}\nstatus\('Choose your ROM to start\.'\);/);
+assert.ok(startupFunction, 'Android bundle must lazily initialize the engine');
+let loads = 0;
+const context = vm.createContext({
+  status() {}, loadEngine() { loads++; return Promise.resolve('ready'); }
+});
+vm.runInContext('let engineReady;\n' + startupFunction[0], context);
+assert.equal(loads, 0);
+assert.equal(vm.runInContext('ensureEngine() === ensureEngine()', context), true);
+assert.equal(loads, 1);
+
 
 const worker = read('engine-worker.js');
 assert.match(worker, /__scudRamProbe/);
@@ -29,6 +54,7 @@ const host = read('engine-host.js');
 assert.match(host, /filterInput/);
 const renderer = read('webgpu-renderer.js');
 assert.match(renderer, /ScudAP\?\.garage/);
+assert.match(renderer, /suppliedAdapter \|\| await navigator\.gpu\.requestAdapter\(\)/);
 const shader = read('shaders/r3d.wgsl');
 assert.match(shader, /packed_paint/);
 const version = read('version.js');
@@ -42,6 +68,19 @@ assert.match(nativeHost, /CROSS_ORIGIN_ISOLATED_ALLOWLIST/);
 assert.match(nativeHost, /setCrossOriginIsolatedAllowlist/);
 assert.match(nativeHost, /Document-Isolation-Policy/);
 assert.match(nativeHost, /onShowFileChooser/);
+assert.match(nativeHost, /onRenderProcessGone[\s\S]*?disposeWebView\(view, true\)/);
+assert.match(nativeHost, /removeView\(view\)[\s\S]*?view\.destroy\(\)/);
+assert.match(nativeHost, /showRecovery\(reason,/);
+assert.doesNotMatch(nativeHost.match(/public boolean onRenderProcessGone[\s\S]*?return true;\s*\}/)[0], /createWebView\(/);
+assert.match(nativeHost, /application\/wasm/);
+// AssetsPathHandler returns a null body with raw status 0/reason null for
+// missing optional files. Never copy those values into the validated response.
+assert.match(nativeHost, /boolean missing = data == null;/);
+assert.match(nativeHost, /int statusCode = missing \? 404 : 200;/);
+assert.match(nativeHost, /String reasonPhrase = missing \? "Not Found" : "OK";/);
+assert.doesNotMatch(nativeHost, /response\.getStatusCode\(\)|response\.getReasonPhrase\(\)/);
+assert.match(nativeHost, /ServiceWorkerControllerCompat/);
+assert.match(nativeHost, /\?cputile=1/);
 const manifest = fs.readFileSync(path.join(clientDir, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
 assert.match(manifest, /android:usesCleartextTraffic="true"/);
 
@@ -62,4 +101,4 @@ assert.equal(metadata.clientVersion, packageVersion);
 assert.equal(metadata.gameCommit, gameSource.ref);
 assert.equal(metadata.buildTarget, 'android-webview');
 
-console.log('Android WebView bundle passed: mobile touch + tilt, Archipelago overlay, RAM hooks and paint shader are present.');
+console.log('Android WebView bundle passed: mobile input, Archipelago hooks, deferred startup, recovery and explicit HTTP status handling.');

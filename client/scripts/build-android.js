@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { patchEngineHost, patchEngineWorker, INPUT_WRITE, NEEDLE } = require('../src/engine-patch');
 const { patch, patchVersion, patchBuildVersionHtml } = require('../src/menu-patch');
+const { patchAndroidMain, patchAndroidRenderer, patchAndroidHtml } = require('../src/android-startup-patch');
 const { patchPaintShader } = require('../src/overlay/paint-utils');
 
 const CLIENT_DIR = path.resolve(__dirname, '..');
@@ -81,11 +82,13 @@ function main() {
   for (const name of ['main.js', 'input.js', 'webgpu-renderer.js']) {
     writePatched(name, source => patch(name, source), 'desktop integration patch', name !== 'main.js');
   }
+  writePatched('main.js', patchAndroidMain, 'deferred Android startup');
+  writePatched('webgpu-renderer.js', patchAndroidRenderer, 'Android WebGPU compatibility');
   writePatched('version.js', source => patchVersion(source, VERSION), 'client version alignment');
   writePatched('shaders/r3d.wgsl', patchPaintShader, 'GT paint shader');
 
   const { file: htmlFile, source: originalHtml } = read('index.html');
-  let html = patchBuildVersionHtml(originalHtml, VERSION);
+  let html = patchAndroidHtml(patchBuildVersionHtml(originalHtml, VERSION));
   const injected = [
     `<script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script>`,
     '<link rel="stylesheet" href="/ap/menu.css">',
