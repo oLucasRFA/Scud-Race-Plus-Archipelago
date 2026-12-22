@@ -463,17 +463,26 @@ function createWindow() {
       const verify = async () => {
         if (finished) return;
         try {
-          const state = await mainWindow.webContents.executeJavaScript(`(() => ({
-            origin: location.origin,
-            title: document.title,
-            gameCanvas: !!document.getElementById('screen'),
-            overlayHost: !!document.getElementById('scudap-host'),
-            apClient: !!window.ScudAP?.client,
-            apGame: !!window.ScudAP?.game,
-            paintUtilities: !!window.ScudAPPaint
-          }))()`);
+          const state = await mainWindow.webContents.executeJavaScript(`(() => {
+            const host = document.getElementById('scudap-host');
+            const root = host && host.shadowRoot;
+            const expected = ['live', 'checks', 'goal', 'overtakes'];
+            return {
+              origin: location.origin,
+              title: document.title,
+              gameCanvas: !!document.getElementById('screen'),
+              overlayHost: !!host,
+              apClient: !!window.ScudAP?.client,
+              apGame: !!window.ScudAP?.game,
+              paintUtilities: !!window.ScudAPPaint,
+              hudLayer: !!root?.querySelector('#scudapHudLayer'),
+              hudWindows: expected.every(id => !!root?.querySelector('.scud-hud-window[data-widget="' + id + '"]')),
+              hudSettings: expected.every(id => !!root?.querySelector('#hudWidget_' + id))
+            };
+          })()`);
           const ready = state.origin === ORIGIN && state.gameCanvas && state.overlayHost
-            && state.apClient && state.apGame && state.paintUtilities;
+            && state.apClient && state.apGame && state.paintUtilities
+            && state.hudLayer && state.hudWindows && state.hudSettings;
           if (ready) return finish(0, JSON.stringify(state));
           if (Date.now() >= deadline) return finish(1, `renderer initialized incompletely: ${JSON.stringify(state)}`);
         } catch (error) {
