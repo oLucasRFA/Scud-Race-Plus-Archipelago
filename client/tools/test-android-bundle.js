@@ -15,6 +15,7 @@ assert.ok(fs.existsSync(path.join(www, 'scudplus.wasm')), 'Android bundle must c
 assert.ok(fs.existsSync(path.join(www, 'd1', 'touch-tilt.js')), 'Android bundle must retain native device tilt steering');
 assert.ok(fs.existsSync(path.join(www, 'd1', 'touch-layout.js')), 'Android bundle must retain the mobile touch layout');
 assert.ok(fs.existsSync(path.join(www, 'ap', 'ap-inject.js')), 'Android bundle must contain the Archipelago injector');
+assert.ok(fs.existsSync(path.join(www, 'ap', 'theme-utils.js')), 'Android bundle must contain the SEGA theme palettes');
 assert.ok(fs.existsSync(path.join(www, 'ap', 'addresses.json')), 'Android bundle must contain the bundled RAM map');
 assert.ok(fs.existsSync(path.join(www, 'ap', 'arcade-wheel.png')), 'Android bundle must contain the app icon asset');
 
@@ -28,6 +29,12 @@ assert.match(html, /id="androidSavedRom"/);
 assert.match(html, /role="status">Choose your ROM to start\./);
 
 // The mobile toolbar must expose the Archipelago panel without relying on F9.
+const themeUi = read('ap/themes.js');
+const themeUtils = read('ap/theme-utils.js');
+assert.match(themeUi, /<option value="custom">Custom<\/option>/);
+assert.match(themeUi, /uiThemePrimaryDark/);
+assert.match(themeUtils, /crazy-taxi/);
+assert.match(themeUtils, /initial-d/);
 const touchUi = read('ap/ap-ui.js');
 assert.match(touchUi, /if \(activeTab === 'conn'\) renderConn\(\);[\s\S]*?else if \(activeTab === 'items'\) renderItems\(\);[\s\S]*?else if \(activeTab === 'stats'\) renderStats\(\);/, 'menu refresh should render only the active tab');
 assert.doesNotMatch(touchUi, /setTimeout\(\(\) => \{\s*if \(!\$\('checkUpdatesBtn'\)\.disabled\) \$\('checkUpdatesBtn'\)\.click\(\);\s*\}, 5000\)/, 'opening the game should not automatically fetch release metadata');
