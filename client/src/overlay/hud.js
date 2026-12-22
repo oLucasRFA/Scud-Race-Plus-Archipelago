@@ -75,6 +75,7 @@
     '#scudapHudLayer[hidden]{display:none!important}',
     '#scudapHudLayer .scud-hud-window{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;min-width:104px;min-height:44px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow:auto;resize:both;padding:7px 9px;color:#e9edf2;background:linear-gradient(145deg,rgba(22,29,40,.96),rgba(7,11,18,.96));border:1px solid #67788f;border-top:2px solid var(--hud-primary);border-left:2px solid var(--hud-accent);border-radius:6px;box-shadow:0 8px 25px #0008;pointer-events:auto;opacity:.92;container-type:inline-size;isolation:isolate}',
     '#scudapHudLayer[data-transparent="true"] .scud-hud-window{background:transparent;border-color:transparent;box-shadow:none}',
+    '#scudapHudLayer[data-transparent="true"] .scud-hud-window :is(.hud-window-title,.hud-window-grip,.hud-widget-value,.hud-widget-detail,.hud-check-top,.hud-check-count,.hud-empty,.hud-live-text,.hud-metric-icon){-webkit-text-stroke:.55px #000;paint-order:stroke fill;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000,1px 1px #000,-1px 1px #000,1px -1px #000,-1px -1px #000}',
     '#scudapHudLayer .scud-hud-window.is-manipulating{background:rgba(55,63,74,.78)!important;border:1px solid rgba(190,202,218,.72)!important;box-shadow:0 8px 25px rgba(0,0,0,.42)!important;opacity:1!important;outline:1px solid rgba(210,220,235,.28)}',
     '#scudapHudLayer .scud-hud-window[hidden]{display:none!important}',
     '#scudapHudLayer .hud-window-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:19px;margin-bottom:5px;color:#b9c6d7;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:grab;touch-action:none;user-select:none}',
@@ -152,17 +153,38 @@
     return rects;
   }
 
+  function widgetRect(node) {
+    if (!node.hidden) {
+      const current = node.getBoundingClientRect();
+      if (current.width > 0 && current.height > 0) return current;
+    }
+    // A hidden element reports a zero-sized rectangle. Keep using its saved
+    // footprint so the next visibility pass cannot immediately reveal it.
+    const saved = geometry[node.dataset.widget] || defaultGeometry(node.dataset.widget);
+    return {
+      left: saved.x,
+      top: saved.y,
+      right: saved.x + saved.width,
+      bottom: saved.y + saved.height,
+    };
+  }
+
   function syncHudVisibility() {
     const active = enabled.checked;
     const blockers = active ? blockingRects() : [];
     for (const node of widgetNodes.values()) {
-      if (!active) {
-        node.hidden = true;
-        continue;
-      }
-      const rect = node.getBoundingClientRect();
-      node.hidden = blockers.some(blocker => rectsOverlap(rect, blocker));
+      const shouldHide = !active || blockers.some(blocker => rectsOverlap(widgetRect(node), blocker));
+      if (node.hidden !== shouldHide) node.hidden = shouldHide;
     }
+  }
+
+  let hudVisibilityFrame = 0;
+  function scheduleHudVisibility() {
+    if (hudVisibilityFrame) return;
+    hudVisibilityFrame = window.requestAnimationFrame(() => {
+      hudVisibilityFrame = 0;
+      syncHudVisibility();
+    });
   }
   hudLayer.setAttribute('aria-live', 'polite');
   root.appendChild(hudLayer);
@@ -225,6 +247,14 @@
 
   function saveGeometry() {
     LS.setItem('scudap.hud.widgetGeometry', JSON.stringify(geometry));
+  }
+  let geometrySaveTimer = 0;
+  function scheduleGeometrySave() {
+    if (geometrySaveTimer) window.clearTimeout(geometrySaveTimer);
+    geometrySaveTimer = window.setTimeout(() => {
+      geometrySaveTimer = 0;
+      saveGeometry();
+    }, 180);
   }
 
   function clampGeometry(rect) {
@@ -386,7 +416,6 @@
       node.style.left = rect.x + 'px';
       node.style.top = rect.y + 'px';
       geometry[id] = rect;
-      saveGeometry();
     });
     const stopDrag = event => {
       if (!drag || drag.pointerId !== event.pointerId) return;
@@ -415,7 +444,8 @@
           if (width > 0 && height > 0) {
             const current = geometry[id] || initial;
             geometry[id] = { ...current, width, height };
-            saveGeometry();
+            scheduleGeometrySave();
+            scheduleHudVisibility();
           }
         }
       });
@@ -628,7 +658,6 @@
 
   function render() {
     if (!enabled.checked) return;
-    syncHudVisibility();
     const game = AP.game;
     const race = game.race;
     let goal = { text: client.isConnected ? 'Goal progress unavailable' : 'Not connected', detail: 'Archipelago objective' };
@@ -673,34 +702,50 @@
   syncWidgets();
   syncHudVisibility();
 
-  // The game's main launcher is outside our Shadow DOM. Watch its visibility
-  // and layout as well as the Archipelago panel's own Shadow DOM state.
-  const menuObserver = new MutationObserver(syncHudVisibility);
+  // Track the launcher and modal states without polling every 250 ms.
+  const menuOverlay = document.getElementById('overlay');
+  const menuObserver = new MutationObserver(records => {
+    const relevant = records.some(({ target }) => {
+      if (menuOverlay && (target === menuOverlay || menuOverlay.contains(target))) return true;
+      if (menuDialog && (target === menuDialog || menuDialog.contains(target))) return true;
+      return !!(target.matches?.('dialog, [role="dialog"], #restartNotice, #errorNotice')
+        || target.closest?.('dialog[open], [role="dialog"][aria-modal="true"]'));
+    });
+    if (relevant) scheduleHudVisibility();
+  });
   menuObserver.observe(document.documentElement, {
     attributes: true,
     subtree: true,
     attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-hidden'],
   });
   if (apPanel) {
-    new MutationObserver(syncHudVisibility).observe(apPanel, {
+    new MutationObserver(scheduleHudVisibility).observe(apPanel, {
       attributes: true,
       attributeFilter: ['class', 'style'],
     });
   }
   if (typeof ResizeObserver === 'function') {
-    const blockerResizeObserver = new ResizeObserver(syncHudVisibility);
+    const blockerResizeObserver = new ResizeObserver(scheduleHudVisibility);
     if (menuDialog) blockerResizeObserver.observe(menuDialog);
+    if (menuOverlay) blockerResizeObserver.observe(menuOverlay);
     if (apPanel) blockerResizeObserver.observe(apPanel);
   }
-  // Catch menu entrance/exit transitions that move a panel without resizing it.
-  setInterval(syncHudVisibility, 250);
+  for (const target of [menuOverlay, menuDialog, apPanel].filter(Boolean)) {
+    target.addEventListener('transitionrun', scheduleHudVisibility, true);
+    target.addEventListener('transitionend', scheduleHudVisibility, true);
+    target.addEventListener('animationstart', scheduleHudVisibility, true);
+    target.addEventListener('animationend', scheduleHudVisibility, true);
+  }
 
   window.addEventListener('resize', () => {
     for (const [id, node] of widgetNodes) {
-      const rect = node.getBoundingClientRect();
-      const next = clampGeometry({
-        x: rect.left, y: rect.top, width: rect.width, height: rect.height,
-      });
+      const current = node.hidden
+        ? (geometry[id] || defaultGeometry(id))
+        : (() => {
+          const rect = node.getBoundingClientRect();
+          return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+        })();
+      const next = clampGeometry(current);
       node.style.left = next.x + 'px';
       node.style.top = next.y + 'px';
       node.style.width = next.width + 'px';
@@ -708,7 +753,7 @@
       geometry[id] = next;
     }
     saveGeometry();
-    syncHudVisibility();
+    scheduleHudVisibility();
   });
 
   client.on('status', render);
