@@ -152,7 +152,7 @@
       if (driver < 0 || driver > 3) return;
     }
     const paintAllowed = !(randomizedPaints() && !canUseCustomColor());
-    const colors = paintAllowed ? paintColors : cars.map(() => ({primary: null, secondary: null}));
+    const colors = paintAllowed ? paintColors : emptyPaintColors;
     if (!showroom && !colors.some(value => value.primary || value.secondary)) return;
     const panelColorCounts = new Map();
     for (let i=0; i<scene.length; i+=60) {
@@ -216,7 +216,7 @@
         : panelRole && panelRgb === panelRole.secondary ? 2
         : (scene[i+8] >>> 24) < 255 ? .18 : .13;
       for(let j=i;j<i+60;j+=20) {
-        for(const offset of [0,3]) {
+        for(const offset of panelVertexOffsets) {
           const x=f[j+offset]-(offset?0:m[base+9]);
           const y=f[j+offset+1]-(offset?0:m[base+10]);
           const z=f[j+offset+2]-(offset?0:m[base+11]);
@@ -224,7 +224,7 @@
         }
         vertices.push(material);
       }
-      const signature = [0,1,2,7,8,9,14,15,16].map(k => Math.round(vertices[start+k]*500)).join(',');
+      const signature = signatureOffsets.map(k => Math.round(vertices[start + k] * 500)).join(',');
       if (faces[model].has(signature)) vertices.length=start;
       else faces[model].add(signature);
     }
