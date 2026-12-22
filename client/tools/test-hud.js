@@ -19,7 +19,12 @@ assert.doesNotMatch(hud, /setInterval\(render, 250\)/, 'HUD should not redraw fo
 assert.match(hud, /hudTransparent/, 'HUD settings should expose transparent backgrounds');
 assert.match(hud, /scudap\.hud\.transparent/, 'transparent preference should persist locally');
 assert.match(hud, /data-transparent="true"/, 'transparent mode should remove HUD fills');
-assert.match(hud, /\.hud-check-meter\{display:none\}/, 'transparent mode should leave milestone text without progress-bar decoration');
+assert.doesNotMatch(hud, /\.hud-check-meter\{display:none\}/, 'transparent mode must preserve milestone progress bars');
+assert.match(hud, /\.hud-check-meter\{height:5px/, 'Next Checks progress bars remain visible with transparent windows');
+assert.match(hud, /const widgetOrder = \['live', 'checks', 'goal', 'overtakes'\]/, 'only the four useful HUD windows should be configurable');
+assert.match(hud, /panelOpen = apPanel\.classList\.contains\('open'\)/, 'HUD visibility should follow the Archipelago panel state');
+assert.match(hud, /hudLayer\.hidden = !enabled\.checked \|\| panelOpen/, 'HUD windows should hide while the Archipelago panel is open');
+assert.doesNotMatch(hud, /title: '(Course|Car|Transmission|Lap)'/, 'obsolete race selection widgets should be removed');
 assert.match(hud, /is-manipulating/, 'dragging and resizing should show a temporary footprint');
 assert.match(hud, /rgba\(55,63,74,\.78\)/, 'the manipulation footprint should be dark and translucent');
 assert.match(hud, /setPointerCapture/, 'HUD windows should support pointer dragging');

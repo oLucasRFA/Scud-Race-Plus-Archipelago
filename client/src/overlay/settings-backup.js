@@ -70,11 +70,11 @@
       }
       if(key==='scudap.hud.widgets'){
         const widgets=JSON.parse(raw);
-        const valid=new Set(['live','checks','goal','overtakes','course','car','transmission','lap']);
-        const legacy=new Set([...valid,'position']);
+        const valid=new Set(['live','checks','goal','overtakes']);
+        const legacy=new Set([...valid,'course','car','transmission','lap','position']);
         if(!Array.isArray(widgets)||widgets.length>legacy.size||widgets.some((id,index)=>!legacy.has(id)||widgets.indexOf(id)!==index))
           throw new Error('Invalid HUD widget layout.');
-        const migrated=widgets.filter(id=>id!=='position');
+        const migrated=widgets.filter(id=>valid.has(id));
         if(widgets.length&&!migrated.includes('live'))migrated.unshift('live');
         result[key]=JSON.stringify(migrated);
         continue;
@@ -82,7 +82,7 @@
       if(key==='scudap.hud.widgetGeometry'){
         const saved=JSON.parse(raw);
         if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error('Invalid HUD window geometry.');
-        const valid=new Set(['live','checks','goal','overtakes','course','car','transmission','lap']);
+        const valid=new Set(['live','checks','goal','overtakes']);
         const geometry={};
         for(const [id,rect] of Object.entries(saved)){
           if(!valid.has(id))continue;
