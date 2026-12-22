@@ -53,7 +53,7 @@ assert.match(addressSource, /writeLocalAddresses/);
 
 const gradle = fs.readFileSync(path.join(clientDir, 'android', 'app', 'build.gradle'), 'utf8');
 assert.match(gradle, /androidx\.webkit:webkit:1\.18\.0/);
-assert.match(gradle, /compileSdk 37/);
+assert.match(gradle, /compileSdk 36/);
 assert.match(gradle, /minSdk 26/);
 
 const metadata = JSON.parse(read('scudap-build.json'));
