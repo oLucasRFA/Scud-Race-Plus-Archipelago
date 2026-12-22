@@ -26,7 +26,7 @@ import java.util.Map;
 public final class MainActivity extends Activity {
     private static final String TAG = "ScudRaceAP";
     private static final String ASSET_HOST = "appassets.androidplatform.net";
-    private static final String START_URL = "https://" + ASSET_HOST + "/";
+    private static final String START_URL = "https://" + ASSET_HOST + "/index.html";
     private static final int FILE_CHOOSER_REQUEST = 7401;
 
     private WebView webView;
