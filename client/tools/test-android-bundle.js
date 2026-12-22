@@ -42,9 +42,9 @@ assert.match(touchUiCss, /\.scudap-touch-toggle\.is-open/);
 assert.match(html, /id="touchFullscreenBtn"/);
 
 const main = read('main.js');
-assert.match(main, /const touchFullscreenButton = \$('touchFullscreenBtn'\)/);
-assert.match(main, /touchFullscreenButton\.hidden = !fullscreenAvailable/);
-assert.match(main, /touchFullscreenButton\.addEventListener\('pointerup'/);
+assert.ok(main.includes("const touchFullscreenButton = $('touchFullscreenBtn')"));
+assert.ok(main.includes("touchFullscreenButton.hidden = !fullscreenAvailable"));
+assert.ok(main.includes("touchFullscreenButton.addEventListener('pointerup'"));
 assert.match(main, /async function importZip\(file\) \{\s*try \{ await ensureEngine\(\)/);
 assert.match(main, /if \(restarting\) void restoreAndroidRom\(\)/);
 assert.match(main, /else void androidRomStore\.read\(\)/);
