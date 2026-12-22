@@ -46,6 +46,9 @@ earn checks and send items across games while playing Scud Race Plus.
 - [Sponsor johannruiz](https://github.com/sponsors/johannruiz) for the original web port.
 - [Sponsor oLucasRFA](https://github.com/sponsors/oLucasRFA) for the Archipelago mod by LucasRFA and DesertCoach.
 
+## Disclaimer
+
+- This project HEAVILY utilizes AI. Several models were used.
 The desktop client embeds the [web port fork](https://github.com/oLucasRFA/scudrace-plus-web).
 This unofficial fan project is unaffiliated with Sega. Scud Race belongs to Sega.
 The integration uses the [MIT license](LICENSE). The web port retains its
