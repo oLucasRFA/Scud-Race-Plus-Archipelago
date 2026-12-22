@@ -43,6 +43,11 @@ if (fs.existsSync(game)) {
   assert.throws(() => patchVersion(versionSource, 'bad'), /Invalid ScudRaceAP application version/);
   const menuSource = fs.readFileSync(path.join(game, 'main.js'), 'utf8');
   const patchedMenu = patch('main.js', menuSource);
+  const menuWithChangedSpacing = menuSource.replace('getPad: navigationGamepad, isOpen:', 'getPad:   navigationGamepad,   isOpen:');
+  const patchedMenuWithChangedSpacing = patch('main.js', menuWithChangedSpacing);
+  assert(patchedMenuWithChangedSpacing.includes('Let the bindings, axis meters and deadzone tests own every button.'));
+  const menuWithoutOptionalHook = menuSource.replace('getPad: navigationGamepad, isOpen:', 'getPad: customNavigationGamepad, isOpen:');
+  assert.doesNotThrow(() => patch('main.js', menuWithoutOptionalHook));
   assert(patchedMenu.includes("import { CLIENT_VERSION, RELEASE_DATE } from './version.js';"));
   assert(patchedMenu.includes('RELEASE_DATE.split'));
   assert(patchedMenu.includes('getPad: () => {'));

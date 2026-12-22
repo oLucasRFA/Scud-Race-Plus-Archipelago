@@ -1,17 +1,27 @@
 'use strict';
 // Adapt only the pinned host modules. Keep the fetched game tree disposable.
 function patch(file, source) {
-  function replace(needle, replacement) {
-    if (!source.includes(needle)) throw new Error('Unsupported game revision in ' + file);
+  function replace(needle, replacement, required = true) {
+    if (!source.includes(needle)) {
+      if (required) throw new Error('Unsupported game revision in ' + file);
+      console.warn('[ScudAP] Optional menu navigation hook skipped for this game revision.');
+      return false;
+    }
     source = source.replace(needle, () => replacement);
+    return true;
   }
   if (file === 'main.js') {
-    replace("getPad: navigationGamepad, isOpen:", `getPad: () => {
+    const navigationHook = /getPad:\\s*navigationGamepad\\s*,\\s*isOpen:/;
+    if (navigationHook.test(source)) {
+      source = source.replace(navigationHook, `getPad: () => {
     // Let the bindings, axis meters and deadzone tests own every button.
     const editing = !$('settingsModal').hidden &&
       (!$('controllerPanel').hidden || !$('inputPanel').hidden || !$('experimentalPanel').hidden);
     return editing ? null : navigationGamepad();
   }, isOpen:`);
+    } else {
+      replace("getPad: navigationGamepad, isOpen:", "", false);
+    }
   } else if (file === 'input.js') {
     replace('if (motion) pad.steer = motion.read(pad.steer);', `if (window.ScudAP?.motion?.enabled) pad.steer = window.ScudAP.motion.read(pad.steer);
         else if (motion) pad.steer = motion.read(pad.steer);`);
