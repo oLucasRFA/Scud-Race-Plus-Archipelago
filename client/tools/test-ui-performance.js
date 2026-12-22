@@ -7,6 +7,18 @@ const source = relative => fs.readFileSync(path.join(__dirname, '..', 'src', 'ov
 const game = source('ap-game.js');
 const motion = source('motion.js');
 const stats = source('stats-tools.js');
+const ui = source('ap-ui.js');
+const checks = source('engagement.js');
+const garage = source('garage.js');
+assert.match(ui, /logBox\.appendChild\(createLogLine\(/, 'append each message once');
+assert.match(ui, /logBox\.childElementCount > 300/, 'bound the visible chat history');
+assert.doesNotMatch(ui, /logLines\.map\(createLogLine\)/, 'avoid rebuilding older messages');
+assert.match(checks, /if \(!dirty \|\| !visible\(\)\) return;/,
+  'defer the location list while Stats is hidden');
+assert.match(garage, /if \(spin\.checked\) requestDraw\(\)/,
+  'a stationary preview must not schedule another frame');
+assert.match(garage, /id === loadedId && body\.length === loadedLength/,
+  'a paint-only change must reuse the current preview mesh');
 assert.doesNotMatch(game, /setInterval\(lockPageOptions/,
   'reverse menu options should not be checked every second');
 assert.match(game, /client\.on\('connected', lockPageOptions\)/);

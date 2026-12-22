@@ -180,7 +180,7 @@
 
   let hudVisibilityFrame = 0;
   function scheduleHudVisibility() {
-    if (hudVisibilityFrame) return;
+    if (!enabled.checked || hudVisibilityFrame) return;
     hudVisibilityFrame = window.requestAnimationFrame(() => {
       hudVisibilityFrame = 0;
       syncHudVisibility();
@@ -574,10 +574,9 @@
     AP.ui.__priorityToast = true;
   }
 
-  const numberFrom = value => {
-    const match = String(value === undefined || value === null ? '' : value).match(/\d+/);
-    return match ? Number(match[0]) : null;
-  };
+  function updateText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
 
   function milestoneCandidates() {
     const data = client.slotData || {};
@@ -589,13 +588,13 @@
     const rows = [];
     const add = (kind, values, nameFor, label) => {
       if (!Array.isArray(values)) return;
+      const current = Math.max(0, Number(totals[kind]) || 0);
       for (const entry of values) {
         const target = Number(entry);
         if (!Number.isInteger(target) || target < 1) continue;
         const name = nameFor(target);
         const id = client.locationId(name);
         if (id === undefined || checked.has(id) || !missing.has(id)) continue;
-        const current = Math.max(0, Number(totals[kind]) || 0);
         rows.push({ key: kind + ':' + target, name, label, current, target, ratio: Math.min(1, current / target) });
       }
     };
@@ -610,14 +609,14 @@
     const list = node.querySelector('.hud-check-list');
     const value = node.querySelector('.hud-widget-value');
     const detail = node.querySelector('.hud-widget-detail');
-    value.textContent = rows.length ? rows.length + ' closest milestones' : 'No remaining milestones';
-    detail.textContent = 'Showing up to ' + (Number(checkCount.value) || 3) + ' upcoming checks';
+    updateText(value, rows.length ? rows.length + ' closest milestones' : 'No remaining milestones');
+    updateText(detail, 'Showing up to ' + (Number(checkCount.value) || 3) + ' upcoming checks');
     const desired = new Set(rows.map(row => row.key));
     const existing = new Map(Array.from(list.children).map(child => [child.dataset.key, child]));
     for (const [key, child] of existing) {
       if (!desired.has(key) && !child.classList.contains('fading')) {
         child.classList.add('fading');
-        setTimeout(() => child.remove(), 240);
+        setTimeout(() => { if (child.classList.contains('fading')) child.remove(); }, 240);
       }
     }
     for (const row of rows) {
@@ -639,12 +638,14 @@
         meter.appendChild(bar);
         item.append(top, meter);
         list.appendChild(item);
-      } else {
+      } else if (item.classList.contains('fading')) {
         item.classList.remove('fading');
       }
-      item.querySelector('.hud-check-label').textContent = row.label + ' · ' + row.name;
-      item.querySelector('.hud-check-count').textContent = row.current + '/' + row.target;
-      item.querySelector('.hud-check-meter span').style.width = (row.ratio * 100) + '%';
+      updateText(item.querySelector('.hud-check-label'), row.label + ' · ' + row.name);
+      updateText(item.querySelector('.hud-check-count'), row.current + '/' + row.target);
+      const bar = item.querySelector('.hud-check-meter span');
+      const width = (row.ratio * 100) + '%';
+      if (bar.style.width !== width) bar.style.width = width;
     }
     if (!rows.length && !list.querySelector('.hud-empty')) {
       const empty = document.createElement('div');
@@ -661,7 +662,7 @@
     const game = AP.game;
     const race = game.race;
     let goal = { text: client.isConnected ? 'Goal progress unavailable' : 'Not connected', detail: 'Archipelago objective' };
-    if (client.isConnected && typeof game.goalProgress === 'function') {
+    if (widgetNodes.has('goal') && client.isConnected && typeof game.goalProgress === 'function') {
       try { goal = game.goalProgress() || goal; } catch (_) { /* Keep the fallback. */ }
     }
     const recording = !!(race && race.valid && client.isConnected);
@@ -679,18 +680,18 @@
         const indicator = node.querySelector('.hud-live-indicator');
         const value = node.querySelector('.hud-widget-value');
         const detail = node.querySelector('.hud-widget-detail');
-        indicator.hidden = !recording;
-        value.hidden = recording;
-        value.textContent = !race ? 'Waiting for race' : !client.isConnected ? 'Not connected' : !race.valid ? 'Not counted' : '';
-        detail.textContent = recording
+        if (indicator.hidden !== !recording) indicator.hidden = !recording;
+        if (value.hidden !== recording) value.hidden = recording;
+        updateText(value, !race ? 'Waiting for race' : !client.isConnected ? 'Not connected' : !race.valid ? 'Not counted' : '');
+        updateText(detail, recording
           ? (race.variant || 'Scud Race Plus') + ' · being recorded for Archipelago'
-          : race && !race.valid ? (race.blocked || 'This race does not count for the seed.') : 'Starts when a valid connected race begins';
+          : race && !race.valid ? (race.blocked || 'This race does not count for the seed.') : 'Starts when a valid connected race begins');
       } else {
         const value = node.querySelector('.hud-widget-value');
         const detail = node.querySelector('.hud-widget-detail');
         const pair = values[id] || ['—', ''];
-        value.textContent = pair[0];
-        detail.textContent = pair[1];
+        updateText(value, pair[0]);
+        updateText(detail, pair[1]);
       }
     }
   }
@@ -705,6 +706,7 @@
   // Track the launcher and modal states without polling every 250 ms.
   const menuOverlay = document.getElementById('overlay');
   const menuObserver = new MutationObserver(records => {
+    if (!enabled.checked) return;
     const relevant = records.some(({ target }) => {
       if (menuOverlay && (target === menuOverlay || menuOverlay.contains(target))) return true;
       if (menuDialog && (target === menuDialog || menuDialog.contains(target))) return true;

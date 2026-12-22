@@ -20,7 +20,10 @@
     <label><input id="dsuInvert" type="checkbox"> Invert</label><output id="dsuStatus" role="status"></output></div>
     <meter min="-100" max="100" value="0" id="dsuLevel" aria-label="Steering"></meter>`;
   panel.append(card);
-  const el = id => card.querySelector('#dsu' + id);
+  // Motion samples arrive many times per frame. Keep the controls themselves
+  // so edits remain live without running selectors for every sensor reading.
+  const controls = new Map(Array.from(card.querySelectorAll('[id^="dsu"]'), node => [node.id.slice(3), node]));
+  const el = id => controls.get(id);
   const key = 'scudap.motion.v1';
   const fields = ['Slot','Mode','Range','Dead','Invert'];
   let last = 0, angle = 0, zero = null, steer = 0, live = false;

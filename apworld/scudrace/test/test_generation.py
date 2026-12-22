@@ -208,6 +208,18 @@ class TestFinalBoss(ScudRaceTestBase):
 class TestCheckPercentage(ScudRaceTestBase):
     options = {"goal": "check_percentage", "check_percentage_required": 100}
 
+    def test_reachability_matches_individual_checks(self) -> None:
+        state = CollectionState(self.multiworld)
+        rule = self.world._goal_rule()
+        for item in self.multiworld.itempool:
+            if item.player != self.player:
+                continue
+            expected = all((entry is None or entry(state)) and loc.access_rule(state)
+                           for loc, entry in self.world.tracked_locations)
+            self.assertEqual(rule(state), expected)
+            state.collect(item, True)
+        self.assertTrue(rule(state))
+
 
 class TestProgressDefaults(ScudRaceTestBase):
     def test_finish_series(self):

@@ -45,11 +45,13 @@
   // Static meshes include the cabin, decals and trim. Keep them for the
   // studio only. The game renders the painted bodywork as CPU vertices.
   function capture(heap, blocks, base, start, end) {
+    if (!byX.size) return;
     const words = new Uint32Array(heap.buffer);
     const ptr = v => blocks[Math.floor((v-base)/65536)] / 4 + (v % 65536) * 24;
     for (let v = start; v < end; v += 3) {
-      const info = byX.get(words[ptr(v)]);
-      if (!info || v + info.size > end || models[info.id].has(info.section)) continue;
+      const x = words[ptr(v)];
+      const info = byX.get(x);
+      if (!info || v + info.size > end) continue;
       const {id, size, hash, section} = info;
       let fingerprint = 2166136261;
       for (let triangle = 0; triangle < size; triangle += 3) {
@@ -69,7 +71,9 @@
         original.set(words.subarray(p,p+24), n*24);
       }
       models[id].set(section, original);
+      byX.delete(x);
       if (models[id].size === 3 && id === selected()) refresh();
+      if (!byX.size) break;
       v += size-3;
     }
   }
@@ -106,10 +110,10 @@
       captureView(heap, u, scene, model);
     }
 
-    const colors = paintColors[model];
-    if (!colors.primary && !colors.secondary) return;
-    const primary = colors.primary && Paint.encodeTarget(0, colors.primary);
-    const secondary = colors.secondary && Paint.encodeTarget(0, colors.secondary);
+    const {primary, secondary} = targets[model];
+    if (primary === null && secondary === null) return;
+    const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY);
+    const secondaryFlag = Paint.panelFlags(model, Paint.SECONDARY);
     let copy;
     for (let i = 0; i < scene.length; i += 60) {
       const role = Paint.panelRole(model, showroom, scene[i + 9], scene[i + 10], scene[i + 8]);
@@ -123,7 +127,7 @@
         copy = scratch.subarray(0, scene.length);
         copy.set(scene);
       }
-      const marker = Paint.panelFlags(model, role);
+      const marker = role === Paint.PRIMARY ? primaryFlag : secondaryFlag;
       for (let k = i; k < i + 60; k += 20) {
         copy[k + 10] = (copy[k + 10] & ~Paint.FLAG_MASK) | marker;
         copy[k + 19] = (copy[k + 19] & 0xff) | target;
@@ -211,24 +215,32 @@
   }
   const cardOrder = [0, 2, 1, 3]; // Porsche, Ferrari, Viper, McLaren
   const channels = ['primary', 'secondary'];
+  const targets = cars.map(() => ({}));
+  const cardColors = new Float32Array(cardOrder.length * channels.length * 4);
+  let hasOverrides;
+  // Prepare both renderers' inputs together, only when local preferences change.
   // Alpha enables each override independently, so black is distinct from reset.
-  function cardPaint(data, offset) {
-    let enabled = false;
+  function updatePaint() {
+    let offset = 0;
+    hasOverrides = false;
     for (const id of cardOrder) {
       for (const channel of channels) {
         const hex = paintColors[id][channel];
-        if (hex) {
-          const rgb = parseInt(hex.slice(1), 16);
-          data[offset] = (rgb >> 16) / 255;
-          data[offset+1] = ((rgb >> 8) & 255) / 255;
-          data[offset+2] = (rgb & 255) / 255;
-          enabled = true;
-        }
-        data[offset+3] = hex ? 1 : 0;
+        const target = hex ? Paint.encodeTarget(0, hex) : null;
+        targets[id][channel] = target;
+        cardColors[offset] = (target >>> 24) / 255;
+        cardColors[offset+1] = ((target >>> 16) & 255) / 255;
+        cardColors[offset+2] = ((target >>> 8) & 255) / 255;
+        cardColors[offset+3] = hex ? 1 : 0;
+        if (hex) hasOverrides = true;
         offset += 4;
       }
     }
-    return enabled;
+  }
+  updatePaint();
+  function cardPaint(data, offset) {
+    data.set(cardColors, offset);
+    return hasOverrides;
   }
   const swatches = palette.map(([name, hex]) => {
     const button = document.createElement('button');
@@ -247,7 +259,8 @@
   }
   const status = card.querySelector('.studio-status');
   const canvas = card.querySelector('canvas');
-  let render, rotation = .72;
+  const spin = el('Spin');
+  let render, rotation = .72, frame = null, last, visible = false;
   function refresh() {
     const id = selected();
     const activeChannel = el('Area').value;
@@ -258,12 +271,13 @@
     status.textContent = models[id].size === 3 ? '' : 'Choose colors now. Start Single Player to load the 3D preview from your ROM.';
     if (!status.textContent && !surfaces.has(id)) status.textContent = 'Highlight this GT car on the vehicle selection screen to load its bodywork.';
     canvas.hidden = !!status.textContent;
-    if (render && !canvas.hidden) render.load(id);
     renderPalette(activeHex);
+    requestDraw();
   }
   function change(hex, channel = el('Area').value) {
     const id = selected();
     paintColors[id][channel] = hex;
+    updatePaint();
     if (hex) localStorage.setItem(key(id, channel), hex);
     else localStorage.removeItem(key(id, channel));
     const display = hex || cars[id][channel === 'primary' ? 1 : 5];
@@ -271,6 +285,7 @@
     el('Hex').value = display.toUpperCase();
     el('Color').value = display;
     renderPalette(display);
+    requestDraw();
   }
   function resetFactoryPaint() {
     const id = selected();
@@ -279,6 +294,7 @@
       localStorage.removeItem(key(id, channel));
     }
     localStorage.removeItem(legacyKey(id));
+    updatePaint();
     refresh();
   }
   el('Car').onchange = refresh;
@@ -290,8 +306,12 @@
     else e.target.setCustomValidity('Enter six hexadecimal digits.');
   };
   el('Reset').onclick = resetFactoryPaint;
-  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); el('Spin').checked = false; };
-  canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) rotation += e.movementX * .015; };
+  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); spin.checked = false; };
+  canvas.onpointermove = e => {
+    if (!canvas.hasPointerCapture(e.pointerId)) return;
+    rotation += e.movementX * .015;
+    requestDraw();
+  };
   window.ScudAP.garage = {capture, panels, carSelect, cardPaint, refresh};
   refresh();
 
@@ -339,9 +359,13 @@
     const angle=gl.getUniformLocation(program,'angle');
     const paintPrimary=gl.getUniformLocation(program,'paintPrimary');
     const paintSecondary=gl.getUniformLocation(program,'paintSecondary');
-    let count=0;
+    let count=0, loadedId, loadedLength;
     function load(id) {
-      const vertices=(surfaces.get(id) || []).slice();
+      // All three static sections are ready before the canvas is shown.
+      // Body triangles only accumulate as new showroom angles are captured.
+      const body = surfaces.get(id);
+      if (id === loadedId && body.length === loadedLength) return;
+      const vertices = body.slice();
       for (const raw of models[id].values()) {
         const f=new Float32Array(raw.buffer);
         for (let i=0;i<raw.length;i+=24) {
@@ -362,42 +386,59 @@
       }
       count=vertices.length/7;
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+      loadedId = id;
+      loadedLength = body.length;
     }
-    return {load,draw() {
-      const selectedPaints = paintColors[selected()];
-      const primaryHex = selectedPaints.primary || cars[selected()][1];
-      const secondaryHex = selectedPaints.secondary || cars[selected()][5];
-      const primaryRgb = parseInt(primaryHex.slice(1), 16);
-      const secondaryRgb = parseInt(secondaryHex.slice(1), 16);
-      gl.uniform3f(paintPrimary, (primaryRgb >> 16) / 255, ((primaryRgb >> 8) & 255) / 255, (primaryRgb & 255) / 255);
-      gl.uniform3f(paintSecondary, (secondaryRgb >> 16) / 255, ((secondaryRgb >> 8) & 255) / 255, (secondaryRgb & 255) / 255);
+    let previousPrimary, previousSecondary;
+    return {draw(id) {
+      load(id);
+      const primary = paintColors[id].primary || cars[id][1];
+      const secondary = paintColors[id].secondary || cars[id][5];
+      if (primary !== previousPrimary || secondary !== previousSecondary) {
+        const primaryRgb = parseInt(primary.slice(1), 16);
+        const secondaryRgb = parseInt(secondary.slice(1), 16);
+        gl.uniform3f(paintPrimary, (primaryRgb >> 16) / 255, ((primaryRgb >> 8) & 255) / 255, (primaryRgb & 255) / 255);
+        gl.uniform3f(paintSecondary, (secondaryRgb >> 16) / 255, ((secondaryRgb >> 8) & 255) / 255, (secondaryRgb & 255) / 255);
+        previousPrimary = primary;
+        previousSecondary = secondary;
+      }
       gl.uniform1f(angle,rotation);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES,0,count);
     }};
   }
-  let frame, last;
+  function requestDraw() {
+    if (frame === null && visible && !canvas.hidden) frame = requestAnimationFrame(tick);
+  }
   function tick(now) {
-    if (!card.open || !card.getClientRects().length) return;
-    if (render && !canvas.hidden) {
-      if (el('Spin').checked) rotation += Math.min(60,now-last)*.00048;
-      render.draw();
-    }
-    last=now; frame=requestAnimationFrame(tick);
+    frame = null;
+    if (!visible || !card.open || canvas.hidden) return;
+    if (!render) render = createPreview();
+    if (!render) return;
+    if (spin.checked) rotation += Math.min(60, now - last) * .00048;
+    last = now;
+    render.draw(selected());
+    if (spin.checked) requestDraw();
   }
   function resume() {
-    cancelAnimationFrame(frame);
-    if (!card.open || !card.getClientRects().length) return;
-    if (!render) { render=createPreview(); if (render) refresh(); }
-    last=performance.now(); frame=requestAnimationFrame(tick);
+    visible = card.open && !document.hidden && !!card.getClientRects().length;
+    if (!visible && frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+    last = performance.now();
+    requestDraw();
   }
   ScudAP.refreshGarage = () => {
     // A settings import writes local storage directly.
     for (const [id, colors] of paintColors.entries()) {
       for (const channel of channels) colors[channel] = storedPaint(id, channel);
     }
+    updatePaint();
     refresh();
   };
+  spin.onchange = resume;
+  document.addEventListener('visibilitychange', resume);
   card.ontoggle=resume;
   new ResizeObserver(resume).observe(card);
   }

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import math
+from itertools import groupby
 from typing import Any, Callable, Dict, List, Tuple
 
 from BaseClasses import CollectionState, Item, ItemClassification, Location, Region, Tutorial
@@ -237,18 +238,18 @@ class ScudRaceWorld(World):
         return False
 
     def _has_vehicle_for(self, state: CollectionState, course: str) -> bool:
-        if state.has_any([car_item(c) for c in GT_CARS], self.player):
+        if state.has_any(self.item_name_groups["Cars"], self.player):
             return True
         if course == SUPER_BEGINNER:
             if not self.hidden_locked:
                 return True  # hidden vehicles are freely available
-            return state.has_any([car_item(c) for c in HIDDEN_VEHICLES], self.player)
+            return state.has_any(self.item_name_groups["Hidden Vehicles"], self.player)
         return False
 
     def _has_transmission(self, state: CollectionState) -> bool:
         if not self.transmission_randomized:
             return True  # both transmissions are always available
-        return state.has_any([transmission_item(t) for t in TRANSMISSIONS], self.player)
+        return state.has_any(self.item_name_groups["Transmissions"], self.player)
 
     def _can_drive(self, state: CollectionState, course: str, reverse: bool) -> bool:
         # A race needs: the course (+ Reverse if needed), a vehicle and a transmission.
@@ -379,7 +380,7 @@ class ScudRaceWorld(World):
             return lambda state: state.has(TROPHY_PIECE, self.player, self.trophy_required)
 
         if goal.value == goal.option_grand_slam:
-            return lambda state: self._count_drivable(state, variants) == len(variants)
+            return lambda state: all(self._can_drive(state, c, r) for c, r in variants)
 
         if goal.value == goal.option_podium:
             needed = self.options.podium_required.value
@@ -399,14 +400,23 @@ class ScudRaceWorld(World):
                 return self._count_drivable(state, others) >= needed
             return final_rule
 
-        # check_percentage: enough of this slot's checks must be reachable.
+        # Locations are registered together by region. Test the shared entrance
+        # once per region and state, keeping each location's own rule live.
         pct = self.options.check_percentage_required.value
+        needed = math.ceil(len(self.tracked_locations) * pct / 100)
+        regions = [(entrance, [loc for loc, _ in group])
+                   for entrance, group in groupby(self.tracked_locations, key=lambda pair: pair[1])]
 
         def percentage_rule(state: CollectionState) -> bool:
-            tracked = self.tracked_locations
-            needed = math.ceil(len(tracked) * pct / 100)
-            reachable = sum(1 for loc, ent in tracked
-                            if (ent is None or ent(state)) and loc.access_rule(state))
+            reachable = 0
+            for entrance, locations in regions:
+                if entrance is not None and not entrance(state):
+                    continue
+                for loc in locations:
+                    if loc.access_rule(state):
+                        reachable += 1
+                        if reachable >= needed:
+                            return True
             return reachable >= needed
         return percentage_rule
 

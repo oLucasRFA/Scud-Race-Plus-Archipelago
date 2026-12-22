@@ -44,11 +44,14 @@ function testCar(instances, car, selection, race) {
       },
     };
   }
-  g.document = { getElementById: element, createElement: element };
+  g.document = { getElementById: element, createElement: element, addEventListener() {} };
   g.ResizeObserver = class { observe() {} };
   elements.set('#paintCar', element());
   elements.set('#paintArea', { ...element(), value: 'primary' });
   load('paint-utils.js');
+  let encodes = 0;
+  const encode = g.ScudAPPaint.encodeTarget;
+  g.ScudAPPaint.encodeTarget = (...args) => { encodes++; return encode(...args); };
   load('garage.js');
   const { panels, carSelect, cardPaint } = g.ScudAP.garage;
   const packet = new Uint32Array(44);
@@ -160,6 +163,7 @@ function testCar(instances, car, selection, race) {
   assert.strictEqual(draw().buffer, first.buffer, 'reuse scratch memory across frames');
   assert.equal(store.get('scudap.paint.' + car + '.primary'), '#A1B2C3');
   assert.equal(store.get('scudap.paint.' + car + '.secondary'), '#000000');
+  const encodesAtSelection = encodes;
 
   packet[32] = 2000;
   populate(...race);
@@ -168,6 +172,7 @@ function testCar(instances, car, selection, race) {
     heap[ram + 0x104004] = phase;
     checkUpload(draw(), 0xA1B2C3, 0);
   }
+  assert.equal(encodes, encodesAtSelection, 'reuse the selected color targets during the race');
   heap[ram + 0x104004] = 17;
   assert.equal(draw(), undefined);
   heap[ram + 0x104004] = 21;

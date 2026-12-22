@@ -392,7 +392,15 @@
   // Public UI API
   // ---------------------------------------------------------------------------
   let activeTab = 'conn';
-  const logLines = [];
+  const logBox = $('logBox');
+  let scrollFrame = null;
+  function followChat() {
+    if (scrollFrame !== null || activeTab !== 'log' || !panel.classList.contains('open')) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = null;
+      if (activeTab === 'log' && panel.classList.contains('open')) logBox.scrollTop = logBox.scrollHeight;
+    });
+  }
   const playerPalette = ['#76b7ff','#e9bd72','#79d6a6','#c49aff','#ff927f','#65d3dc','#e9a7d8','#c1d38a'];
   const logPart = (container, part) => {
     const span = document.createElement('span');
@@ -524,7 +532,7 @@
       syncTouchToggleButton(open);
       if (open) {
         ui.refresh();
-        if (activeTab === 'log') requestAnimationFrame(() => { $('logBox').scrollTop = $('logBox').scrollHeight; });
+        followChat();
         if (options.focus !== false && activeTab === 'conn' && !client.isConnected) $('slot').focus();
       } else if (root.activeElement) root.activeElement.blur(); // give the keyboard back to the game
     },
@@ -541,18 +549,15 @@
       setTimeout(() => el.remove(), ms + 500);
     },
     log(text, meta = {}) {
-      const t = new Date().toLocaleTimeString();
-      logLines.push({ time: t, text: String(text), parts: meta.parts || null,
-        type: meta.type || (meta.data && meta.data.type) || null });
-      if (logLines.length > 300) logLines.shift();
-      const box = $('logBox');
-      box.replaceChildren(...logLines.map(createLogLine));
-      // Always follow the newest server message, even when the user was
-      // reading older chat history before the next message arrived.
-      box.scrollTop = box.scrollHeight;
+      // Keep the existing rows intact, including for aria-live readers.
+      logBox.appendChild(createLogLine({ time: new Date().toLocaleTimeString(),
+        text: String(text), parts: meta.parts, type: meta.type || meta.data?.type }));
+      if (logBox.childElementCount > 300) logBox.firstElementChild.remove();
+      followChat();
     },
     refresh() {
       renderHeader();
+      if (!panel.classList.contains('open')) return;
       if (activeTab === 'conn') renderConn();
       else if (activeTab === 'items') renderItems();
       else if (activeTab === 'stats') renderStats();
@@ -637,7 +642,7 @@
     root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('active', x === b));
     root.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === activeTab));
     ui.refresh();
-    if (activeTab === 'log') requestAnimationFrame(() => { $('logBox').scrollTop = $('logBox').scrollHeight; });
+    followChat();
   }));
   $('closeBtn').addEventListener('click', () => ui.toggle(false));
 
@@ -698,21 +703,23 @@
     if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
   }, 1000);
 
-  client.on('status', () => { renderHeader(); renderConn(); });
+  client.on('status', () => {
+    renderHeader();
+    if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
+  });
   client.on('connected', () => { ui.refresh(); ui.toast('Connected to Archipelago', 'success'); });
   client.on('items', ({ fresh }) => {
     if (fresh && fresh.length) {
       const names = fresh.slice(0, 3).map((item) => client.itemName(item.item)).join(', ');
       ui.toast(`📦 Received ${fresh.length} item(s): ${names}${fresh.length > 3 ? '…' : ''}`, 'success');
     }
-    if (activeTab === 'items') renderItems();
   });
   let statsRefreshTimer = null;
   client.on('progress', () => {
-    if (activeTab !== 'stats' || statsRefreshTimer) return;
+    if (activeTab !== 'stats' || !panel.classList.contains('open') || statsRefreshTimer) return;
     statsRefreshTimer = setTimeout(() => {
       statsRefreshTimer = null;
-      if (activeTab === 'stats') renderStats();
+      if (activeTab === 'stats' && panel.classList.contains('open')) renderStats();
     }, 500);
   });
   for (const name of ['Races','Items','Goals']) {

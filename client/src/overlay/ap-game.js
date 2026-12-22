@@ -274,10 +274,6 @@
       }
     }
   }
-  client.on('connected', lockPageOptions);
-  client.on('disconnected', lockPageOptions);
-  client.on('items', lockPageOptions);
-
   // ap-game.js can execute before the page's module script finishes building
   // the menu. Observe only until both selects exist, then release the observer.
   const reverseSelectsReady = () =>
@@ -585,8 +581,12 @@
     const current = heap[base + (key === 'course' ? 0x1804db : key === 'car' ? 0x104f47 : 0x104f46)];
     const choices = allowed[key];
     const index = order.indexOf(current);
-    const left = order.slice(0, Math.max(0, index)).some(id => choices.has(id));
-    const right = order.slice(index + 1).some(id => choices.has(id));
+    let left = false, right = false;
+    for (let i = 0; i < order.length; i++) {
+      if (i === index || !choices.has(order[i])) continue;
+      if (i < index) left = true;
+      else { right = true; break; }
+    }
     const steer = heap[ptr + 4];
     if (steer < 96 || steer > 160) direction = Math.sign(steer - 128);
     if (!choices.has(current)) {
@@ -613,18 +613,32 @@
   function syncSelectionLocks(v) {
     const a = game.addresses;
     const active = client.isConnected && a?.version === 3 && !ScudAP.engine.env?.DAYTO_CENTRAL_NODES;
-    const reverse = game.engineReverse() === true;
-    const values = { course: a?.courseValues, car: a?.carValues, transmission: a?.transmissionValues };
-    function choices(key, allowed) {
-      return new Set(Object.entries(values[key]).filter(([, name]) => allowed(name)).map(([id]) => Number(id)));
+    if (!active) {
+      permissions = null;
+      ScudAP.ui?.showSelection?.(null);
+      return false;
     }
-    permissions = active ? {
-      course: choices('course', name => game.courseUnlocked(name, reverse && name !== D.SUPER_BEGINNER)),
-      car: choices('car', name => game.carUnlocked(name, D.SUPER_BEGINNER)),
-      transmission: choices('transmission', name => game.transmissionUnlocked(name)),
-    } : null;
+    const reverse = game.engineReverse() === true;
+    // refreshHeld replaces the set on connection and item delivery. The finder
+    // replaces value maps when remapping a cursor. No need to rebuild all three
+    // sets at 10 Hz for the entire race.
+    if (!permissions || permissions.held !== game.held || permissions.reverse !== reverse ||
+        permissions.values.course !== a.courseValues || permissions.values.car !== a.carValues ||
+        permissions.values.transmission !== a.transmissionValues) {
+      const values = { course: a.courseValues, car: a.carValues, transmission: a.transmissionValues };
+      function choices(key, allowed) {
+        return new Set(Object.entries(values[key]).filter(([, name]) => allowed(name)).map(([id]) => Number(id)));
+      }
+      permissions = {
+        held: game.held, reverse, values,
+        course: choices('course', name => game.courseUnlocked(name, reverse && name !== D.SUPER_BEGINNER)),
+        car: choices('car', name => game.carUnlocked(name, D.SUPER_BEGINNER)),
+        transmission: choices('transmission', name => game.transmissionUnlocked(name)),
+      };
+    }
     let menu = null;
-    if (active && v?.selecting && mem.ready()) {
+    if (v?.selecting && mem.ready()) {
+      const { values } = permissions;
       const { memory, ram } = ScudAP.engine;
       const key = menuScreen(new Uint8Array(memory.buffer), ram);
       if (key) {
@@ -639,7 +653,7 @@
       }
     }
     ScudAP.ui?.showSelection?.(menu);
-    return active;
+    return true;
   }
 
   const guardOf = (key, f, allowed) => ({ key, base: f.base, off: f.offset, type: f.type, allowed });
@@ -922,7 +936,7 @@
   function pollLoop() {
     try {
       if (ScudAP.engine.env?.DAYTO_CENTRAL_NODES) {
-        pushGuards([], true);
+        pushGuards([], false);
         ScudAP.ui?.showSelection?.(null);
         game.race = game.lastSelection = null;
         return;
@@ -965,7 +979,6 @@
     syncSelectionLocks(game.live);
     game.lastGuardsJson = ''; // force a lock refresh
     game.checkGoal();         // Trophy Hunt completes on item reception
-    lockPageOptions();
     if (ScudAP.ui) ScudAP.ui.refresh();
   });
 
@@ -992,14 +1005,16 @@
       notify('⚠️ This session already runs Reverse, which is locked: its races will not count. Restart it Forward.', 'warn');
     }
     game.lastGuardsJson = '';
-    lockPageOptions();
   });
   client.on('disconnected', () => {
     game.race = game.lastSelection = null;
     syncSelectionLocks(null);
     pushGuards([], true);
-    lockPageOptions();
   });
+  // Register after the handlers that refresh the inventory.
+  client.on('connected', lockPageOptions);
+  client.on('disconnected', lockPageOptions);
+  client.on('items', lockPageOptions);
 
   game.ready = game.loadAddresses().catch((e) => log(`Failed to load addresses.json: ${e.message}`));
   setInterval(pollLoop, POLL_MS);
