@@ -32,6 +32,7 @@
       const legacy = localStorage.getItem(legacyKey(id));
       if (valid(legacy)) {
         localStorage.setItem(key(id, channel), legacy);
+        localStorage.removeItem(legacyKey(id));
         return legacy;
       }
     }
@@ -145,7 +146,8 @@
       driver = heap[ram+0x104f47]-4;
       if (driver < 0 || driver > 3) return;
     }
-    const colors = paintColors;
+    const paintAllowed = !(randomizedPaints() && !canUseCustomColor());
+    const colors = paintAllowed ? paintColors : cars.map(() => ({primary: null, secondary: null}));
     if (!showroom && !colors.some(value => value.primary || value.secondary)) return;
     const panelColorCounts = new Map();
     for (let i=0; i<scene.length; i+=60) {
@@ -299,7 +301,6 @@
     for (const part of parts) paint(part);
     if (el('Area').value === 'secondary' && secondaryBodyColors[id] === null) el('Area').value = 'primary';
     const channel = el('Area').value;
-    const hex = paintColors[id][channel] || cars[id][channel === 'primary' ? 1 : 5];
     const activeChannel = el('Area').value;
     const activeHex = paintColors[id][activeChannel] || cars[id][activeChannel === 'primary' ? 1 : 5];
     el('Hex').value = activeHex.toUpperCase();
@@ -331,6 +332,7 @@
       paintColors[id][channel] = null;
       localStorage.removeItem(key(id, channel));
     }
+    localStorage.removeItem(legacyKey(id));
     for (const part of parts) if (part.id === id) paint(part);
     refresh();
   }

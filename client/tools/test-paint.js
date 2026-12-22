@@ -22,6 +22,8 @@ assert.equal(Paint.paintMask([220, 35, 40]), 0,
   'saturated decal colors are preserved');
 assert.equal(Paint.paintMask([255, 255, 255]), 0,
   'bright white decals and lamp surfaces are preserved');
+assert.equal(Paint.paintMask([255, 255, 255], 0, false), 1,
+  'untextured opaque body panels use the selected paint color');
 assert.equal(Paint.paintMask([5, 5, 5]), 0,
   'dark outlines and trim are preserved');
 assert.equal(Paint.paintMask([128, 128, 128], Paint.PROTECTED_FLAGS & 64), 0,
@@ -32,6 +34,8 @@ const patched = Paint.patchPaintShader(shader);
 assert(patched.includes('i.micro >> 8u'));
 assert(patched.includes('LUMINOUS | TEX_ALPHA | ALPHA_TEST'));
 assert(patched.includes('colored_detail'));
+assert(patched.includes('flags & TEXTURED'));
+assert(patched.includes('paint_brightness'));
 assert(patched.includes('mix(c.rgb, painted, paint_mask)'));
 assert.equal(patched.split('var c = t * col;').length, 2);
 assert.throws(() => Paint.patchPaintShader('var c = t * col; var c = t * col;'), /exactly one/);

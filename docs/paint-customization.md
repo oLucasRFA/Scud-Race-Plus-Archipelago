@@ -20,9 +20,11 @@ chromatic body material, avoiding neutral trim as a secondary paint candidate.
 The target RGB is packed into the unused upper 24 bits of the Model 3 micro
 texture field; the game's low byte remains unchanged.
 
-The fragment shader uses a texture mask. Neutral mid-tone texels receive the
-selected paint and retain their luminance. Saturated, nearly white and near
-black texels remain untouched. Luminous, alpha-tested and texture-alpha
-materials are also excluded. This preserves the visual information for most
-decals, lights and trim that share a body mesh. It should still be verified
-in-game against the complete vehicle and all camera angles.
+The fragment shader uses a texture mask for textured materials. Neutral
+mid-tone texels receive the selected paint and retain their luminance.
+Saturated, near-white and near-black texels remain untouched. Opaque
+untextured body panels use the selected paint directly. Luminous, alpha-tested
+and texture-alpha materials are excluded in both paths. This preserves the
+visual information for most decals, lights and trim that share a body mesh.
+It should still be verified in-game against the complete vehicle and all
+camera angles.

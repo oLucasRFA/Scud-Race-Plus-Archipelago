@@ -41,13 +41,14 @@
     return x * x * (3 - 2 * x);
   }
 
-  function paintMask(rgb, flags = 0) {
+  function paintMask(rgb, flags = 0, textured = true) {
     if ((flags & PROTECTED_FLAGS) !== 0) return 0;
+    if (!textured) return 1;
     const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
     const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
     const chroma = Math.max(r, g, b) - Math.min(r, g, b);
     const coloredDetail = smoothstep(0.08, 0.22, chroma);
-    const brightDetail = smoothstep(0.78, 0.94, luminance);
+    const brightDetail = smoothstep(0.93, 0.99, luminance);
     const darkDetail = 1 - smoothstep(0.025, 0.12, luminance);
     return (1 - Math.max(coloredDetail, brightDetail, darkDetail));
   }
@@ -72,8 +73,11 @@
     let bright_detail = smoothstep(0.78, 0.94, tex_luma);
     let dark_detail = 1.0 - smoothstep(0.025, 0.12, tex_luma);
     let protected_material = select(0.0, 1.0, (flags & (LUMINOUS | TEX_ALPHA | ALPHA_TEST)) != 0u);
-    let paint_mask = (1.0 - max(colored_detail, max(bright_detail, dark_detail))) * (1.0 - protected_material);
-    let painted = paint_rgb * max(tex_luma, 0.06);
+    let textured = (flags & TEXTURED) != 0u;
+    let texture_mask = 1.0 - max(colored_detail, max(bright_detail, dark_detail));
+    let paint_mask = select(1.0, texture_mask, textured) * (1.0 - protected_material);
+    let paint_brightness = select(1.0, max(tex_luma, 0.06), textured);
+    let painted = paint_rgb * paint_brightness;
     c = vec4<f32>(mix(c.rgb, painted, paint_mask), c.a);
   }`);
   }
