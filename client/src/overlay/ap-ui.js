@@ -518,13 +518,14 @@
       box.innerHTML = `<small>${esc(menu.key.toUpperCase())}</small> · <strong>${esc(menu.current || 'Selecting…')}</strong>
         <div><small>LOCKED</small>${names.join('')}</div>`;
     },
-    toggle(force) {
+    toggle(force, options = {}) {
       const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
       panel.classList.toggle('open', open);
+      syncTouchToggleButton(open);
       if (open) {
         ui.refresh();
         if (activeTab === 'log') requestAnimationFrame(() => { $('logBox').scrollTop = $('logBox').scrollHeight; });
-        if (activeTab === 'conn' && !client.isConnected) $('slot').focus();
+        if (options.focus !== false && activeTab === 'conn' && !client.isConnected) $('slot').focus();
       } else if (root.activeElement) root.activeElement.blur(); // give the keyboard back to the game
     },
     toast(text, kind = 'info') {
@@ -558,6 +559,61 @@
     },
   };
   ScudAP.ui = ui;
+
+  // Add a native touch entry point beside the game's menu, sound and fullscreen
+  // controls. The button is created only after the upstream touch layout exists.
+  function syncTouchToggleButton(open) {
+    const button = document.getElementById('scudap-touch-toggle');
+    if (!button) return;
+    button.classList.toggle('is-open', open);
+    button.setAttribute('aria-expanded', String(open));
+    const label = open ? 'Close Archipelago menu' : 'Open Archipelago menu';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+
+  function mountTouchToggleButton() {
+    const actions = document.querySelector('#touchControls .touch-top .touch-actions');
+    if (!actions || document.getElementById('scudap-touch-toggle')) return;
+
+    const button = document.createElement('button');
+    button.id = 'scudap-touch-toggle';
+    button.type = 'button';
+    button.className = 'scudap-touch-toggle';
+    button.textContent = 'AP';
+    button.setAttribute('aria-label', 'Open Archipelago menu');
+    button.setAttribute('aria-controls', 'scudap-host');
+    button.setAttribute('aria-expanded', 'false');
+    button.title = 'Open Archipelago menu';
+
+    let lastTouch = -Infinity;
+    const activate = () => ui.toggle(undefined, { focus: false });
+    button.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+      event.preventDefault();
+      event.stopPropagation();
+      lastTouch = performance.now();
+      activate();
+    });
+    button.addEventListener('click', event => {
+      if (event.detail > 0 && performance.now() - lastTouch < 800) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      event.stopPropagation();
+      activate();
+    });
+
+    actions.appendChild(button);
+    syncTouchToggleButton(panel.classList.contains('open'));
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountTouchToggleButton, { once: true });
+  } else {
+    mountTouchToggleButton();
+  }
 
   // Keyboard (see ap-inject.js)
   ScudAP.isOverlayEvent = (e) => e.composedPath().includes(host) || (panel.classList.contains('open') && !!root.activeElement);
