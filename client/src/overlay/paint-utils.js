@@ -48,8 +48,8 @@
     const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
     const chroma = Math.max(r, g, b) - Math.min(r, g, b);
     const coloredDetail = smoothstep(0.08, 0.22, chroma);
-    const brightDetail = smoothstep(0.93, 0.99, luminance);
-    const darkDetail = 1 - smoothstep(0.025, 0.12, luminance);
+    const brightDetail = smoothstep(0.90, 0.94, luminance);
+    const darkDetail = 1 - smoothstep(0.04, 0.14, luminance);
     return (1 - Math.max(coloredDetail, brightDetail, darkDetail));
   }
 

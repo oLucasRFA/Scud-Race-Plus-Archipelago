@@ -22,10 +22,14 @@ assert.equal(Paint.paintMask([220, 35, 40]), 0,
   'saturated decal colors are preserved');
 assert.equal(Paint.paintMask([255, 255, 255]), 0,
   'bright white decals and lamp surfaces are preserved');
+assert.equal(Paint.paintMask([250, 250, 250]), 0,
+  'near-white decal and lamp pixels are not tinted');
 assert.equal(Paint.paintMask([255, 255, 255], 0, false), 1,
   'untextured opaque body panels use the selected paint color');
 assert.equal(Paint.paintMask([5, 5, 5]), 0,
   'dark outlines and trim are preserved');
+assert.equal(Paint.paintMask([8, 8, 8]), 0,
+  'near-black outlines and trim are not tinted');
 assert.equal(Paint.paintMask([128, 128, 128], Paint.PROTECTED_FLAGS & 64), 0,
   'luminous materials are never tinted');
 
