@@ -4,9 +4,20 @@ const fs = require('fs');
 const path = require('path');
 const Paint = require('../src/overlay/paint-utils');
 const garage = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'garage.js'), 'utf8');
+const inject = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'ap-inject.js'), 'utf8');
+const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
 assert.match(garage, /GT paint studio · Experimental/, 'the car paint studio should remain in Experimental');
 assert.match(garage, /function initializeGarage\(experimentalPanel\)/, 'the paint studio should initialize only after the game creates its Experimental panel');
 assert.match(garage, /new MutationObserver\(/, 'the paint studio should wait for the dynamic game menu instead of failing during APK startup');
+const paintLoaderOrder = inject.indexOf("'paint-utils.js'");
+const gameLoaderOrder = inject.indexOf("'ap-game.js'");
+const garageLoaderOrder = inject.indexOf("'garage.js'");
+assert(paintLoaderOrder >= 0 && paintLoaderOrder < gameLoaderOrder && gameLoaderOrder < garageLoaderOrder,
+  'the paint studio must load after its paint utilities and Archipelago game dependencies');
+assert.doesNotMatch(main, /<script defer src="\/ap\/garage\.js"><\/script>/,
+  'garage.js must not race the dynamically loaded paint utilities as a deferred script');
+assert.match(garage, /if \(!Paint\) \{[\s\S]*?return;/,
+  'a missing paint dependency must not throw an exception that aborts garage initialization');
 assert.match(garage, /experimentalPanel\.prepend\(card\)/, 'the studio should mount into the actual Experimental panel');
 assert.match(garage, /const randomizedPaints = \(\) => !!\(ScudAP\.client\?\.isConnected && ScudAP\.client\.slotData\?\.paint_unlocks\)/, 'vanilla play should not require an Archipelago connection to customize paint');
 assert.match(garage, /const canUseCustomColor = \(\) => !randomizedPaints\(\) \|\| palette\.some/, 'custom colors should remain enabled in vanilla play');
