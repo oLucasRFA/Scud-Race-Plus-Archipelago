@@ -21,7 +21,7 @@
     'scudap.notify.races','scudap.notify.items','scudap.notify.goals',
     'scudap.notify.sound','scudap.notify.quiet',
     'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
-    'scudap.hud.widgets','scudap.hud.widgetGeometry','scudap.hud.checkCount','scudap.hud.colors','scudap.hud.transparent','scudap.panel.size','scudap.ui.theme',
+    'scudap.hud.widgets','scudap.hud.widgetGeometry','scudap.hud.checkCount','scudap.hud.colors','scudap.hud.transparent','scudap.panel.size','scudap.ui.theme','scudap.ui.theme.custom',
     'scudap.motion.v1','scudap.customPresets.v1',
     'scudap.paint.0','scudap.paint.1','scudap.paint.2','scudap.paint.3',
     'scudap.paint.0.primary','scudap.paint.1.primary','scudap.paint.2.primary','scudap.paint.3.primary',
@@ -57,7 +57,16 @@
       if(key.endsWith('.position')&&!['bottom-left','bottom-right','top-left','top-right'].includes(raw))throw new Error('Invalid HUD position.');
       if(key==='scudap.hud.size'&&!['0.85','1','1.15'].includes(raw))throw new Error('Invalid HUD size.');
       if(key.endsWith('.opacity')&&(!Number.isInteger(Number(raw))||Number(raw)<35||Number(raw)>100))throw new Error('Invalid HUD opacity.');
-      if(key==='scudap.ui.theme'&&!['scud','night','arcade','contrast'].includes(raw))throw new Error('Invalid interface theme.');
+      if(key==='scudap.ui.theme'&&!['scud','daytona','sega-rally','crazy-taxi','initial-d','outrun','virtua-racing','sega-gt','after-burner','custom','night','arcade','contrast'].includes(raw))throw new Error('Invalid interface theme.');
+      if(key==='scudap.ui.theme.custom'){
+        const palette=JSON.parse(raw);
+        const fields=['primary','primaryDark','accent','border'];
+        if(!palette||typeof palette!=='object'||Array.isArray(palette)
+          ||fields.some(field=>typeof palette[field]!=='string'||!/^#[0-9a-f]{6}$/i.test(palette[field])))
+          throw new Error('Invalid custom interface theme colors.');
+        result[key]=JSON.stringify(Object.fromEntries(fields.map(field=>[field,palette[field].toLowerCase()])));
+        continue;
+      }
       if(key.includes('notify.')||key==='scudap.hud.enabled'||key==='scudap.hud.transparent')if(!['on','off'].includes(raw))throw new Error('Invalid notification or HUD preference.');
       if(key==='scudap.motion.v1'){
         const settings=JSON.parse(raw);
