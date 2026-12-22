@@ -59,6 +59,44 @@ client on Windows. The window uses \`client/src/icon.png\`. Keep the transparent
 padding when regenerating the Windows icon. Electron Builder uses
 \`client/build/icon.ico\` for \`client/dist/ScudRaceAP-<version>-portable.exe\`.
 
+## Build the Android APK
+
+The Android package uses a native WebView shell and the same pinned game and
+Archipelago overlay as the Windows client. It reuses the mobile touch layout
+and phone tilt steering from the pinned web source. No Electron runtime or
+separate reimplementation of the mobile controls is included.
+
+Install JDK 17, Android SDK Platform 37 and Android Build Tools 36.0.0. From
+the repository root:
+
+```sh
+cd client
+npm ci
+npm run fetch-game
+npm run build:android
+npm run test:android
+cd android
+gradle --no-daemon -PscudapVersion=1.5.0 assembleDebug
+```
+
+The APK is generated at
+`client/android/app/build/outputs/apk/debug/app-debug.apk`. The debug variant
+is signed with the standard Android debug key for direct installation. A
+Google Play or production release requires a separately managed signing key.
+
+The asset preparation step copies the pinned game and overlay into Android
+assets, then applies the same host, worker, menu, version and paint patches as
+the desktop server. The Android WebView serves those assets from a stable
+HTTPS origin and adds the cross-origin isolation headers required by
+SharedArrayBuffer and WebAssembly threads. The app's document picker imports
+the player's own ROM ZIP. Custom memory maps are kept in localStorage on that
+app origin because Android has no writable desktop `/ap-user` server route.
+
+The APK does not include a ROM. Runtime support for WebGPU and the required
+WebAssembly features depends on the Android System WebView version and the
+device's GPU driver. Validate the resulting APK on the target Android device,
+including ROM import, motion steering and a connected Archipelago session.
+
 ## Test the APWorld
 
 Use an Archipelago checkout compatible with the APWorld (0.6.4 or later) and
