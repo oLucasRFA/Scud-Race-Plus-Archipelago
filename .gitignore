@@ -23,5 +23,5 @@ Thumbs.db
 # Generated Android WebView assets and APK build output
 client/android/.gradle/
 client/android/app/build/
-client/android/app/src/main/assets/www/
+client/android/app/src/main/assets/
 client/android/dist/
