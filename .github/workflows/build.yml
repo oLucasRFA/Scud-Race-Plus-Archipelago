@@ -110,10 +110,21 @@ jobs:
         run: |
           $exe = Get-ChildItem "dist\*-portable.exe" | Select-Object -First 1
           if (-not $exe) { throw "Portable executable was not produced." }
+          $resultPath = Join-Path $env:RUNNER_TEMP "scudap-electron-smoke-result.json"
+          Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
           $env:SCUDAP_SMOKE_TEST = "1"
+          $env:SCUDAP_SMOKE_RESULT = $resultPath
           $env:SCUDAP_PORT = "47819"
-          & $exe.FullName
-          if ($LASTEXITCODE -ne 0) { throw "Packaged Electron smoke test failed with exit code $LASTEXITCODE." }
+          Start-Process -FilePath $exe.FullName -WorkingDirectory $PWD
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not (Test-Path -LiteralPath $resultPath) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path -LiteralPath $resultPath)) {
+            Get-Process -Name "ScudRaceAP" -ErrorAction SilentlyContinue | Stop-Process -Force
+            throw "Smoke-test result was not created. The packaged app did not report renderer initialization."
+          }
+          $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+          if ([int]$result.exitCode -ne 0) { throw "Packaged Electron startup failed: $($result.message)" }
+          Write-Host "Packaged Electron startup passed: $($result.message)"
       - uses: actions/upload-artifact@v6
         with:
           name: windows-client

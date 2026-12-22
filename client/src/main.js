@@ -32,6 +32,15 @@ const { patchPaintShader } = require('./overlay/paint-utils');
 const PORT = Number(process.env.SCUDAP_PORT) || 47811;
 const HOST = '127.0.0.1';
 const SMOKE_TEST = process.env.SCUDAP_SMOKE_TEST === '1';
+function writeSmokeResult(exitCode, message) {
+  const resultPath = process.env.SCUDAP_SMOKE_RESULT;
+  if (!SMOKE_TEST || !resultPath) return;
+  try {
+    fs.writeFileSync(resultPath, JSON.stringify({ exitCode, message, timestamp: new Date().toISOString() }), 'utf8');
+  } catch (error) {
+    console.error('[ScudAP] could not write smoke-test result:', error);
+  }
+}
 const ORIGIN = `http://${HOST}:${PORT}`;
 
 // Development: client/game ; packaged: resources/game
@@ -439,6 +448,7 @@ function createWindow() {
       clearTimeout(timeout);
       if (code === 0) console.log('[ScudAP] packaged Electron smoke test passed:', message);
       else console.error('[ScudAP] packaged Electron smoke test failed:', message);
+      writeSmokeResult(code, message);
       app.exit(code);
     };
     const timeout = setTimeout(() => finish(1, 'renderer did not finish loading within 30 seconds'), 30000);
@@ -485,6 +495,12 @@ app.on('second-instance', () => {
 
 app.whenReady().then(async () => {
   if (!fs.existsSync(path.join(GAME_DIR, 'index.html'))) {
+    const message = `Could not find the game at: ${GAME_DIR}`;
+    if (SMOKE_TEST) {
+      writeSmokeResult(1, message);
+      app.exit(1);
+      return;
+    }
     dialog.showErrorBox(
       'Game not found',
       `Could not find the game at:\n${GAME_DIR}\n\nRun "npm run fetch-game" in the client/ folder before starting.`,
@@ -495,6 +511,12 @@ app.whenReady().then(async () => {
   try {
     await startServer();
   } catch (e) {
+    const message = `Port ${PORT} unavailable (${e.code || e.message}).`;
+    if (SMOKE_TEST) {
+      writeSmokeResult(1, message);
+      app.exit(1);
+      return;
+    }
     dialog.showErrorBox('Failed to start local server',
       `Port ${PORT} unavailable (${e.code || e.message}).\nSet another one with the SCUDAP_PORT environment variable.`);
     app.quit();
