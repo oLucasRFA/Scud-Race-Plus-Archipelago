@@ -12,7 +12,7 @@ def scudapVersionCode = versionParts[0].toInteger() * 10000 +
 
 android {
     namespace "io.github.scudraceap"
-    compileSdk 37
+    compileSdk 36
 
     defaultConfig {
         applicationId "io.github.scudraceap"
