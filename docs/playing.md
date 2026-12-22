@@ -31,7 +31,6 @@ to every name in its row. Your settings determine which items exist.
 | `Transmission: ` | Automatic, Manual. Each unlocks its corresponding gearbox. |
 | `Trophy Piece` | Counts toward Trophy Hunt. Multiple pieces can be placed across worlds. |
 | `Podium` | Goal-only progression item. Awarded when the configured Top N location is checked; one per distinct variant in the `podium` goal. |
-| `Paint Scheme: ` | Eight optional cosmetic GT paint unlocks. They are shuffled only when `paint_unlocks: true`; each item unlocks one named palette color in GT paint studio. |
 | `Scud Coin` | Pays for a progression hint. |
 | `Pit Crew Cheer`, `Checkered Flag Sticker` | Cosmetic filler with no gameplay effect. |
 
@@ -169,7 +168,6 @@ Scud Race Plus:
   lap_limit: 500                    # 5–500 laps
   scud_coin_percentage: 40          # 0–100 chance per filler slot
   coins_per_hint: 2                 # 1–5
-  paint_unlocks: false               # shuffle GT paint schemes as useful cosmetic items
   death_link: false
 ```
 
@@ -192,10 +190,6 @@ Scud Race Plus:
   above the limit gives no checks in that series.
 - **Coins.** The percentage applies independently to each remaining filler
   slot. Setting it to zero removes coin drops.
-- **Paint unlocks.** `paint_unlocks: true` adds up to eight useful cosmetic items
-  to the item pool. The option is off by default and does not change existing
-  seeds. If a very small seed has too few filler slots, the generator reduces
-  the number of paint items before reporting a progression-pool error.
 - **Saved presets.** Save custom YAML settings in the YAML tab, then load,
   delete, export or import them as JSON. Presets are local to this computer;
   they never change a generated or active seed.
@@ -352,16 +346,17 @@ while you bind buttons or test input. Use the mouse or keyboard to leave.
 
 ## GT paint studio
 
-Start Single Player and highlight a GT car on the selection screen. The
-client reads its body geometry from your own game. Open **Settings →
-Experimental → GT paint studio** and choose that vehicle. If the preview
-asks for a car, highlight it in the current session first. Locked vehicles
-may need to be unlocked before you can load them.
+Open **Settings → Experimental → GT paint studio** to customize any of the
+four GT cars at any time. All swatches, the color picker and the HEX field
+are always available. Paint is saved locally on this device.
+
+You can choose colors before starting a race. To see a car in the 3D
+preview, highlight it in Single Player during the current session. You
+can also open Settings during a race and see your changes when you resume.
 
 Drag the model to rotate it, or enable automatic rotation. Select
 **Primary body color** or **Secondary body color**, then choose a swatch or
-enter six hexadecimal digits. Both colors are saved independently on this device
-for each GT model. **Factory paint** clears both overrides. The preview uses
+enter six hexadecimal digits. Each car has two independent colors. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
 
 All four GT cars support both colors. The selection screen shows each car's
@@ -376,10 +371,3 @@ Factory color references are approximations from Scud Race Plus gameplay
 captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper
 GTS-R white/blue and McLaren F1 GTR blue/orange. The original paint is restored
 when both overrides are cleared.
-
-By default the paint colors are local cosmetic settings. If the generated
-player YAML enables `paint_unlocks`, the Archipelago inventory controls the
-palette: each `Paint Scheme` item unlocks one swatch. The custom color and HEX
-inputs become available after you receive at least one paint scheme. Factory
-paint remains available. The setting is off by default and is independent of
-all racing progression goals.

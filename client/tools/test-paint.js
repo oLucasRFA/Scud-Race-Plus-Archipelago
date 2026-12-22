@@ -22,8 +22,6 @@ assert.doesNotMatch(main, /<script defer src="\/ap\/garage\.js"><\/script>/,
 assert.match(garage, /if \(!Paint\) \{[\s\S]*?return;/,
   'a missing paint dependency must not throw an exception that aborts garage initialization');
 assert.match(garage, /experimentalPanel\.prepend\(card\)/, 'the studio should mount into the actual Experimental panel');
-assert.match(garage, /const randomizedPaints = \(\) => !!\(ScudAP\.client\?\.isConnected && ScudAP\.client\.slotData\?\.paint_unlocks\)/, 'vanilla play should not require an Archipelago connection to customize paint');
-assert.match(garage, /const canUseCustomColor = \(\) => !randomizedPaints\(\) \|\| palette\.some/, 'custom colors should remain enabled in vanilla play');
 assert.match(garage, /Primary body color[\s\S]*?Secondary body color/, 'the studio should expose independent primary and secondary paint areas');
 assert.match(garage, /paintColors\[id\]\[channel\]/, 'each car should retain separate paint values per channel');
 assert.match(garage, /key\(id, channel\)/, 'primary and secondary paint should persist independently per vehicle');
@@ -38,7 +36,8 @@ function testCar(instances, car, selection, race) {
   function element() {
     return {
       value: '', style: {}, textContent: '',
-      appendChild() {}, prepend() {}, setAttribute() {}, setCustomValidity() {}, addEventListener() {},
+      children: [], appendChild(child) { this.children.push(child); }, prepend() {},
+      setAttribute() {}, setCustomValidity() {}, addEventListener(type, fn) { this['on' + type] = fn; },
       querySelector(selector) {
         if (!elements.has(selector)) elements.set(selector, element());
         return elements.get(selector);
@@ -180,10 +179,22 @@ function testCar(instances, car, selection, race) {
   g.ScudAP.engine.ram = 0;
   assert.equal(draw(), undefined);
   g.ScudAP.engine.ram = ram;
-  g.ScudAP.client = { isConnected: true, slotData: { paint_unlocks: true } };
-  assert.equal(draw(), undefined, 'locked paint does not reach the GPU');
-  assert.equal(cardPaint(uniforms, 36), false, 'paint unlocks also gate the 2D layer');
-  g.ScudAP.game = { has: () => true };
+  // Cosmetics work during a connected session with an empty inventory.
+  g.ScudAP.client = { isConnected: true, slotData: {} };
+  g.ScudAP.game = { has: () => false };
+  checkUpload(draw(), 0xA1B2C3, 0);
+  checkCards([[slot, 0xA1B2C3], [slot + 1, 0]]);
+  const swatches = elements.get('#paintPalette').children;
+  assert.equal(swatches.length, 8);
+  assert(swatches.every(button => !button.disabled));
+  elements.get('#paintArea').value = 'secondary';
+  swatches[0].onclick();
+  checkUpload(draw(), 0xA1B2C3, 0x2366E8);
+  choose('primary', '#012345');
+  checkUpload(draw(), 0x012345, 0x2366E8);
+  store.set('scudap.paint.' + car + '.primary', '#A1B2C3');
+  store.set('scudap.paint.' + car + '.secondary', '#000000');
+  g.ScudAP.refreshGarage();
   checkUpload(draw(), 0xA1B2C3, 0);
   const otherCar = (car + 1) % 4;
   const picker = elements.get('#paintCar');
@@ -204,7 +215,7 @@ testCar(8, 0, [0x4800400, 0x4800480], [0x4a00400, 0x4a00480]);
 testCar(9, 1, [0x4880400, 0x4880480], [0x4a00400, 0x4a00480]);
 testCar(8, 2, [0x4800680, 0x4800600], [0x4a00480, 0x4a00400]);
 testCar(9, 3, [0x4880600, 0x4880680], [0x4a00400, 0x4a00480]);
-console.log('ok: all four GT paint pairs, showroom capture, race, locks and factory reset');
+console.log('ok: all four GT paint pairs, showroom capture, race, unrestricted colors and factory reset');
 
 assert.equal(Paint.encodeTarget(0x12345678, '#A1B2C3'), 0xA1B2C378);
 assert.equal(Paint.encodeTarget(0xFFFFFF05, '#010203'), 0x01020305);

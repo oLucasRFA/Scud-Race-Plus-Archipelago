@@ -264,12 +264,6 @@ class CoinsPerHint(Range):
     default = 2
 
 
-class PaintUnlocks(Toggle):
-    """Shuffle cosmetic GT paint schemes into the multiworld item pool."""
-    display_name = "Randomize GT Paint Schemes"
-    default = 0
-
-
 @dataclass
 class ScudRaceOptions(PerGameCommonOptions):
     death_link: DeathLink
@@ -300,4 +294,3 @@ class ScudRaceOptions(PerGameCommonOptions):
     finish_race_interval: FinishRaceInterval
     scud_coin_percentage: ScudCoinPercentage
     coins_per_hint: CoinsPerHint
-    paint_unlocks: PaintUnlocks

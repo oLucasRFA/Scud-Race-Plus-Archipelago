@@ -3,10 +3,6 @@
 // fingerprint of model-space positions in the pinned Model 3 renderer.
 (() => {
   const ScudAP = window.ScudAP || {};
-  const D = window.ScudAPData || {
-    PAINT_SCHEMES: ['Azure Blue','Racing Red','Golden Yellow','Emerald Green','Midnight Black','Pearl White','Royal Violet','Carbon Silver'],
-    paintItem: name => 'Paint Scheme: ' + name,
-  };
   // Factory colors are approximations from Scud Race Plus gameplay captures.
   // Tuple: [name, primary HEX, front axle, rear axle, model fingerprints, secondary HEX].
   const cars = [
@@ -26,7 +22,6 @@
   cars.forEach((car, id) => car[4].forEach(([size, x, hash], section) =>
     byX.set(x, {size, hash, id, section})));
   const key = (id, channel) => 'scudap.paint.' + id + '.' + channel;
-  const factory = { primary: null, secondary: null };
   const legacyKey = id => 'scudap.paint.' + id;
   const valid = Paint.validHex;
   function storedPaint(id, channel) {
@@ -112,7 +107,7 @@
     }
 
     const colors = paintColors[model];
-    if ((!colors.primary && !colors.secondary) || !canUseCustomColor()) return;
+    if (!colors.primary && !colors.secondary) return;
     const primary = colors.primary && Paint.encodeTarget(0, colors.primary);
     const secondary = colors.secondary && Paint.encodeTarget(0, colors.secondary);
     let copy;
@@ -187,7 +182,7 @@
         <label>Paint color<input id="paintColor" type="color"></label>
         <label>HEX<input id="paintHex" maxlength="7" placeholder="#FF831A" spellcheck="false"></label>
         <p>Factory colors are approximate. Factory paint restores both original colors.</p>
-        <div id="paintPalette" class="paint-palette" role="group" aria-label="Archipelago paint unlocks"></div>
+        <div id="paintPalette" class="paint-palette" role="group" aria-label="Quick paint colors"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
         <p>Drag to turn the model. Select primary or secondary paint independently. Paint affects the reflective body panels. Decals, windows, lights and trim keep their original textures.</p>
@@ -196,15 +191,16 @@
   experimentalPanel.prepend(card);
   const el = suffix => card.querySelector('#paint' + suffix);
   const selected = () => +el('Car').value;
-  const paletteColors = ['#2366E8','#D93636','#F2C230','#239B68','#202936','#F2F0E8','#8056C7','#8C969F'];
-  const palette = D.PAINT_SCHEMES.map((name, i) => ({ name, hex: paletteColors[i] }));
+  const palette = [
+    ['Azure Blue', '#2366e8'], ['Racing Red', '#d93636'],
+    ['Golden Yellow', '#f2c230'], ['Emerald Green', '#239b68'],
+    ['Midnight Black', '#202936'], ['Pearl White', '#f2f0e8'],
+    ['Royal Violet', '#8056c7'], ['Carbon Silver', '#8c969f'],
+  ];
   const paletteBox = card.querySelector('#paintPalette');
   const paletteStyle = document.createElement('style');
-  paletteStyle.textContent = `.paint-palette{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.paint-swatch{width:28px;height:28px;border:2px solid #9aa4b2;border-radius:3px;cursor:pointer;position:relative}.paint-swatch:disabled{opacity:.28;cursor:not-allowed;filter:grayscale(1)}.paint-swatch[aria-pressed="true"]{outline:2px solid #f28b32;outline-offset:2px}.paint-swatch:focus-visible{outline:2px solid #fff;outline-offset:3px}`;
+  paletteStyle.textContent = `.paint-palette{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.paint-swatch{width:28px;height:28px;border:2px solid #9aa4b2;border-radius:3px;cursor:pointer;position:relative}.paint-swatch[aria-pressed="true"]{outline:2px solid #f28b32;outline-offset:2px}.paint-swatch:focus-visible{outline:2px solid #fff;outline-offset:3px}`;
   card.appendChild(paletteStyle);
-  const randomizedPaints = () => !!(ScudAP.client?.isConnected && ScudAP.client.slotData?.paint_unlocks);
-  const paintUnlocked = name => !randomizedPaints() || !!ScudAP.game?.has(D.paintItem(name));
-  const canUseCustomColor = () => !randomizedPaints() || palette.some(p => paintUnlocked(p.name));
   // RAM phase 17 spans all three menus. Only substates 3 and 4 show
   // the four GT cards (including the blinking confirmation).
   function carSelect(heap) {
@@ -217,7 +213,6 @@
   const channels = ['primary', 'secondary'];
   // Alpha enables each override independently, so black is distinct from reset.
   function cardPaint(data, offset) {
-    if (!canUseCustomColor()) return false;
     let enabled = false;
     for (const id of cardOrder) {
       for (const channel of channels) {
@@ -235,30 +230,20 @@
     }
     return enabled;
   }
-  function renderPalette() {
-    const channel = el('Area').value;
-    const current = paintColors[selected()][channel] || cars[selected()][channel === 'primary' ? 1 : 5];
-    paletteBox.innerHTML = '';
-    for (const paint of palette) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'paint-swatch';
-      button.style.background = paint.hex;
-      button.title = paintUnlocked(paint.name) ? paint.name : paint.name + ' · locked';
-      button.setAttribute('aria-label', button.title);
-      button.setAttribute('aria-pressed', current.toLowerCase() === paint.hex.toLowerCase() ? 'true' : 'false');
-      button.disabled = !paintUnlocked(paint.name);
-      button.addEventListener('click', () => { if (paintUnlocked(paint.name)) change(paint.hex, channel); });
-      paletteBox.appendChild(button);
-    }
-    const editable = canUseCustomColor();
-    el('Color').disabled = !editable;
-    el('Hex').disabled = !editable;
-    if (randomizedPaints() && !editable) {
-      status.textContent = 'Unlock a GT paint scheme through Archipelago to customize this car.';
-    } else if (status.textContent.startsWith('Unlock a GT paint')) {
-      status.textContent = '';
-    }
+  const swatches = palette.map(([name, hex]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'paint-swatch';
+    button.style.background = hex;
+    button.title = name;
+    button.setAttribute('aria-label', name);
+    button.addEventListener('click', () => change(hex));
+    paletteBox.appendChild(button);
+    return button;
+  });
+  function renderPalette(hex) {
+    const current = hex.toLowerCase();
+    swatches.forEach((button, i) => button.setAttribute('aria-pressed', String(current === palette[i][1])));
   }
   const status = card.querySelector('.studio-status');
   const canvas = card.querySelector('canvas');
@@ -270,15 +255,14 @@
     el('Hex').value = activeHex.toUpperCase();
     el('Hex').setCustomValidity('');
     el('Color').value = activeHex;
-    status.textContent = models[id].size === 3 ? '' : 'Start Single Player to load the 3D model from your ROM.';
+    status.textContent = models[id].size === 3 ? '' : 'Choose colors now. Start Single Player to load the 3D preview from your ROM.';
     if (!status.textContent && !surfaces.has(id)) status.textContent = 'Highlight this GT car on the vehicle selection screen to load its bodywork.';
     canvas.hidden = !!status.textContent;
     if (render && !canvas.hidden) render.load(id);
-    renderPalette();
+    renderPalette(activeHex);
   }
   function change(hex, channel = el('Area').value) {
     const id = selected();
-    if (hex && randomizedPaints() && !canUseCustomColor()) return;
     paintColors[id][channel] = hex;
     if (hex) localStorage.setItem(key(id, channel), hex);
     else localStorage.removeItem(key(id, channel));
@@ -286,7 +270,7 @@
     el('Hex').setCustomValidity('');
     el('Hex').value = display.toUpperCase();
     el('Color').value = display;
-    renderPalette();
+    renderPalette(display);
   }
   function resetFactoryPaint() {
     const id = selected();
@@ -306,13 +290,9 @@
     else e.target.setCustomValidity('Enter six hexadecimal digits.');
   };
   el('Reset').onclick = resetFactoryPaint;
-  ScudAP.client?.on('items', refresh);
-  ScudAP.client?.on('connected', refresh);
-  ScudAP.client?.on('disconnected', refresh);
   canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); el('Spin').checked = false; };
   canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) rotation += e.movementX * .015; };
   window.ScudAP.garage = {capture, panels, carSelect, cardPaint, refresh};
-  window.ScudAP.refreshGarage = refresh;
   refresh();
 
   function createPreview() {
@@ -384,7 +364,7 @@
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
     }
     return {load,draw() {
-      const selectedPaints = canUseCustomColor() ? paintColors[selected()] : factory;
+      const selectedPaints = paintColors[selected()];
       const primaryHex = selectedPaints.primary || cars[selected()][1];
       const secondaryHex = selectedPaints.secondary || cars[selected()][5];
       const primaryRgb = parseInt(primaryHex.slice(1), 16);
@@ -411,7 +391,13 @@
     if (!render) { render=createPreview(); if (render) refresh(); }
     last=performance.now(); frame=requestAnimationFrame(tick);
   }
-  ScudAP.refreshGarage=refresh;
+  ScudAP.refreshGarage = () => {
+    // A settings import writes local storage directly.
+    for (const [id, colors] of paintColors.entries()) {
+      for (const channel of channels) colors[channel] = storedPaint(id, channel);
+    }
+    refresh();
+  };
   card.ontoggle=resume;
   new ResizeObserver(resume).observe(card);
   }

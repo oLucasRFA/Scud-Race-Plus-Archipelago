@@ -22,15 +22,11 @@
   const TRANSMISSIONS = ['Automatic', 'Manual'];
   const TROPHY_PIECE = 'Trophy Piece';
   const PODIUM_ITEM = 'Podium';
-  const PAINT_SCHEMES = ['Azure Blue','Racing Red','Golden Yellow','Emerald Green',
-    'Midnight Black','Pearl White','Royal Violet','Carbon Silver'];
-
   // --- Name builders (identical to the Python ones) -------------------------
   const courseItem = (c) => `Course: ${c}`;
   const reverseItem = (c) => `Reverse: ${c}`;
   const carItem = (c) => (HIDDEN_VEHICLES.includes(c) ? `Hidden Vehicle: ${c}` : `Car: ${c}`);
   const transmissionItem = (t) => `Transmission: ${t}`;
-  const paintItem = (scheme) => `Paint Scheme: ${scheme}`;
   const variantName = (c, rev) => (rev ? `${c} Reverse` : c);
   const locFinish = (v) => `${v}: Finish the Race`;
   const locTop = (v, rank) => `${v}: Top ${rank}`;
@@ -64,7 +60,6 @@
       ...TRANSMISSIONS.map(transmissionItem), // added in 0.2.0
       TROPHY_PIECE,                           // added in 0.4.0
       PODIUM_ITEM,                             // added in 1.1.1
-      ...PAINT_SCHEMES.map(paintItem),              // added in 1.5.0
     ];
   }
 
@@ -96,8 +91,8 @@
 
   const D = {
     GAME_NAME, COURSES, REVERSIBLE_COURSES, SUPER_BEGINNER, GT_CARS, HIDDEN_VEHICLES,
-    FILLER_ITEMS, REVERSE_SINGLE_ITEM, TRANSMISSIONS, TROPHY_PIECE, PODIUM_ITEM, PAINT_SCHEMES,
-    courseItem, reverseItem, carItem, transmissionItem, paintItem, variantName, parseVariant,
+    FILLER_ITEMS, REVERSE_SINGLE_ITEM, TRANSMISSIONS, TROPHY_PIECE, PODIUM_ITEM,
+    courseItem, reverseItem, carItem, transmissionItem, variantName, parseVariant,
     locFinish, locTop, locTop3, locFirst, locCarAny, locCarCourse, locTransmission, locOvertakes, locLaps, locRaces, carsAllowedOn,
     allItemNames, allLocationNames,
   };

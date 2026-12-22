@@ -49,8 +49,8 @@ game layout. The 2D pictures retain their own shading, so small details
 may differ from the 3D models.
 
 The studio supplies both paint overrides for every card in display order
-(Porsche, Ferrari, Viper, McLaren). An unset channel or a locked palette
-keeps the original pixels. The same shader runs with CPU and GPU tile
+(Porsche, Ferrari, Viper, McLaren). Each channel keeps the original pixels
+until the player chooses a color. The same shader runs with CPU and GPU tile
 generation. No ROM images are bundled with the client.
 
 ## Checking both colors with a local ROM

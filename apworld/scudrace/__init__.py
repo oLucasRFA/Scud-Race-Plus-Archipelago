@@ -19,10 +19,10 @@ from worlds.AutoWorld import WebWorld, World
 
 from .data import (
     COURSES, FILLER_ITEMS, FINAL_BOSS_TRANSMISSION, GAME_NAME, GT_CARS, HIDDEN_VEHICLES,
-    ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, PAINT_SCHEMES, PODIUM_ITEM, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
+    ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, PODIUM_ITEM, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
     SUPER_BEGINNER, TRANSMISSIONS, TROPHY_PIECE, VICTORY_ITEM, car_item, cars_allowed_on,
     course_item, loc_car_any, loc_car_course, loc_finish, loc_first, loc_top,
-    loc_transmission, loc_overtakes, loc_laps, loc_races, paint_item, reverse_item, transmission_item, variant_name,
+    loc_transmission, loc_overtakes, loc_laps, loc_races, reverse_item, transmission_item, variant_name,
 )
 from .options import ScudRaceOptions
 
@@ -77,7 +77,6 @@ class ScudRaceWorld(World):
         "Cars": {car_item(c) for c in GT_CARS},
         "Hidden Vehicles": {car_item(c) for c in HIDDEN_VEHICLES},
         "Transmissions": {transmission_item(t) for t in TRANSMISSIONS},
-        "Paints": {paint_item(s) for s in PAINT_SCHEMES},
     }
 
     # Filled in generate_early / create_items
@@ -172,8 +171,6 @@ class ScudRaceWorld(World):
             cls = self._hidden_classification()
         elif name in self.item_name_groups["Transmissions"]:
             cls = self._transmission_classification()
-        elif name in self.item_name_groups["Paints"]:
-            cls = ItemClassification.useful
         else:
             cls = ItemClassification.progression
         return ScudRaceItem(name, cls, self.item_name_to_id[name], self.player)
@@ -198,27 +195,11 @@ class ScudRaceWorld(World):
             names += [car_item(c) for c in HIDDEN_VEHICLES]
         if self.transmission_randomized:
             names += [transmission_item(t) for t in TRANSMISSIONS if t != self.starting_transmission]
-        if self.options.paint_unlocks.value:
-            names += [paint_item(s) for s in PAINT_SCHEMES]
         return names
 
     def create_items(self) -> None:
         names = self._pool_item_names()
         open_slots = len(self.multiworld.get_unfilled_locations(self.player))
-        # Paint schemes are optional cosmetics. Preserve one free slot for
-        # Trophy Hunt before allocating the remaining free slots to cosmetics.
-        minimum_free = 1 if self.options.goal.value == self.options.goal.option_trophy_hunt else 0
-        if len(names) + minimum_free > open_slots and self.options.paint_unlocks.value:
-            paint_names = [n for n in names if n in self.item_name_groups["Paints"]]
-            requested_paints = len(paint_names)
-            while len(names) + minimum_free > open_slots and paint_names:
-                removed = paint_names.pop()
-                names.remove(removed)
-            retained_paints = len([n for n in names if n in self.item_name_groups["Paints"]])
-            if retained_paints < requested_paints:
-                logging.warning(f"[{GAME_NAME}] {self.player_name}: shuffled paint schemes "
-                                f"lowered from {requested_paints} to {retained_paints} "
-                                "to preserve progression space and fit available locations.")
         if len(names) > open_slots:
             raise Exception(
                 f"[{GAME_NAME}] {self.player_name}: {len(names)} items for "
@@ -480,7 +461,5 @@ class ScudRaceWorld(World):
             "overtake_milestones": list(self._overtakes()) if self.options.overtake_checks.value else [],
             "lap_milestones": list(self._laps()) if self.options.lap_checks.value else [],
             "coins_per_hint": self.options.coins_per_hint.value,
-            "paint_unlocks": bool(self.options.paint_unlocks.value),
-            "paint_schemes": PAINT_SCHEMES,
             "hint_targets": self._hint_targets(),
         }

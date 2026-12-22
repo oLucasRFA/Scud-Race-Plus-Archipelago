@@ -221,14 +221,14 @@ jobs:
             Download the portable Windows client or Android APK and install scudrace.apworld in Archipelago 0.6.4 or later. CI tests the APWorld against Archipelago 0.6.4 and the current development branch. The Android APK is debug-signed for direct installation, not Google Play distribution.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
-            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics. To shuffle GT paint scheme items, generate a new seed with `paint_unlocks: true`.
+            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics.
 
             Changes in v1.5.0:
             - Added an optional in-race HUD with course, position, lap, overtakes, goal progress and upcoming milestones.
             - Added shared multiworld championships with configurable points and standings stored in Archipelago DataStorage.
             - Added CSV and JSON export for available race history, including car, transmission, position, laps, overtakes and client-observed session duration.
             - Added multiworld race comparisons for Scud Race slots in the same team.
-            - Added eight optional GT paint scheme items that unlock palette colors in GT paint studio. The YAML option is disabled by default.
+            - Customize both colors of each GT car in Settings → Experimental → GT paint studio. The selection thumbnails and in-race models show your local colors.
             - Added three deterministic UTC daily challenges and a local achievement collection independent from Archipelago progression.
             - Added Scud Race, Night Circuit, Retro Arcade and High Contrast themes for the Archipelago panel.
             - Added local YAML preset management with save, load, delete, import and export.
@@ -237,7 +237,7 @@ jobs:
             - Added per-installation synchronized history and mergeable cumulative counters with a bounded history.
             - Added pinned game source caching, shallow fetching and automated release version consistency checks.
 
-            Session duration is measured by the client wall clock and is not the game's official timer. The HUD and Stats features are client-side. GT paint item randomization requires a new seed.
+            Session duration is measured by the client wall clock and is not the game's official timer. The HUD and Stats features are client-side.
 
             See the guide for goals, checks, YAML settings, HUD and statistics. Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
             [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)

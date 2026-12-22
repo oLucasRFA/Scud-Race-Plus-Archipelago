@@ -69,15 +69,6 @@ counts once, even when you achieve the threshold repeatedly. The matching
 position location must be checked for the goal to advance. These settings are
 saved in the player YAML and require a newly generated seed.
 
-## Optional GT paint unlocks
-
-Set \`paint_unlocks: true\` in the player YAML to add up to eight cosmetic
-**Paint Scheme** items to the pool. The option is off by default and does not
-change existing seeds. Each item unlocks a named GT palette color in the
-desktop client's GT paint studio. The custom paint affects the dominant
-primary body-color material while preserving secondary body colors, trim,
-glass and decals. Paint items do not affect racing progression or car access.
-
 ## Desktop client features
 
 The desktop client reports races automatically and provides the F9 panel for
