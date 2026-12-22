@@ -49,8 +49,8 @@ assert.doesNotMatch(hud, /live\.currentPosition/,
 assert.match(backup, /scudap\.hud\.transparent/, 'settings backups should include HUD transparency');
 assert.match(backup, /scudap\.hud\.widgetGeometry/,
   'settings backups should include independent window geometry');
-assert.match(backup, /widgets\.filter\(id=>id!=='position'\)/,
-  'legacy position widgets should be removed when importing old backups');
+assert.match(backup, /widgets\.filter\(id=>valid\.has\(id\)\)/,
+  'legacy HUD widgets should be removed when importing old backups');
 assert.match(guide, /Transparent HUD backgrounds/, 'the player guide should explain transparent HUD backgrounds');
 assert.match(guide, /dark translucent preview appears temporarily/, 'the player guide should explain the adjustment preview');
 assert.match(guide, /Every HUD window can be moved independently/,
