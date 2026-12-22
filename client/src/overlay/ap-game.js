@@ -97,29 +97,58 @@
     return out;
   }
 
+  // The desktop host stores custom maps in its user-data folder. Static/mobile
+  // builds have no writable HTTP route, so keep the same per-installation map
+  // in origin-scoped localStorage instead.
+  const LOCAL_ADDRESSES_KEY = 'scudap.user.addresses.v1';
+  function readLocalAddresses() {
+    try {
+      const raw = localStorage.getItem(LOCAL_ADDRESSES_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function writeLocalAddresses(value) {
+    localStorage.setItem(LOCAL_ADDRESSES_KEY, JSON.stringify(value, null, 2));
+  }
+
   // Old finder saves can shadow the entire bundled map, including the phase predicates.
   game.loadAddresses = async function () {
-    const [bundled, user] = await Promise.all([
+    const [bundled, hostedUser] = await Promise.all([
       fetchJson('/ap/addresses.json'),
       fetchJson('/ap-user/addresses.json').catch(() => null),
     ]);
+    const user = hostedUser || readLocalAddresses();
     const outdated = user && (Number(user.version) !== Number(bundled.version)
       || user.gameRef !== bundled.gameRef);
     game.addresses = normalizeAddresses(user && !outdated ? user : bundled);
-    game.addressesSource = outdated ? 'package (older user map ignored)' : user ? 'user (%APPDATA%)' : 'package default';
+    game.addressesSource = outdated ? 'package (older user map ignored)' : user ? 'user (this device)' : 'package default';
     if (outdated) log('Using the bundled RAM map. Your old addresses.json was left unchanged.');
     return game.addresses;
   };
   game.normalizeAddresses = normalizeAddresses;
 
   game.saveAddresses = async function () {
-    const r = await fetch('/ap-user/addresses.json', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-ScudAP': '1' },
-      body: JSON.stringify(game.addresses, null, 2),
-    });
-    if (!r.ok) throw new Error(await r.text());
-    game.addressesSource = 'user (%APPDATA%)';
+    const serialized = JSON.stringify(game.addresses, null, 2);
+    try {
+      const r = await fetch('/ap-user/addresses.json', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-ScudAP': '1' },
+        body: serialized,
+      });
+      if (!r.ok) throw new Error(await r.text());
+      game.addressesSource = 'user (desktop data folder)';
+      return;
+    } catch (error) {
+      // A missing /ap-user route is expected in the self-contained Android APK.
+      try {
+        writeLocalAddresses(game.addresses);
+        game.addressesSource = 'user (this device)';
+      } catch (storageError) {
+        throw new Error(`Could not save addresses.json: ${storageError.message || error.message}`);
+      }
+    }
   };
 
   const field = (name) => game.addresses && game.addresses.fields[name];
