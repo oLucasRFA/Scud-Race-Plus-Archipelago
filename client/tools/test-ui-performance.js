@@ -12,6 +12,12 @@ assert.doesNotMatch(game, /setInterval\(lockPageOptions/,
 assert.match(game, /client\.on\('connected', lockPageOptions\)/);
 assert.match(game, /client\.on\('disconnected', lockPageOptions\)/);
 assert.match(game, /client\.on\('items', lockPageOptions\)/);
+assert.match(game, /const reverseSelectsReady = \(\) =>/,
+  'reverse controls that appear after script startup must still receive the lock');
+assert.match(game, /reverseMenuObserver\.observe\(document\.documentElement/,
+  'late menu creation should be observed without a periodic polling timer');
+assert.match(game, /reverseMenuObserver\.disconnect\(\)/,
+  'the startup observer must disconnect once both controls exist');
 assert.match(motion, /card\.addEventListener\('toggle', syncStatusTimer\)/);
 assert.match(motion, /clearInterval\(statusTimer\)/,
   'motion settings status updates should stop while the disclosure card is closed');
