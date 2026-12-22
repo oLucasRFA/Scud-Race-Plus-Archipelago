@@ -16,8 +16,6 @@ permissions:
 jobs:
   test:
     name: Checks, tests and APWorld package
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -33,9 +31,6 @@ jobs:
         with:
           path: client/game
           key: scudrace-game-${{ hashFiles('client/game-source.json') }}
-      - name: Client - regenerate the Electron lockfile
-        working-directory: client
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Client - install locked dependencies
         working-directory: client
         run: npm ci --no-audit --no-fund
@@ -50,18 +45,6 @@ jobs:
       - name: Names must be identical in Python and JavaScript
         run: python tools/check_names.py
 
-      - name: Persist the regenerated Electron lockfile
-        if: github.event_name != 'pull_request' && github.ref_type == 'branch'
-        run: |
-          if git diff --quiet -- client/package-lock.json; then
-            echo "package-lock.json is already current"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add client/package-lock.json
-          git commit -m "chore: refresh Electron 45 lockfile"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Release versions must match
         run: python tools/check_versions.py
 
