@@ -204,7 +204,7 @@ jobs:
         with:
           name: Scud Race Plus × Archipelago ${{ github.ref_name }}
           body: |
-            Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later. CI tests the APWorld against Archipelago 0.6.4 and the current development branch.
+            Download the portable Windows client or Android APK and install scudrace.apworld in Archipelago 0.6.4 or later. CI tests the APWorld against Archipelago 0.6.4 and the current development branch. The Android APK is debug-signed for direct installation, not Google Play distribution.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
             Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics. To shuffle GT paint scheme items, generate a new seed with `paint_unlocks: true`.
