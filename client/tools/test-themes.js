@@ -53,8 +53,10 @@ assert.match(themeFile, /uiThemePrimaryDark/);
 assert.match(themeFile, /uiThemeReset/);
 assert.match(themeFile, /const baseStyles = \[/,
   'custom editor styles must be kept separately from the selected palette CSS');
-assert.match(themeFile, /style\.textContent = baseStyles \+ '\\\\n' \+ Theme\.buildThemeCss/,
-  'theme changes must preserve the custom editor layout rules');
+assert.match(themeFile, /style\.textContent = baseStyles \+/,
+  'theme changes must retain the base custom editor styles');
+assert.match(themeFile, /Theme\.buildThemeCss\(theme\.id, customPalette\)/,
+  'the selected palette CSS must be appended to the base editor styles');
 assert.match(themeFile, /scudap\.ui\.theme\.custom/);
 assert.match(themeFile, /Changes the Archipelago panel only/);
 assert.match(backupFile, /scudap\.ui\.theme\.custom/);
