@@ -1,5 +1,7 @@
 'use strict';
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const Paint = require('../src/overlay/paint-utils');
 const garage = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'garage.js'), 'utf8');
 assert.match(garage, /GT paint studio · Experimental/, 'the car paint studio should remain in Experimental');
@@ -50,8 +52,6 @@ assert(patched.includes('paint_brightness'));
 assert(patched.includes('mix(c.rgb, painted, paint_mask)'));
 assert.equal(patched.split('var c = t * col;').length, 2);
 assert.throws(() => Paint.patchPaintShader('var c = t * col; var c = t * col;'), /exactly one/);
-const fs = require('fs');
-const path = require('path');
 const pinnedShader = path.join(__dirname, '..', 'game', 'shaders', 'r3d.wgsl');
 if (fs.existsSync(pinnedShader)) {
   const realSource = fs.readFileSync(pinnedShader, 'utf8');
