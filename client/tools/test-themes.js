@@ -51,6 +51,10 @@ assert.doesNotMatch(Theme.buildThemeCss('custom', custom), /display:none/);
 assert.match(themeFile, /<option value="custom">Custom<\/option>/);
 assert.match(themeFile, /uiThemePrimaryDark/);
 assert.match(themeFile, /uiThemeReset/);
+assert.match(themeFile, /const baseStyles = \[/,
+  'custom editor styles must be kept separately from the selected palette CSS');
+assert.match(themeFile, /style\.textContent = baseStyles \+ '\\\\n' \+ Theme\.buildThemeCss/,
+  'theme changes must preserve the custom editor layout rules');
 assert.match(themeFile, /scudap\.ui\.theme\.custom/);
 assert.match(themeFile, /Changes the Archipelago panel only/);
 assert.match(backupFile, /scudap\.ui\.theme\.custom/);
