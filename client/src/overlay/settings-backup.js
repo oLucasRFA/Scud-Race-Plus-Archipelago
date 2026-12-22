@@ -21,7 +21,7 @@
     'scudap.notify.races','scudap.notify.items','scudap.notify.goals',
     'scudap.notify.sound','scudap.notify.quiet',
     'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
-    'scudap.hud.widgets','scudap.hud.checkCount','scudap.hud.colors','scudap.panel.size','scudap.ui.theme',
+    'scudap.hud.widgets','scudap.hud.widgetGeometry','scudap.hud.checkCount','scudap.hud.colors','scudap.panel.size','scudap.ui.theme',
     'scudap.motion.v1','scudap.customPresets.v1',
     'scudap.paint.0','scudap.paint.1','scudap.paint.2','scudap.paint.3',
     'scudap.paint.0.primary','scudap.paint.1.primary','scudap.paint.2.primary','scudap.paint.3.primary',
@@ -70,9 +70,30 @@
       }
       if(key==='scudap.hud.widgets'){
         const widgets=JSON.parse(raw);
-        const valid=new Set(['course','car','transmission','position','lap','overtakes','goal','checks']);
-        if(!Array.isArray(widgets)||widgets.length>valid.size||widgets.some((id,index)=>!valid.has(id)||widgets.indexOf(id)!==index))
+        const valid=new Set(['live','checks','goal','overtakes','course','car','transmission','lap']);
+        const legacy=new Set([...valid,'position']);
+        if(!Array.isArray(widgets)||widgets.length>legacy.size||widgets.some((id,index)=>!legacy.has(id)||widgets.indexOf(id)!==index))
           throw new Error('Invalid HUD widget layout.');
+        const migrated=widgets.filter(id=>id!=='position');
+        if(widgets.length&&!migrated.includes('live'))migrated.unshift('live');
+        result[key]=JSON.stringify(migrated);
+        continue;
+      }
+      if(key==='scudap.hud.widgetGeometry'){
+        const saved=JSON.parse(raw);
+        if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error('Invalid HUD window geometry.');
+        const valid=new Set(['live','checks','goal','overtakes','course','car','transmission','lap']);
+        const geometry={};
+        for(const [id,rect] of Object.entries(saved)){
+          if(!valid.has(id))continue;
+          if(!rect||typeof rect!=='object'||Array.isArray(rect))throw new Error('Invalid HUD window geometry.');
+          const x=Number(rect.x),y=Number(rect.y),width=Number(rect.width),height=Number(rect.height);
+          if(![x,y,width,height].every(Number.isFinite)||Math.abs(x)>10000||Math.abs(y)>10000
+            ||width<100||width>1200||height<44||height>1000)throw new Error('Invalid HUD window geometry.');
+          geometry[id]={x,y,width,height};
+        }
+        result[key]=JSON.stringify(geometry);
+        continue;
       }
       if(key==='scudap.hud.checkCount'&&(!Number.isInteger(Number(raw))||Number(raw)<1||Number(raw)>5))
         throw new Error('Invalid HUD check count.');
@@ -109,11 +130,7 @@
       const input=root.querySelector('#notify'+name);
       if(input)input.checked=localStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
     }
-    for(const id of ['hudEnabled','hudSound','hudQuiet','hudPosition','hudSize','hudOpacity',
-      'hudColorScheme','hudPrimaryColor','hudAccentColor','hudCheckCount','hudEditLayout']){
-      const input=root.querySelector('#'+id);
-      if(input){input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
-    }
+    AP.refreshHudSettings?.();
   }
   $('Export').addEventListener('click',()=>{
     try{download(capture());status('Settings backup exported.');}
