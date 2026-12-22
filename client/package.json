@@ -15,7 +15,7 @@
     "test:client": "node tools/test-client.js",
     "test:game": "node tools/test-game.js && node tools/test-race-map.js",
     "test:patch": "node tools/test-engine-patch.js && node tools/test-desktop.js",
-    "check": "node --check src/main.js && node --check src/dsu.js && node --check src/menu-patch.js && node --check src/preload.js && node --check src/overlay/motion.js && node --check src/overlay/paint-utils.js && node --check src/overlay/garage.js && node --check src/overlay/yaml.js && node --check src/engine-patch.js && node --check src/overlay/ap-inject.js && node --check src/overlay/ap-mem.js && node --check src/overlay/ap-finder.js && node --check src/overlay/ap-client.js && node --check src/overlay/ap-game.js && node --check src/overlay/ap-ui.js && node --check src/overlay/stats-renderer.js && node --check src/overlay/stats-tools.js && node --check src/overlay/hud.js && node --check src/overlay/preset-manager.js && node --check src/overlay/settings-backup.js && node --check src/overlay/engagement.js && node --check src/overlay/themes.js",
+    "check": "node --check src/main.js && node --check src/dsu.js && node --check src/menu-patch.js && node --check src/preload.js && node --check src/overlay/motion.js && node --check src/overlay/paint-utils.js && node --check src/overlay/garage.js && node --check src/overlay/yaml.js && node --check src/engine-patch.js && node --check src/overlay/ap-inject.js && node --check src/overlay/ap-mem.js && node --check src/overlay/ap-finder.js && node --check src/overlay/ap-client.js && node --check src/overlay/ap-game.js && node --check src/overlay/ap-ui.js && node --check src/overlay/stats-renderer.js && node --check src/overlay/stats-tools.js && node --check src/overlay/hud.js && node --check src/overlay/preset-manager.js && node --check src/overlay/settings-backup.js && node --check src/overlay/engagement.js && node --check src/overlay/themes.js && node --check scripts/build-android.js && node --check tools/test-android-bundle.js",
     "dist": "electron-builder --win portable",
     "dist:dir": "electron-builder --dir",
     "test:yaml": "node tools/test-yaml.js",
@@ -23,7 +23,10 @@
     "test:hud": "node tools/test-hud.js",
     "test:paint": "node tools/test-paint.js",
     "postinstall": "install-electron --no",
-    "test:electron": "node tools/test-electron.js"
+    "test:electron": "node tools/test-electron.js",
+    "build:android": "node scripts/build-android.js",
+    "test:android": "node tools/test-android-bundle.js",
+    "dist:android": "npm run build:android && cd android && gradle --no-daemon assembleDebug"
   },
   "devDependencies": {
     "electron": "45.8.2",
