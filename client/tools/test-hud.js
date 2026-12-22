@@ -19,6 +19,7 @@ assert.doesNotMatch(hud, /setInterval\(render, 250\)/, 'HUD should not redraw fo
 assert.match(hud, /hudTransparent/, 'HUD settings should expose transparent backgrounds');
 assert.match(hud, /scudap\.hud\.transparent/, 'transparent preference should persist locally');
 assert.match(hud, /data-transparent="true"/, 'transparent mode should remove HUD fills');
+assert.match(hud, /\.hud-check-meter\{display:none\}/, 'transparent mode should leave milestone text without progress-bar decoration');
 assert.match(hud, /is-manipulating/, 'dragging and resizing should show a temporary footprint');
 assert.match(hud, /rgba\(55,63,74,\.78\)/, 'the manipulation footprint should be dark and translucent');
 assert.match(hud, /setPointerCapture/, 'HUD windows should support pointer dragging');
