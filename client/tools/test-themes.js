@@ -33,6 +33,13 @@ assert.deepEqual(custom, {
 }, 'custom colors are normalized from exactly four validated HEX fields');
 assert.equal(Theme.contrastText('#ffffff'), '#15191f');
 assert.equal(Theme.contrastText('#000000'), '#ffffff');
+for (const [id, palette] of Object.entries(Theme.THEMES)) {
+  const textColor = Theme.resolveTheme(id).text;
+  assert(Theme.contrastRatio(textColor, palette.primary) >= 4,
+    id + ' button text must remain legible against the main color');
+  assert(Theme.contrastRatio(textColor, palette.primaryDark) >= 4,
+    id + ' button text must remain legible against the darker gradient color');
+}
 assert.equal(Theme.resolveTheme('crazy-taxi').text, '#15191f',
   'bright yellow themes use dark button text');
 assert.equal(Theme.resolveTheme('sega-rally').text, '#ffffff',
