@@ -39,7 +39,10 @@ assert.match(hud, /const widgetOrder = \['live', 'checks', 'goal', 'overtakes'\]
 assert.match(hud, /getElementById\('menuDialog'\)/, 'HUD collision detection should include the main game menu and its nested screens');
 assert.match(hud, /const apPanel = root\.querySelector\('\.panel'\)/, 'HUD collision detection should include the Archipelago panel');
 assert.match(hud, /function rectsOverlap\(a, b\)/, 'HUD visibility should be decided using actual rectangle intersections');
-assert.match(hud, /node\.hidden = blockers\.some\(blocker => rectsOverlap\(rect, blocker\)\)/, 'only HUD windows intersecting an open UI should be hidden');
+assert.match(hud, /const shouldHide = !active \|\| blockers\.some\(blocker => rectsOverlap\(widgetRect\(node\), blocker\)\)/,
+  'only HUD windows intersecting an open UI should be hidden using their stable footprint');
+assert.match(hud, /if \(node\.hidden !== shouldHide\) node\.hidden = shouldHide/,
+  'HUD visibility updates should avoid redundant hidden-attribute writes');
 assert.match(hud, /menuObserver\.observe\(document\.documentElement/, 'HUD collision state should follow main-menu visibility changes');
 assert.doesNotMatch(hud, /hudLayer\.hidden = !enabled\.checked/, 'opening a menu must not hide the entire HUD layer');
 assert.doesNotMatch(hud, /title: '(Course|Car|Transmission|Lap)'/, 'obsolete race selection widgets should be removed');
