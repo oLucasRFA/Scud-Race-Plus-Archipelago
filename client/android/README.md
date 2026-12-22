@@ -37,7 +37,13 @@ They are not production release signatures for Google Play.
 - The app adds the COOP/COEP and Document-Isolation-Policy headers required by the game and its workers. Cleartext networking is enabled so the existing Archipelago client can connect to user-selected local/LAN ws:// servers; public endpoints without an explicit scheme still use secure WebSockets.
 - The Android document picker imports the player's own ROM ZIP.
 - The original touch layout and DeviceOrientationEvent tilt steering are
-  included from the pinned game source.
+  included from the pinned game source. Its top toolbar includes an **AP**
+  shortcut beside the game, sound and fullscreen controls. It opens and closes
+  the Archipelago panel without automatically opening the Android keyboard;
+  F9 remains available when a hardware keyboard is connected.
+- The pinned mobile layout's fullscreen button and touch activation are kept
+  in the APK; the game displays it when the WebView reports Fullscreen API
+  support.
 - Custom RAM maps fall back to origin-local storage when the desktop
   /ap-user writable route is unavailable.
 
