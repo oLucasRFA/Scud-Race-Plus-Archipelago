@@ -1,0 +1,45 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const hudPath = path.join(__dirname, '..', 'src', 'overlay', 'hud.js');
+const backupPath = path.join(__dirname, '..', 'src', 'overlay', 'settings-backup.js');
+const guidePath = path.join(__dirname, '..', '..', 'docs', 'playing.md');
+const hud = fs.readFileSync(hudPath, 'utf8');
+const backup = fs.readFileSync(backupPath, 'utf8');
+const guide = fs.readFileSync(guidePath, 'utf8');
+
+assert.match(hud, /const defaultWidgets = \['live', 'checks', 'goal', 'overtakes'\]/,
+  'the four requested windows should be enabled by default');
+assert.match(hud, /resize:both/, 'HUD windows should be independently resizable');
+assert.match(hud, /setPointerCapture/, 'HUD windows should support pointer dragging');
+assert.match(hud, /hud-live-dot/, 'the LIVE indicator should include a dot');
+assert.match(hud, /hud-live-text/, 'the LIVE label should have its outlined text treatment');
+assert.match(hud, /race && race\.valid && client\.isConnected/,
+  'LIVE must only appear for a valid race connected to Archipelago');
+assert.match(hud, /Number\(race\.overtakes\)/,
+  'the overtakes window must show the current race counter');
+assert.match(hud, /text\.textContent = id === 'goal' \? '🏆' : '↗'/,
+  'goal and overtakes windows should use the trophy and Stats arrow icons');
+assert.match(hud, /hudWidgetOptions/, 'the settings should expose per-window visibility checkboxes');
+assert.match(hud, /Closest checks to show \(1–5\)/,
+  'the checks widget should expose the 1 to 5 count control');
+assert.match(hud, /scudap\.hud\.widgetGeometry/,
+  'window positions and dimensions should be persisted');
+assert.doesNotMatch(hud, /position:\s*\{\s*title:\s*'Position'/,
+  'race position must not be a HUD widget');
+assert.doesNotMatch(hud, /live\.currentPosition/,
+  'the HUD should not calculate or display race position');
+
+assert.match(backup, /scudap\.hud\.widgetGeometry/,
+  'settings backups should include independent window geometry');
+assert.match(backup, /widgets\.filter\(id=>id!=='position'\)/,
+  'legacy position widgets should be removed when importing old backups');
+assert.match(guide, /Every HUD window can be moved independently/,
+  'the player guide should explain independent window movement and resizing');
+assert.match(guide, /LIVE\*\* indicator appears only while a valid race is active/,
+  'the player guide should explain when LIVE is displayed');
+
+console.log('ok: configurable floating race HUD');
