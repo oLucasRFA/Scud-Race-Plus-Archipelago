@@ -37,7 +37,7 @@
   const key = 'scudap.ui.theme';
   const customKey = 'scudap.ui.theme.custom';
   const style = document.createElement('style');
-  style.textContent = [
+  const baseStyles = [
     '.theme-custom{margin-top:10px;padding-top:9px;border-top:1px solid #3b4552}',
     '.theme-custom h5{margin:0 0 7px;color:#dce5ef;font-size:10px;letter-spacing:.12em;text-transform:uppercase}',
     '.theme-color-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin-bottom:9px}',
@@ -45,6 +45,7 @@
     '.theme-color-grid input[type=color]{width:100%;height:32px;padding:2px;cursor:pointer}',
     '.theme-custom .muted{display:block;margin-top:7px;line-height:1.45}',
   ].join('\n');
+  style.textContent = baseStyles;
   root.appendChild(style);
 
   function readCustomPalette() {
@@ -67,10 +68,7 @@
     panel.style.setProperty('--race-blue', theme.primary);
     panel.style.setProperty('--race-orange', theme.accent);
     panel.style.setProperty('--race-theme-text', theme.text);
-    style.textContent = [
-      '.panel[data-scudap-theme="' + theme.id + '"] nav button.active{color:var(--race-theme-text)}',
-      Theme.buildThemeCss(theme.id, customPalette),
-    ].join('\n');
+    style.textContent = baseStyles + '\n' + Theme.buildThemeCss(theme.id, customPalette);
     select.value = theme.id;
     customBox.hidden = theme.id !== 'custom';
     if (persist) localStorage.setItem(key, theme.id);
