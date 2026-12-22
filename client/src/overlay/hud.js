@@ -82,6 +82,10 @@
     '#scudapHudLayer{--hud-primary:#3478e5;--hud-accent:#f28b32;position:fixed;inset:0;z-index:2147483640;pointer-events:none;font:12px Arial,sans-serif;color:#e9edf2}',
     '#scudapHudLayer[hidden]{display:none!important}',
     '#scudapHudLayer .scud-hud-window{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;min-width:104px;min-height:44px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow:auto;resize:both;padding:7px 9px;color:#e9edf2;background:linear-gradient(145deg,rgba(22,29,40,.96),rgba(7,11,18,.96));border:1px solid #67788f;border-top:2px solid var(--hud-primary);border-left:2px solid var(--hud-accent);border-radius:6px;box-shadow:0 8px 25px #0008;pointer-events:auto;opacity:.92;container-type:inline-size;isolation:isolate}',
+    '#scudapHudLayer[data-transparent="true"] .scud-hud-window{background:transparent;border-color:transparent;box-shadow:none}',
+    '#scudapHudLayer[data-transparent="true"] .hud-check{background:transparent;border-color:transparent}',
+    '#scudapHudLayer[data-transparent="true"] .hud-check-meter{background:transparent}',
+    '#scudapHudLayer .scud-hud-window.is-manipulating{background:rgba(55,63,74,.78)!important;border:1px solid rgba(190,202,218,.72)!important;box-shadow:0 8px 25px rgba(0,0,0,.42)!important;opacity:1!important;outline:1px solid rgba(210,220,235,.28)}',
     '#scudapHudLayer .scud-hud-window[hidden]{display:none!important}',
     '#scudapHudLayer .hud-window-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:19px;margin-bottom:5px;color:#b9c6d7;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:grab;touch-action:none;user-select:none}',
     '#scudapHudLayer .hud-window-head:active{cursor:grabbing}',
@@ -133,6 +137,7 @@
     '<label class="toggle-row"><input id="hudEnabled" type="checkbox"> Show race HUD</label>' +
     '<label class="toggle-row"><input id="hudSound" type="checkbox"> Play sounds for important events</label>' +
     '<label class="toggle-row"><input id="hudQuiet" type="checkbox"> Hide low-priority notifications</label>' +
+    '<label class="toggle-row"><input id="hudTransparent" type="checkbox"> Transparent HUD backgrounds</label>' +
     '<label>HUD opacity<input id="hudOpacity" type="range" min="35" max="100" step="5" value="92"></label>' +
     '<label>HUD colors<select id="hudColorScheme"><option value="scud">Scud Race</option><option value="custom">Custom</option></select></label>' +
     '<div class="hud-color-fields" id="hudColorFields"><label>Primary color<input id="hudPrimaryColor" type="color" value="#3478e5"></label>' +
@@ -147,6 +152,7 @@
   const enabled = $('hudEnabled');
   const sound = $('hudSound');
   const quiet = $('hudQuiet');
+  const transparent = $('hudTransparent');
   const opacity = $('hudOpacity');
   const colorScheme = $('hudColorScheme');
   const primaryColor = $('hudPrimaryColor');
@@ -170,6 +176,7 @@
   enabled.checked = LS.getItem('scudap.hud.enabled') === 'on';
   sound.checked = LS.getItem('scudap.notify.sound') === 'on';
   quiet.checked = LS.getItem('scudap.notify.quiet') === 'on';
+  transparent.checked = LS.getItem('scudap.hud.transparent') === 'on';
   opacity.value = String(clamp(Number(LS.getItem('scudap.hud.opacity')) || 92, 35, 100));
   checkCount.value = String(clamp(Number(LS.getItem('scudap.hud.checkCount')) || 3, 1, 5));
   colorScheme.value = colors.mode;
@@ -205,6 +212,11 @@
     hudLayer.style.setProperty('--hud-accent', colors.mode === 'custom' ? colors.accent : '#f28b32');
     colorFields.hidden = colors.mode !== 'custom';
     if (save) LS.setItem('scudap.hud.colors', JSON.stringify(colors));
+  }
+
+  function applyTransparency(save) {
+    hudLayer.dataset.transparent = transparent.checked ? 'true' : 'false';
+    if (save) LS.setItem('scudap.hud.transparent', transparent.checked ? 'on' : 'off');
   }
 
   function applyOpacity(save) {
@@ -320,6 +332,7 @@
     let drag = null;
     head.addEventListener('pointerdown', event => {
       if (event.button !== 0 || event.target.closest('button')) return;
+      node.classList.add('is-manipulating');
       const rect = node.getBoundingClientRect();
       drag = { pointerId: event.pointerId, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
       node.style.zIndex = String(++zIndex);
@@ -342,10 +355,19 @@
     const stopDrag = event => {
       if (!drag || drag.pointerId !== event.pointerId) return;
       drag = null;
+      node.classList.remove('is-manipulating');
       saveGeometry();
     };
     head.addEventListener('pointerup', stopDrag);
     head.addEventListener('pointercancel', stopDrag);
+    node.addEventListener('pointerdown', event => {
+      const rect = node.getBoundingClientRect();
+      if (event.clientX >= rect.right - 24 && event.clientY >= rect.bottom - 24) {
+        node.classList.add('is-manipulating');
+      }
+    }, true);
+    node.addEventListener('pointerup', () => node.classList.remove('is-manipulating'));
+    node.addEventListener('pointercancel', () => node.classList.remove('is-manipulating'));
 
     if (typeof ResizeObserver === 'function') {
       const observer = new ResizeObserver(entries => {
@@ -409,6 +431,7 @@
   });
   sound.addEventListener('change', () => LS.setItem('scudap.notify.sound', sound.checked ? 'on' : 'off'));
   quiet.addEventListener('change', () => LS.setItem('scudap.notify.quiet', quiet.checked ? 'on' : 'off'));
+  transparent.addEventListener('change', () => applyTransparency(true));
   opacity.addEventListener('input', () => applyOpacity(true));
   colorScheme.addEventListener('change', () => applyColors(true));
   primaryColor.addEventListener('input', () => applyColors(true));
@@ -423,6 +446,7 @@
     enabled.checked = LS.getItem('scudap.hud.enabled') === 'on';
     sound.checked = LS.getItem('scudap.notify.sound') === 'on';
     quiet.checked = LS.getItem('scudap.notify.quiet') === 'on';
+    transparent.checked = LS.getItem('scudap.hud.transparent') === 'on';
     opacity.value = String(clamp(Number(LS.getItem('scudap.hud.opacity')) || 92, 35, 100));
     checkCount.value = String(clamp(Number(LS.getItem('scudap.hud.checkCount')) || 3, 1, 5));
     try {
@@ -442,6 +466,7 @@
     geometry = readGeometry();
     for (const [id, input] of widgetInputs) input.checked = widgetIds.includes(id);
     applyColors(false);
+    applyTransparency(false);
     applyOpacity(false);
     syncWidgets();
     hudLayer.hidden = !enabled.checked;
@@ -613,6 +638,7 @@
 
   $('hudEnabled').checked = enabled.checked;
   applyColors(false);
+  applyTransparency(false);
   applyOpacity(false);
   syncWidgets();
   hudLayer.hidden = !enabled.checked;

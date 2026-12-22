@@ -273,7 +273,10 @@ because the game already displays it.
 Every HUD window can be moved independently by dragging its title bar and
 resized from its lower-right corner. Each window remembers its own position
 and dimensions on this computer. The text and icons adapt to the available
-window size.
+window size. Enable **Transparent HUD backgrounds** to remove the window and
+milestone-card fills, leaving the text and icons over the game. While dragging
+or resizing a window, a dark translucent preview appears temporarily so its
+footprint remains visible; it disappears when the adjustment ends.
 
 The **LIVE** indicator appears only while a valid race is active and the
 Archipelago connection is recording it. It uses a red dot and red outlined

@@ -14,6 +14,11 @@ const guide = fs.readFileSync(guidePath, 'utf8');
 assert.match(hud, /const defaultWidgets = \['live', 'checks', 'goal', 'overtakes'\]/,
   'the four requested windows should be enabled by default');
 assert.match(hud, /resize:both/, 'HUD windows should be independently resizable');
+assert.match(hud, /hudTransparent/, 'HUD settings should expose transparent backgrounds');
+assert.match(hud, /scudap\.hud\.transparent/, 'transparent preference should persist locally');
+assert.match(hud, /data-transparent="true"/, 'transparent mode should remove HUD fills');
+assert.match(hud, /is-manipulating/, 'dragging and resizing should show a temporary footprint');
+assert.match(hud, /rgba\(55,63,74,\.78\)/, 'the manipulation footprint should be dark and translucent');
 assert.match(hud, /setPointerCapture/, 'HUD windows should support pointer dragging');
 assert.match(hud, /hud-live-dot/, 'the LIVE indicator should include a dot');
 assert.match(hud, /hud-live-text/, 'the LIVE label should have its outlined text treatment');
@@ -33,10 +38,13 @@ assert.doesNotMatch(hud, /position:\s*\{\s*title:\s*'Position'/,
 assert.doesNotMatch(hud, /live\.currentPosition/,
   'the HUD should not calculate or display race position');
 
+assert.match(backup, /scudap\.hud\.transparent/, 'settings backups should include HUD transparency');
 assert.match(backup, /scudap\.hud\.widgetGeometry/,
   'settings backups should include independent window geometry');
 assert.match(backup, /widgets\.filter\(id=>id!=='position'\)/,
   'legacy position widgets should be removed when importing old backups');
+assert.match(guide, /Transparent HUD backgrounds/, 'the player guide should explain transparent HUD backgrounds');
+assert.match(guide, /dark translucent preview appears temporarily/, 'the player guide should explain the adjustment preview');
 assert.match(guide, /Every HUD window can be moved independently/,
   'the player guide should explain independent window movement and resizing');
 assert.match(guide, /LIVE\*\* indicator appears only while a valid race is active/,
