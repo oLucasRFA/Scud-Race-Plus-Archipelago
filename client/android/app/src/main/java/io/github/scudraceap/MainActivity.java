@@ -1,6 +1,7 @@
 package io.github.scudraceap;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -18,8 +19,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.core.view.WindowCompat;
+import androidx.webkit.Profile;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -53,6 +58,11 @@ public final class MainActivity extends Activity {
             .build();
 
         webView = new WebView(this);
+        if (!enableCrossOriginIsolation()) {
+            webView.destroy();
+            webView = null;
+            return;
+        }
         webView.setBackgroundColor(Color.BLACK);
         webView.setKeepScreenOn(true);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -150,12 +160,46 @@ public final class MainActivity extends Activity {
         webView.loadUrl(START_URL);
     }
 
+    private boolean enableCrossOriginIsolation() {
+        boolean supported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+            && WebViewFeature.isFeatureSupported(WebViewFeature.CROSS_ORIGIN_ISOLATED_ALLOWLIST);
+        if (!supported) {
+            showWebViewUpdateMessage();
+            return false;
+        }
+        try {
+            Profile profile = WebViewCompat.getProfile(webView);
+            profile.setCrossOriginIsolatedAllowlist(
+                Collections.singleton("https://" + ASSET_HOST)
+            );
+            return true;
+        } catch (UnsupportedOperationException | IllegalArgumentException error) {
+            Log.e(TAG, "Could not enable SharedArrayBuffer for the trusted app origin", error);
+            showWebViewUpdateMessage();
+            return false;
+        }
+    }
+
+    private void showWebViewUpdateMessage() {
+        new AlertDialog.Builder(this)
+            .setTitle("Atualize o Android System WebView")
+            .setMessage("Esta versão do Android System WebView não oferece o isolamento necessário para SharedArrayBuffer e os threads WebAssembly usados pelo jogo. Atualize o Android System WebView pela Play Store e abra o aplicativo novamente.")
+            .setPositiveButton("Atualizar", (dialog, which) ->
+                openExternal(Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")))
+            .setNegativeButton("Fechar", (dialog, which) -> finish())
+            .setCancelable(false)
+            .show();
+    }
+
     private WebResourceResponse withCrossOriginIsolation(WebResourceResponse response) {
         Map<String, String> headers = new HashMap<>();
         if (response.getResponseHeaders() != null) headers.putAll(response.getResponseHeaders());
         headers.put("Cross-Origin-Opener-Policy", "same-origin");
         headers.put("Cross-Origin-Embedder-Policy", "require-corp");
         headers.put("Cross-Origin-Resource-Policy", "same-origin");
+        if ("text/html".equalsIgnoreCase(response.getMimeType())) {
+            headers.put("Document-Isolation-Policy", "isolate-and-require-corp");
+        }
         headers.put("Cache-Control", "no-cache");
         headers.put("X-Content-Type-Options", "nosniff");
         return new WebResourceResponse(
