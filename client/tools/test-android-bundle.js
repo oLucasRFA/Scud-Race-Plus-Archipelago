@@ -27,6 +27,20 @@ assert.doesNotMatch(html, /<script[^>]+coi-register\.js/);
 assert.match(html, /id="androidSavedRom"/);
 assert.match(html, /role="status">Choose your ROM to start\./);
 
+// The mobile toolbar must expose the Archipelago panel without relying on F9.
+const touchUi = read('ap/ap-ui.js');
+assert.match(touchUi, /id = 'scudap-touch-toggle'/);
+assert.match(touchUi, /#touchControls \.touch-top \.touch-actions/);
+assert.match(touchUi, /ui\.toggle\(undefined, \{ focus: false \}\)/);
+assert.match(touchUi, /aria-expanded/);
+assert.match(touchUi, /options\.focus !== false/);
+const touchUiCss = read('ap/menu.css');
+assert.match(touchUiCss, /\.touch-controls \.scudap-touch-toggle/);
+assert.match(touchUiCss, /\.scudap-touch-toggle\.is-open/);
+
+// Keep the fullscreen action from the pinned mobile-touch-layout source.
+assert.match(html, /id="touchFullscreenBtn"/);
+
 const main = read('main.js');
 assert.match(main, /async function importZip\(file\) \{\s*try \{ await ensureEngine\(\)/);
 assert.match(main, /if \(restarting\) void restoreAndroidRom\(\)/);
