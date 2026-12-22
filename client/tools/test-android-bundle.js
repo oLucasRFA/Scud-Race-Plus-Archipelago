@@ -29,6 +29,9 @@ assert.match(html, /role="status">Choose your ROM to start\./);
 
 // The mobile toolbar must expose the Archipelago panel without relying on F9.
 const touchUi = read('ap/ap-ui.js');
+assert.match(touchUi, /if \(activeTab === 'conn'\) renderConn\(\);[\s\S]*?else if \(activeTab === 'items'\) renderItems\(\);[\s\S]*?else if \(activeTab === 'stats'\) renderStats\(\);/, 'menu refresh should render only the active tab');
+assert.doesNotMatch(touchUi, /setTimeout\(\(\) => \{\s*if \(!\$\('checkUpdatesBtn'\)\.disabled\) \$\('checkUpdatesBtn'\)\.click\(\);\s*\}, 5000\)/, 'opening the game should not automatically fetch release metadata');
+assert.match(touchUi, /}, 1000\);\s*\n\s*client\.on\('status'/, 'connection status polling should be limited to one update per second');
 assert.match(touchUi, /id = 'scudap-touch-toggle'/);
 assert.match(touchUi, /#touchControls \.touch-top \.touch-actions/);
 assert.match(touchUi, /ui\.toggle\(undefined, \{ focus: false \}\)/);

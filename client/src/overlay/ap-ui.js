@@ -553,9 +553,9 @@
     },
     refresh() {
       renderHeader();
-      renderConn();
-      renderItems();
-      renderStats();
+      if (activeTab === 'conn') renderConn();
+      else if (activeTab === 'items') renderItems();
+      else if (activeTab === 'stats') renderStats();
     },
   };
   ScudAP.ui = ui;
@@ -696,7 +696,7 @@
   }
   setInterval(() => {
     if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
-  }, 500);
+  }, 1000);
 
   client.on('status', () => { renderHeader(); renderConn(); });
   client.on('connected', () => { ui.refresh(); ui.toast('Connected to Archipelago', 'success'); });
@@ -755,11 +755,8 @@
       status.textContent = 'Update check failed: ' + error.message;
     } finally { button.disabled = false; }
   });
-  // Silently check the latest published release once after the overlay is mounted.
-  // The user can repeat the check at any time from the Stats tab.
-  setTimeout(() => {
-    if (!$('checkUpdatesBtn').disabled) $('checkUpdatesBtn').click();
-  }, 5000);
+  // Release checks are user-initiated so opening the game does not trigger an
+  // unsolicited network request or compete with the first menu render.
   client.on('refused', (errs) => { ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
   client.on('print', ({ text, data, parts, type }) => {
     ui.log(text, { data, parts, type });

@@ -14,6 +14,8 @@ const guide = fs.readFileSync(guidePath, 'utf8');
 assert.match(hud, /const defaultWidgets = \['live', 'checks', 'goal', 'overtakes'\]/,
   'the four requested windows should be enabled by default');
 assert.match(hud, /resize:both/, 'HUD windows should be independently resizable');
+assert.match(hud, /setInterval\(render, 1000\)/, 'HUD fallback rendering should avoid excessive polling');
+assert.doesNotMatch(hud, /setInterval\(render, 250\)/, 'HUD should not redraw four times per second');
 assert.match(hud, /hudTransparent/, 'HUD settings should expose transparent backgrounds');
 assert.match(hud, /scudap\.hud\.transparent/, 'transparent preference should persist locally');
 assert.match(hud, /data-transparent="true"/, 'transparent mode should remove HUD fills');
