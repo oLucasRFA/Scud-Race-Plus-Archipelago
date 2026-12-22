@@ -22,7 +22,9 @@ assert.ok(fs.existsSync(path.join(www, 'ap', 'arcade-wheel.png')), 'Android bund
 const html = read('index.html');
 assert.match(html, /\/ap\/ap-inject\.js/);
 assert.match(html, /\/ap\/menu\.css/);
-assert.match(html, /\/ap\/garage\.js/);
+assert.doesNotMatch(html, /\/ap\/garage\.js/, 'the injector owns garage startup on Android too');
+assert.match(read('ap/ap-inject.js'), /'paint-utils\.js'.*'ap-game\.js'.*'garage\.js'/);
+assert.ok(fs.existsSync(path.join(www, 'ap', 'garage.js')));
 assert.match(html, /data-client-version="[^"]+"/);
 assert.doesNotMatch(html, /<script[^>]+coi-register\.js/);
 assert.match(html, /id="androidSavedRom"/);

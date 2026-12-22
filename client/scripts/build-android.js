@@ -93,7 +93,6 @@ function main() {
     `<script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script>`,
     '<link rel="stylesheet" href="/ap/menu.css">',
     '<style id="scudap-build-version-style">#buildVersion time{display:none!important}</style>',
-    '<script defer src="/ap/garage.js"></script>',
   ].join('\n');
   if (!/<head[^>]*>/i.test(html)) fail('Game index.html has no head element.');
   html = html.replace(/<head[^>]*>/i, head => head + '\n' + injected);
