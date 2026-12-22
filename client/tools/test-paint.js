@@ -2,6 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { createEnv } = require('./harness');
 const Paint = require('../src/overlay/paint-utils');
 const garage = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'garage.js'), 'utf8');
 const inject = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'ap-inject.js'), 'utf8');
@@ -30,6 +31,77 @@ assert.match(garage, /const emptyPaintColors = cars\.map\(/,
   'locked-paint fallback data is reused instead of allocated on every renderer call');
 assert.doesNotMatch(garage, /for \(const index of \[0,1,2,24,49\]\)/,
   'model fingerprinting must not allocate a sample-offset array for every triangle');
+
+// Run the same garage callback that WebGPU calls at car selection, including
+// the preview capture path. The scene is synthetic and needs no ROM or GPU.
+function testShowroom(instances, car, texture) {
+  const { g, load, store } = createEnv();
+  const elements = new Map();
+  function element() {
+    return {
+      value: '', style: {}, textContent: '',
+      appendChild() {}, prepend() {}, setAttribute() {}, setCustomValidity() {}, addEventListener() {},
+      querySelector(selector) {
+        if (!elements.has(selector)) elements.set(selector, element());
+        return elements.get(selector);
+      },
+    };
+  }
+  g.document = { getElementById: element, createElement: element };
+  g.ResizeObserver = class { observe() {} };
+  elements.set('#paintCar', { ...element(), value: '0' });
+  elements.set('#paintArea', { ...element(), value: 'primary' });
+  load('paint-utils.js');
+  load('garage.js');
+  const { panels } = g.ScudAP.garage;
+  const packet = new Uint32Array(44);
+  packet[1] = 1500; // minimum CPU vertex count for showroom capture
+  packet[32] = instances;
+  packet[33] = packet[1] * 80;
+  const heap = new Uint8Array(packet[33] + instances * 80);
+  const matrix = new Float32Array(heap.buffer, packet[33] + (instances === 9 ? 80 : 0), 20);
+  matrix.set([1,0,0, 0,1,0, 0,0,1, 0,-1.64,-6]);
+  const scene = new Uint32Array(heap.buffer, 0, packet[1] * 20);
+  const floats = new Float32Array(heap.buffer);
+  for (let i = 0; i < scene.length; i += 20) {
+    floats.set([i / 20000, -1, -6, 0, 1, 0], i);
+    scene[i+8] = 0xffffffff;
+    scene[i+9] = texture;
+    scene[i+10] = 0x700531;
+    scene[i+19] = 0x35;
+  }
+  scene[8] = 0x80ffffff; // translucent triangle
+  const writes = [];
+  const draw = () => panels(heap, packet, { cpu: {} }, {
+    writeBuffer(buffer, offset, data) { writes.push(data); },
+  });
+  packet[1]--;
+  draw();
+  assert.equal(elements.get('#paintCar').value, '0', 'ignore incomplete triangles');
+  packet[1]++;
+  draw();
+  assert.equal(elements.get('#paintCar').value, String(car), 'first captured model selects its studio entry');
+  assert.equal(writes.length, 0, 'factory paint leaves the uploaded scene alone');
+  elements.get('#paintHex').oninput({ target: { value: '#A1B2C3' } });
+  draw();
+  assert.equal(writes.length, 1, 'revisiting a captured angle still paints the game');
+  assert.equal(writes[0][19], 0x35, 'translucent panel is protected');
+  for (const i of [60, 80, 100]) {
+    assert.equal(writes[0][i+19], 0xA1B2C335, 'all three corners retain the micro-texture byte');
+    assert.equal(scene[i+19], 0x35, 'the game heap is unchanged');
+  }
+  g.ScudAP.client = { isConnected: true, slotData: { paint_unlocks: true } };
+  draw();
+  assert.equal(writes.length, 1, 'locked paint does not reach the GPU');
+  assert.equal(store.get('scudap.paint.' + car + '.primary'), '#A1B2C3');
+  g.ScudAP.client.isConnected = false;
+  elements.get('#paintReset').onclick();
+  draw();
+  assert.equal(writes.length, 1, 'reset restores the factory scene');
+}
+testShowroom(8, 1, 0x4880400);
+testShowroom(9, 2, 0x4800600);
+console.log('ok: showroom capture, repaint, paint locks and factory reset');
 
 assert.equal(Paint.encodeTarget(0x12345678, '#A1B2C3'), 0xA1B2C378);
 assert.equal(Paint.encodeTarget(0xFFFFFF05, '#010203'), 0x01020305);

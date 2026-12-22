@@ -14,7 +14,7 @@ override is chosen.
 
 ## Rendering approach
 
-The desktop client tags only the two most frequent eligible body materials.
+The desktop and Android clients tag up to two eligible body materials.
 Primary is the dominant material. Secondary is the most frequent separate
 chromatic body material, avoiding neutral trim as a secondary paint candidate.
 The target RGB is packed into the unused upper 24 bits of the Model 3 micro
@@ -26,5 +26,19 @@ Saturated, near-white and near-black texels remain untouched. Opaque
 untextured body panels use the selected paint directly. Luminous, alpha-tested
 and texture-alpha materials are excluded in both paths. This preserves the
 visual information for most decals, lights and trim that share a body mesh.
-It should still be verified in-game against the complete vehicle and all
-camera angles.
+
+## Checking car selection with a local ROM
+
+Run `npm run test:paint` from `client` to exercise the showroom with synthetic
+vertices. Then check the client with your own ROM ZIP. Keep the ROM out of
+the repository and CI artifacts.
+
+1. Start Single Player, insert a credit, start the game and choose a course.
+2. Highlight the Porsche, Ferrari, Viper and McLaren in turn. Let each model
+   rotate, then revisit one. Check that the countdown and controls still work.
+3. Confirm a car and transmission and wait for the race to start. Check for
+   graphics errors during the transition.
+4. Open **Settings → Experimental → GT paint studio**. Check the captured
+   models, change a color and try the secondary color where available.
+5. Restart with saved paint, repeat car selection and try **Factory paint**.
+   Check that resetting one car leaves the other cars' colors intact.
