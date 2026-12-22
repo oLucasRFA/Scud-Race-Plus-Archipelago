@@ -22,7 +22,7 @@ assert.match(hud, /data-transparent="true"/, 'transparent mode should remove HUD
 assert.doesNotMatch(hud, /\.hud-check-meter\{display:none\}/, 'transparent mode must preserve milestone progress bars');
 assert.match(hud, /\.hud-check-meter\{height:5px/, 'Next Checks progress bars remain visible with transparent windows');
 assert.match(hud, /const widgetOrder = \['live', 'checks', 'goal', 'overtakes'\]/, 'only the four useful HUD windows should be configurable');
-assert.match(hud, /getElementById\('menuDialog'\)/, 'HUD collision detection should include the game's main menu and its nested screens');
+assert.match(hud, /getElementById\('menuDialog'\)/, 'HUD collision detection should include the main game menu and its nested screens');
 assert.match(hud, /const apPanel = root\.querySelector\('\.panel'\)/, 'HUD collision detection should include the Archipelago panel');
 assert.match(hud, /function rectsOverlap\(a, b\)/, 'HUD visibility should be decided using actual rectangle intersections');
 assert.match(hud, /node\.hidden = blockers\.some\(blocker => rectsOverlap\(rect, blocker\)\)/, 'only HUD windows intersecting an open UI should be hidden');
