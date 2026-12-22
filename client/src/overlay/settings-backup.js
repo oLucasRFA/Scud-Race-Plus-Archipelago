@@ -24,6 +24,8 @@
     'scudap.hud.widgets','scudap.hud.checkCount','scudap.hud.colors','scudap.panel.size','scudap.ui.theme',
     'scudap.motion.v1','scudap.customPresets.v1',
     'scudap.paint.0','scudap.paint.1','scudap.paint.2','scudap.paint.3',
+    'scudap.paint.0.primary','scudap.paint.1.primary','scudap.paint.2.primary','scudap.paint.3.primary',
+    'scudap.paint.0.secondary','scudap.paint.1.secondary','scudap.paint.2.secondary','scudap.paint.3.secondary',
   ]);
   const $=id=>section.querySelector('#backup'+id);
   function status(message,isError=false){$('Status').textContent=message;$('Status').style.color=isError?'#ef8d8d':'';}

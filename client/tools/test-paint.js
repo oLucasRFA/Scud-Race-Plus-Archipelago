@@ -1,0 +1,38 @@
+'use strict';
+const assert = require('assert');
+const Paint = require('../src/overlay/paint-utils');
+
+assert.equal(Paint.encodeTarget(0x12345678, '#A1B2C3'), 0xA1B2C378);
+assert.equal(Paint.encodeTarget(0xFFFFFF05, '#010203'), 0x01020305);
+assert.throws(() => Paint.encodeTarget(0, '#12345'), /six-digit HEX/);
+
+const materials = Paint.classifyMaterials(new Map([
+  [0xFFFFFF, 1200],
+  [0x444444, 950],
+  [0x000080FF, 160],
+  [0x00000FBA, 95],
+]));
+assert.equal(materials.primary, 0xFFFFFF);
+assert.equal(materials.secondary, 0x000080FF,
+  'the most common distinct chromatic panel color is selected as secondary');
+
+assert.equal(Paint.paintMask([128, 128, 128]), 1,
+  'neutral mid-tone texture is paintable');
+assert.equal(Paint.paintMask([220, 35, 40]), 0,
+  'saturated decal colors are preserved');
+assert.equal(Paint.paintMask([255, 255, 255]), 0,
+  'bright white decals and lamp surfaces are preserved');
+assert.equal(Paint.paintMask([5, 5, 5]), 0,
+  'dark outlines and trim are preserved');
+assert.equal(Paint.paintMask([128, 128, 128], Paint.PROTECTED_FLAGS & 64), 0,
+  'luminous materials are never tinted');
+
+const shader = 'fn fs() {\n  var c = t * col;\n  return c;\n}';
+const patched = Paint.patchPaintShader(shader);
+assert(patched.includes('i.micro >> 8u'));
+assert(patched.includes('LUMINOUS | TEX_ALPHA | ALPHA_TEST'));
+assert(patched.includes('colored_detail'));
+assert(patched.includes('mix(c.rgb, painted, paint_mask)'));
+assert.equal(patched.split('var c = t * col;').length, 2);
+assert.throws(() => Paint.patchPaintShader('var c = t * col; var c = t * col;'), /exactly one/);
+console.log('all paint customization tests passed');

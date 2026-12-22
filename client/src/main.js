@@ -24,6 +24,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { patchEngineWorker, patchEngineHost } = require('./engine-patch');
+const { patchPaintShader } = require('./overlay/paint-utils');
 
 // ----------------------------------------------------------------------------
 // Configuration
@@ -129,12 +130,9 @@ function serveFile(req, res, filePath) {
     }
 
     if (filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
-      // Preserve the texture's shading and alpha on the selected body panels.
-      const shader = fs.readFileSync(filePath, 'utf8').replace('var c = t * col;', `
-        var c = t * col;
-        if ((flags & 0x80000000u) != 0u) {
-          c = vec4<f32>(col.rgb * max(t.r, max(t.g, t.b)), c.a);
-        }`);
+      // Recolor only tagged body paint texels. The shader preserves decal colors,
+      // bright lamps, dark trim, translucent textures and luminous materials.
+      const shader = patchPaintShader(fs.readFileSync(filePath, 'utf8'));
       return send(res, 200, shader, type);
     }
 

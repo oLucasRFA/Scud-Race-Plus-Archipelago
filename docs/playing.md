@@ -341,14 +341,25 @@ Experimental → GT paint studio** and choose that vehicle. If the preview
 asks for a car, highlight it in the current session first. Locked vehicles
 may need to be unlocked before you can load them.
 
-Drag the model to rotate it, or enable automatic rotation. Choose a color
-or enter six hexadecimal digits such as `#2366E8`. Changes are saved on this
-PC per GT model. **Factory paint** removes the override. The preview uses
+Drag the model to rotate it, or enable automatic rotation. Select
+**Primary body color** or **Secondary body color**, then choose a swatch or
+enter six hexadecimal digits. Both colors are saved independently on this PC
+for each GT model. **Factory paint** clears both overrides. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
-In-game paint changes the dominant primary body-color material while keeping
-secondary body colors, trim, glass and decals unchanged. Reflections and some
-other instances of the same model can still look different. Hidden vehicles,
-selection card images and other players' clients are unchanged.
+
+The shader paints the two detected opaque body materials independently. It
+keeps the original texture and applies color only to neutral mid-tone texels.
+Saturated texture details, very bright pixels, dark details, alpha-tested,
+translucent and luminous materials are excluded so sponsor decals, headlamps,
+glass and trim keep their original appearance. This is a texture mask, so
+unusual material layouts may need another game-side test. Reflections use the
+same two material roles. Hidden vehicles, selection card images and other
+players' clients are unchanged.
+
+Factory color references are approximations from Scud Race Plus gameplay
+captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper
+GTS-R white/blue and McLaren F1 GTR blue/orange. The original paint is restored
+when both overrides are cleared.
 
 By default the paint colors are local cosmetic settings. If the generated
 player YAML enables `paint_unlocks`, the Archipelago inventory controls the
