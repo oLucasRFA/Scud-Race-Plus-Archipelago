@@ -324,6 +324,23 @@ treatments. Official hints also display their hint status, making priority
 hints easier to recognize. Chat includes received items, race results,
 connection messages and the server-rendered announcement for Scud Coin hints.
 
+## Android race performance
+
+Open **Settings → Graphics → Race performance**. **Adaptive race resolution**
+is on by default in Enhanced mode. It limits how many pixels the GPU draws
+for the 3D scene from the starting sequence through the race. The image can
+look softer, especially on high-resolution screens. Menus, the car selection
+screen, touch controls and the 2D HUD keep their usual resolution.
+
+Turn it off to use your regular render scale throughout the race. The app
+remembers the setting on this device. Classic stays at 496 × 384. Explicit
+dynamic resolution, manual override and energy saving take priority over
+the automatic race setting.
+
+When comparing runs, use the **FPS** line for the number of frames drawn.
+The **Hz** line shows how fast the game simulation is running. For a fair
+comparison, keep the same car, course, camera and motion settings.
+
 ## Motion steering
 
 Open **Settings → Control → Steering & feedback → Motion steering**.

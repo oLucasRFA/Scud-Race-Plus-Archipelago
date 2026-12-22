@@ -27,6 +27,7 @@ function patch(file, source) {
     replace('if (motion) pad.steer = motion.read(pad.steer);', `if (window.ScudAP?.motion?.enabled) pad.steer = window.ScudAP.motion.read(pad.steer);
         else if (motion) pad.steer = motion.read(pad.steer);`);
   } else if (file === 'webgpu-renderer.js') {
+    replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
     // The pinned uniform reserves 40 floats but only declares 36 in WGSL.
     // Append two RGBA values per card directly after scene_coeff.
     const cardOffset = 36;

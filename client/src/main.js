@@ -24,7 +24,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { patchEngineWorker, patchEngineHost } = require('./engine-patch');
-const { patchPaintShader } = require('./overlay/paint-utils');
+const { patchRaceShader } = require('./race-shader');
 const { patchCardShader } = require('./card-paint');
 
 // ----------------------------------------------------------------------------
@@ -146,7 +146,7 @@ function serveFile(req, res, filePath) {
 
     if (filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
       // The garage tags only the reflective GT body panels during vertex upload.
-      const shader = patchPaintShader(fs.readFileSync(filePath, 'utf8'));
+      const shader = patchRaceShader(fs.readFileSync(filePath, 'utf8'));
       return send(res, 200, shader, type);
     }
 

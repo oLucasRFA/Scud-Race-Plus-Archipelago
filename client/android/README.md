@@ -26,6 +26,7 @@ They are not production release signatures for Google Play.
 
 ## Android runtime
 
+- In Enhanced mode, **Settings → Graphics → Adaptive race resolution** limits the 3D target during race phases 19–23. The initial budget is 1280 × 720 pixels including tilt padding, scaled to the display aspect ratio. The existing cadence controller can lower the scale in 5% steps under sustained load and raise it after recovery. The visible scene retains at least 384 lines unless the selected scale is already lower. The canvas and 2D layers keep their normal dimensions. Explicit dynamic resolution, manual override, energy saving and Classic mode take priority.
 - The cold launch no longer allocates the WebAssembly engine or compiles the WebGPU renderer until a ROM is selected. A saved ROM can be opened via **Use saved ROM**; intentional in-game restarts still restore it automatically.
 - The normal profile retains GPU tile rendering. The optional Android compatibility profile keeps WebGPU for 3D, but uses the existing CPU tile compositor and a 50% default 3D render scale (saved preferences take precedence). This is not a software-only rendering mode.
 - If the WebView renderer exits, the app detaches and destroys it, then shows a shareable diagnostic with the Android/WebView version and last startup stage. Retry or switch the graphics profile from that screen. No automatic crash loop.
