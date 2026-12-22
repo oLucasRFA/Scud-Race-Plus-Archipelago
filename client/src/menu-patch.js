@@ -6,6 +6,8 @@ function patch(file, source) {
     source = source.replace(needle, () => replacement);
   }
   if (file === 'main.js') {
+    replace("import { CLIENT_VERSION, RELEASE_DATE } from './version.js';", "import { CLIENT_VERSION } from './version.js';");
+    replace("// Footer version from version.js, the same one the rooms check (2026-11-18).\n{ const el = $('buildVersion'), time = document.createElement('time'), [y, m, d] = RELEASE_DATE.split('-'); time.dateTime = RELEASE_DATE; time.textContent = `${d}.${m}.${y.slice(2)}`; el?.replaceChildren(`v${CLIENT_VERSION} · `, time); }", "// Display the desktop application version, not the embedded web-port version/date.\n{ const el = $('buildVersion'); el?.replaceChildren(`v${CLIENT_VERSION}`); }");
     replace("getPad: navigationGamepad, isOpen:", `getPad: () => {
     // Let the bindings, axis meters and deadzone tests own every button.
     const editing = !$('settingsModal').hidden &&
@@ -23,4 +25,30 @@ function patch(file, source) {
   }
   return source;
 }
-module.exports = { patch };
+/** Validate a dotted desktop application version before embedding it in game source. */
+function validatedVersion(version) {
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+    throw new Error('Invalid ScudRaceAP application version.');
+  }
+  return version;
+}
+
+/** Align the embedded game's linked-room compatibility ID with this desktop release. */
+function patchVersion(source, clientVersion) {
+  const version = validatedVersion(clientVersion);
+  const declaration = /export const CLIENT_VERSION = '[^']+';/g;
+  const matches = source.match(declaration) || [];
+  if (matches.length !== 1 || !source.includes('export const BUILD_ID') || !source.includes('scudplus-web-')) {
+    throw new Error('Unsupported game version.js; cannot align the desktop build version.');
+  }
+  return source.replace(declaration, "export const CLIENT_VERSION = '" + version + "';");
+}
+
+/** Replace the stale upstream HTML placeholder before the main menu is first painted. */
+function patchBuildVersionHtml(source, clientVersion) {
+  const version = validatedVersion(clientVersion);
+  const footer = /(<small\b(?=[^>]*\bid=["']buildVersion["'])[^>]*>)[\s\S]*?(<\/small>)/i;
+  if (!footer.test(source)) throw new Error('Unsupported game index.html; build version footer was not found.');
+  return source.replace(footer, (_match, open, close) => open + 'v' + version + close);
+}
+module.exports = { patch, patchVersion, patchBuildVersionHtml };

@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { crc, subscribe, decode } = require('../src/dsu');
-const { patch } = require('../src/menu-patch');
+const { patch, patchVersion, patchBuildVersionHtml } = require('../src/menu-patch');
+const clientVersion = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).version;
 
 const request = subscribe(2);
 assert.equal(request.length, 28);
@@ -24,8 +25,30 @@ data[80]++;
 assert.equal(decode(data,2),undefined);
 console.log('ok: DSU subscription, motion axes, slot and CRC validation');
 
+const htmlFixture = '<small id="buildVersion" class="build-version">v0.9.8 · <time datetime="2026-11-18">18.11.26</time></small>';
+const currentFooter = patchBuildVersionHtml(htmlFixture, clientVersion);
+assert.equal(currentFooter, '<small id="buildVersion" class="build-version">v' + clientVersion + '</small>');
+assert.doesNotMatch(currentFooter, /0\.9\.8|18\.11\.26|2026-11-18/);
+assert.throws(() => patchBuildVersionHtml(htmlFixture, 'not-a-version'), /Invalid ScudRaceAP application version/);
+console.log('ok: main-menu footer uses the desktop release version and removes the stale web-port date');
+
 const game = path.resolve(__dirname, '../game');
 if (fs.existsSync(game)) {
+  const versionSource = fs.readFileSync(path.join(game, 'version.js'), 'utf8');
+  const desktopVersion = patchVersion(versionSource, clientVersion);
+  assert(desktopVersion.includes("export const CLIENT_VERSION = '" + clientVersion + "';"));
+  assert(desktopVersion.includes('export const BUILD_ID'));
+  assert(!desktopVersion.includes("CLIENT_VERSION = '0.11.3'"));
+  assert.throws(() => patchVersion(versionSource, 'bad'), /Invalid ScudRaceAP application version/);
+  const menuSource = fs.readFileSync(path.join(game, 'main.js'), 'utf8');
+  const patchedMenu = patch('main.js', menuSource);
+  assert(patchedMenu.includes("import { CLIENT_VERSION } from './version.js';"));
+  assert(patchedMenu.includes('el?.replaceChildren(`v${CLIENT_VERSION}`)'));
+  assert(!patchedMenu.includes('RELEASE_DATE.split'));
+  const indexSource = fs.readFileSync(path.join(game, 'index.html'), 'utf8');
+  const patchedIndex = patchBuildVersionHtml(indexSource, clientVersion);
+  assert(patchedIndex.includes('>v' + clientVersion + '</small>'));
+  assert(!patchedIndex.includes('v0.9.8 ·'));
   for (const file of ['main.js','input.js','webgpu-renderer.js']) {
     const source = fs.readFileSync(path.join(game,file),'utf8');
     assert.notEqual(patch(file,source), source);

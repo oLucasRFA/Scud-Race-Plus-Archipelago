@@ -112,6 +112,13 @@ function serveFile(req, res, filePath) {
     const ext = path.extname(filePath).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
 
+    // Use this desktop release number for the embedded game's version and room compatibility.
+    if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'version.js') {
+      const { patchVersion } = require('./menu-patch');
+      const src = patchVersion(fs.readFileSync(filePath, 'utf8'), app.getVersion());
+      return send(res, 200, src, type);
+    }
+
     if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'engine-host.js') {
       return send(res, 200, patchEngineHost(fs.readFileSync(filePath, 'utf8')), type);
     }
@@ -141,6 +148,8 @@ function serveFile(req, res, filePath) {
     // Game index.html: inject the Archipelago layer at the top of <head>.
     if (filePath.startsWith(GAME_DIR) && ext === '.html') {
       let html = fs.readFileSync(filePath, 'utf8');
+      // Replace the stale upstream placeholder before the menu is rendered.
+      html = require('./menu-patch').patchBuildVersionHtml(html, app.getVersion());
       const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><script defer src="/ap/motion.js"></script><script defer src="/ap/garage.js"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
