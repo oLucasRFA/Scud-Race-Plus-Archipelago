@@ -25,16 +25,12 @@ assert.match(garage, /const canUseCustomColor = \(\) => !randomizedPaints\(\) \|
 assert.match(garage, /Primary body color[\s\S]*?Secondary body color/, 'the studio should expose independent primary and secondary paint areas');
 assert.match(garage, /paintColors\[id\]\[channel\]/, 'each car should retain separate paint values per channel');
 assert.match(garage, /key\(id, channel\)/, 'primary and secondary paint should persist independently per vehicle');
-assert.match(garage, /secondaryBodyColors\[selected\(\)\] !== null/, 'secondary paint should be enabled only when a distinct body material is detected');
-assert.match(garage, /Paint\.encodeTarget\(data\[i \+ 22\], hex\)/, 'custom colors should be encoded into the game vertex material data');
-assert.match(garage, /const emptyPaintColors = cars\.map\(/,
-  'locked-paint fallback data is reused instead of allocated on every renderer call');
 assert.doesNotMatch(garage, /for \(const index of \[0,1,2,24,49\]\)/,
   'model fingerprinting must not allocate a sample-offset array for every triangle');
 
 // Run the same garage callback that WebGPU calls at car selection, including
 // the preview capture path. The scene is synthetic and needs no ROM or GPU.
-function testShowroom(instances, car, texture) {
+function testCar(instances, car, selection, race) {
   const { g, load, store } = createEnv();
   const elements = new Map();
   function element() {
@@ -49,7 +45,7 @@ function testShowroom(instances, car, texture) {
   }
   g.document = { getElementById: element, createElement: element };
   g.ResizeObserver = class { observe() {} };
-  elements.set('#paintCar', { ...element(), value: '0' });
+  elements.set('#paintCar', element());
   elements.set('#paintArea', { ...element(), value: 'primary' });
   load('paint-utils.js');
   load('garage.js');
@@ -58,97 +54,140 @@ function testShowroom(instances, car, texture) {
   packet[1] = 1500; // minimum CPU vertex count for showroom capture
   packet[32] = instances;
   packet[33] = packet[1] * 80;
-  const heap = new Uint8Array(packet[33] + instances * 80);
+  const ram = 0x40000;
+  g.ScudAP.engine.ram = ram;
+  const heap = new Uint8Array(ram + 0x104f48);
   const matrix = new Float32Array(heap.buffer, packet[33] + (instances === 9 ? 80 : 0), 20);
   matrix.set([1,0,0, 0,1,0, 0,0,1, 0,-1.64,-6]);
   const scene = new Uint32Array(heap.buffer, 0, packet[1] * 20);
   const floats = new Float32Array(heap.buffer);
-  for (let i = 0; i < scene.length; i += 20) {
-    floats.set([i / 20000, -1, -6, 0, 1, 0], i);
-    scene[i+8] = 0xffffffff;
-    scene[i+9] = texture;
-    scene[i+10] = 0x700531;
-    scene[i+19] = 0x35;
+  function triangle(index, texture, flags = 0x700531, rgba = 0xffffffff) {
+    for (let i = index * 60; i < (index + 1) * 60; i += 20) {
+      floats.set([i / 20000, -1, -6, 0, 1, 0], i);
+      scene[i+8] = rgba;
+      scene[i+9] = texture;
+      scene[i+10] = flags;
+      scene[i+19] = 0x35;
+    }
   }
-  scene[8] = 0x80ffffff; // translucent triangle
-  const writes = [];
-  const draw = () => panels(heap, packet, { cpu: {} }, {
-    writeBuffer(buffer, offset, data) { writes.push(data); },
-  });
+  function populate(primary, secondary) {
+    // Even the contrasting stripes have a white tint in the vertex stream.
+    triangle(0, primary);
+    triangle(1, secondary);
+    triangle(2, Math.min(primary, secondary) + 0x100); // glass
+    triangle(3, primary, 0x700531, 0x80ffffff);
+    triangle(4, secondary, 0x700531 | 2);   // alpha-test
+    triangle(5, primary, 0x700531 | 64);    // luminous
+    triangle(6, secondary, 0x700531 | 512); // texture alpha
+    triangle(7, primary, 0x700531 | 0x800000); // secret sheet
+    triangle(8, secondary, 0x700530); // not textured
+    triangle(9, primary, 0x700431);   // not specular
+    triangle(10, 0x304e0);           // unrelated texture
+  }
+  function checkUpload(data, primary, secondary) {
+    assert(data);
+    assert.equal(data.length, scene.length);
+    for (const [index, color] of [primary, secondary].entries()) {
+      for (const corner of [0, 20, 40]) {
+        const i = index * 60 + corner;
+        const flag = color === null ? 0 : index ? 0x40000000 : 0x80000000;
+        assert.equal((data[i+10] & 0xc0000000) >>> 0, flag);
+        const dark = [null, 1, 1, 0][car]; // factory blue uses a darker reflection map
+        assert.equal(!!(data[i+10] & 0x20000000), color !== null && dark === index);
+        assert.equal(data[i+10] & 0x1fffffff, scene[i+10]);
+        assert.equal(data[i+19], color === null ? 0x35 : color * 256 + 0x35);
+        assert.equal(scene[i+19], 0x35, 'never overwrite the shared engine heap');
+        assert.equal(scene[i+10], 0x700531);
+      }
+    }
+    assert(data.subarray(120).every((v, i) => v === scene[120 + i]), 'only the body maps are painted');
+  }
+  const draw = () => panels(heap, packet);
+  const choose = (channel, value) => {
+    elements.get('#paintArea').value = channel;
+    elements.get('#paintArea').onchange();
+    const hex = elements.get('#paintHex');
+    assert(!hex.disabled);
+    hex.oninput({target:{value}});
+  };
+  const reset = () => elements.get('#paintReset').onclick();
+  populate(...selection);
   packet[1]--;
-  draw();
-  assert.equal(elements.get('#paintCar').value, '0', 'ignore incomplete triangles');
+  assert.equal(draw(), undefined, 'ignore incomplete triangles');
+  assert.equal(elements.get('#paintCar').value, '');
   packet[1]++;
-  draw();
+  assert.equal(draw(), undefined, 'use the original buffer for factory paint');
   assert.equal(elements.get('#paintCar').value, String(car), 'first captured model selects its studio entry');
-  assert.equal(writes.length, 0, 'factory paint leaves the uploaded scene alone');
-  elements.get('#paintHex').oninput({ target: { value: '#A1B2C3' } });
-  draw();
-  assert.equal(writes.length, 1, 'revisiting a captured angle still paints the game');
-  assert.equal(writes[0][19], 0x35, 'translucent panel is protected');
-  for (const i of [60, 80, 100]) {
-    assert.equal(writes[0][i+19], 0xA1B2C335, 'all three corners retain the micro-texture byte');
-    assert.equal(scene[i+19], 0x35, 'the game heap is unchanged');
-  }
-  g.ScudAP.client = { isConnected: true, slotData: { paint_unlocks: true } };
-  draw();
-  assert.equal(writes.length, 1, 'locked paint does not reach the GPU');
+  choose('primary', '#A1B2C3');
+  const first = draw();
+  checkUpload(first, 0xA1B2C3, null);
+  reset();
+  choose('secondary', '#000000');
+  checkUpload(draw(), null, 0);
+  choose('primary', '#A1B2C3');
+  checkUpload(draw(), 0xA1B2C3, 0);
+  assert.strictEqual(draw().buffer, first.buffer, 'reuse scratch memory across frames');
   assert.equal(store.get('scudap.paint.' + car + '.primary'), '#A1B2C3');
-  g.ScudAP.client.isConnected = false;
-  elements.get('#paintReset').onclick();
-  draw();
-  assert.equal(writes.length, 1, 'reset restores the factory scene');
+  assert.equal(store.get('scudap.paint.' + car + '.secondary'), '#000000');
+
+  packet[32] = 2000;
+  populate(...race);
+  heap[ram + 0x104f47] = car + 4;
+  for (const phase of [19, 21]) {
+    heap[ram + 0x104004] = phase;
+    checkUpload(draw(), 0xA1B2C3, 0);
+  }
+  heap[ram + 0x104004] = 17;
+  assert.equal(draw(), undefined);
+  heap[ram + 0x104004] = 21;
+  for (const other of [8, 4 + (car + 1) % 4]) {
+    heap[ram + 0x104f47] = other;
+    assert.equal(draw(), undefined, 'do not apply this paint to another vehicle');
+  }
+  heap[ram + 0x104f47] = car + 4;
+  g.ScudAP.engine.ram = 0;
+  assert.equal(draw(), undefined);
+  g.ScudAP.engine.ram = ram;
+  g.ScudAP.client = { isConnected: true, slotData: { paint_unlocks: true } };
+  assert.equal(draw(), undefined, 'locked paint does not reach the GPU');
+  g.ScudAP.game = { has: () => true };
+  checkUpload(draw(), 0xA1B2C3, 0);
+  const otherCar = (car + 1) % 4;
+  const picker = elements.get('#paintCar');
+  picker.value = String(otherCar);
+  picker.onchange();
+  choose('secondary', '#0180FF');
+  checkUpload(draw(), 0xA1B2C3, 0); // the studio selection is independent of the driver
+  picker.value = String(car);
+  picker.onchange();
+  reset();
+  assert.equal(draw(), undefined, 'factory reset restores the original scene');
+  assert.deepEqual([...store], [['scudap.paint.' + otherCar + '.secondary', '#0180FF']]);
 }
-testShowroom(8, 1, 0x4880400);
-testShowroom(9, 2, 0x4800600);
-console.log('ok: showroom capture, repaint, paint locks and factory reset');
+// Expected [primary, secondary] map pairs observed with the pinned game.
+// The Ferrari has its yellow primary in the second slot in both scenes.
+testCar(8, 0, [0x4800400, 0x4800480], [0x4a00400, 0x4a00480]);
+testCar(9, 1, [0x4880400, 0x4880480], [0x4a00400, 0x4a00480]);
+testCar(8, 2, [0x4800680, 0x4800600], [0x4a00480, 0x4a00400]);
+testCar(9, 3, [0x4880600, 0x4880680], [0x4a00400, 0x4a00480]);
+console.log('ok: all four GT paint pairs, showroom capture, race, locks and factory reset');
 
 assert.equal(Paint.encodeTarget(0x12345678, '#A1B2C3'), 0xA1B2C378);
 assert.equal(Paint.encodeTarget(0xFFFFFF05, '#010203'), 0x01020305);
 assert.throws(() => Paint.encodeTarget(0, '#12345'), /six-digit HEX/);
 
-const materials = Paint.classifyMaterials(new Map([
-  [0xFFFFFF, 1200],
-  [0x444444, 950],
-  [0x000080FF, 160],
-  [0x00000FBA, 95],
-]));
-assert.equal(materials.primary, 0xFFFFFF);
-assert.equal(materials.secondary, 0x000080FF,
-  'the most common distinct chromatic panel color is selected as secondary');
-
-assert.equal(Paint.paintMask([128, 128, 128]), 1,
-  'neutral mid-tone texture is paintable');
-assert.equal(Paint.paintMask([220, 35, 40]), 0,
-  'saturated decal colors are preserved');
-assert.equal(Paint.paintMask([255, 255, 255]), 0,
-  'bright white decals and lamp surfaces are preserved');
-assert.equal(Paint.paintMask([250, 250, 250]), 0,
-  'near-white decal and lamp pixels are not tinted');
-assert.equal(Paint.paintMask([255, 255, 255], 0, false), 1,
-  'untextured opaque body panels use the selected paint color');
-assert.equal(Paint.paintMask([5, 5, 5]), 0,
-  'dark outlines and trim are preserved');
-assert.equal(Paint.paintMask([8, 8, 8]), 0,
-  'near-black outlines and trim are not tinted');
-assert.equal(Paint.paintMask([128, 128, 128], Paint.PROTECTED_FLAGS & 64), 0,
-  'luminous materials are never tinted');
-
 const shader = 'fn fs() {\n  var c = t * col;\n  return c;\n}';
 const patched = Paint.patchPaintShader(shader);
 assert(patched.includes('i.micro >> 8u'));
-assert(patched.includes('LUMINOUS | TEX_ALPHA | ALPHA_TEST'));
-assert(patched.includes('colored_detail'));
-assert(patched.includes('flags & TEXTURED'));
-assert(patched.includes('paint_brightness'));
-assert(patched.includes('mix(c.rgb, painted, paint_mask)'));
+assert(patched.includes('flags & 0xC0000000u'));
+assert(patched.includes('painted * col.rgb, c.a'));
 assert.equal(patched.split('var c = t * col;').length, 2);
 assert.throws(() => Paint.patchPaintShader('var c = t * col; var c = t * col;'), /exactly one/);
 const pinnedShader = path.join(__dirname, '..', 'game', 'shaders', 'r3d.wgsl');
 if (fs.existsSync(pinnedShader)) {
   const realSource = fs.readFileSync(pinnedShader, 'utf8');
   const realPatched = Paint.patchPaintShader(realSource);
-  assert(realPatched.includes('let textured = (flags & TEXTURED) != 0u;'),
+  assert(realPatched.includes('let packed_paint = i.micro >> 8u;'),
     'the pinned game shader receives the texture-aware paint branch');
   assert.equal(realPatched.split('var c = t * col;').length, 2,
     'the pinned shader has exactly one paint insertion point');

@@ -23,12 +23,10 @@
   function initializeGarage(experimentalPanel) {
     if (ScudAP.garage) return;
   const byX = new Map(), models = cars.map(() => new Map());
-  const primaryBodyColors = cars.map(() => null);
-  const secondaryBodyColors = cars.map(() => null);
-  const emptyPaintColors = cars.map(() => Object.freeze({ primary: null, secondary: null }));
   cars.forEach((car, id) => car[4].forEach(([size, x, hash], section) =>
     byX.set(x, {size, hash, id, section})));
   const key = (id, channel) => 'scudap.paint.' + id + '.' + channel;
+  const factory = { primary: null, secondary: null };
   const legacyKey = id => 'scudap.paint.' + id;
   const valid = Paint.validHex;
   function storedPaint(id, channel) {
@@ -49,69 +47,14 @@
     primary: storedPaint(id, 'primary'),
     secondary: storedPaint(id, 'secondary'),
   }));
-  const hasAnyPaint = id => !!(paintColors[id].primary || paintColors[id].secondary);
-  let current, queue, generation, parts = [];
-
-  function body(words, i) {
-    const rgb = words[i + 14] >>> 0;
-    const flags = words[i + 17] >>> 0;
-    // Do not classify emissive, alpha-tested or translucent materials as paint.
-    return !(words[i + 23] & 2) && words[i + 15] === 0x3f800000 &&
-      !(flags & Paint.PROTECTED_FLAGS) &&
-      (rgb === 0xffffff || rgb === 0x444444 || rgb === 0xcccccc || rgb === 0xfba || rgb === 0x80ff ||
-       rgb === 0xb2b2b2 || rgb === 0x666666 || rgb === 0x545454 || rgb === 0x333333);
-  }
-
-  function findBodyMaterials(id) {
-    const frequencies = new Map();
-    for (const section of models[id].values()) {
-      for (let i = 0; i < section.length; i += 24) {
-        if (!body(section, i)) continue;
-        const color = section[i + 14] >>> 0;
-        frequencies.set(color, (frequencies.get(color) || 0) + 1);
-      }
-    }
-    return Paint.classifyMaterials(frequencies);
-  }
-
-  function paint(part) {
-    const locked = randomizedPaints() && !canUseCustomColor();
-    const colors = locked ? emptyPaintColors[part.id] : paintColors[part.id];
-    const primary = primaryBodyColors[part.id];
-    const secondary = secondaryBodyColors[part.id];
-    const primaryHex = primary === null ? null : colors.primary;
-    const secondaryHex = secondary === null ? null : colors.secondary;
-    // The renderer just uploaded the factory mesh. A newly captured angle
-    // or a UI refresh must not copy and upload every unchanged car again.
-    if (part.primaryHex === primaryHex && part.secondaryHex === secondaryHex) return;
-    let data = part.original;
-    if (primaryHex || secondaryHex) {
-      data = data.slice();
-      for (let i = 0; i < data.length; i += 24) {
-        if (!body(data, i)) continue;
-        const source = data[i + 14] >>> 0;
-        const isPrimary = source === primary;
-        const hex = isPrimary ? primaryHex : source === secondary ? secondaryHex : null;
-        if (!hex) continue;
-        const marker = isPrimary ? Paint.PRIMARY_FLAG : Paint.SECONDARY_FLAG;
-        data[i + 17] = ((data[i + 17] & ~Paint.FLAG_MASK) | marker) >>> 0;
-        data[i + 22] = Paint.encodeTarget(data[i + 22], hex);
-      }
-    }
-    queue.writeBuffer(current.statics, part.offset * 96, data);
-    part.primaryHex = primaryHex;
-    part.secondaryHex = secondaryHex;
-  }
-
-  function capture(heap, blocks, base, start, end, pull, gpu) {
-    if (pull !== current || generation !== pull.generation) {
-      current = pull; generation = pull.generation; parts = []; queue = gpu;
-    }
+  // Static meshes include the cabin, decals and trim. Keep them for the
+  // studio only. The game renders the painted bodywork as CPU vertices.
+  function capture(heap, blocks, base, start, end) {
     const words = new Uint32Array(heap.buffer);
     const ptr = v => blocks[Math.floor((v-base)/65536)] / 4 + (v % 65536) * 24;
     for (let v = start; v < end; v += 3) {
       const info = byX.get(words[ptr(v)]);
-      if (!info || v + info.size > end) continue;
+      if (!info || v + info.size > end || models[info.id].has(info.section)) continue;
       const {id, size, hash, section} = info;
       let fingerprint = 2166136261;
       for (let triangle = 0; triangle < size; triangle += 3) {
@@ -130,95 +73,72 @@
         const p = ptr(v+n);
         original.set(words.subarray(p,p+24), n*24);
       }
-      const part = { id, offset:v, original, primaryHex: null, secondaryHex: null };
-      parts.push(part);
-      if (!models[id].has(section)) {
-        models[id].set(section, original);
-        if (models[id].size === 3) {
-          const materials = findBodyMaterials(id);
-          primaryBodyColors[id] = materials.primary;
-          secondaryBodyColors[id] = materials.secondary;
-          // Saved paint also belongs to cars that aren't selected in the studio.
-          if (id === selected()) refresh();
-          else if (hasAnyPaint(id)) {
-            for (const other of parts) if (other.id === id) paint(other);
-          }
-        }
-      } else if (hasAnyPaint(id)) {
-        paint(part);
-      }
+      models[id].set(section, original);
+      if (models[id].size === 3 && id === selected()) refresh();
       v += size-3;
     }
   }
 
-  // Reflective panels are sent through the CPU vertex path; use the same two
-  // material roles and packed shader targets as the static model geometry.
   const surfaces = new Map();
   const views = cars.map(() => new Set());
   const faces = cars.map(() => new Set());
-  const textureIds = [0x4800400, 0x4880400, 0x4800600, 0x4880600];
+  let scratch = new Uint32Array(0);
   // R3DVertex stores position at words 0..2 and normal at 3..5. Only
   // positions need the instance translation removed before inverse rotation.
   const panelVertexOffsets = [0, 3];
-  function panels(heap, u, pull, gpu) {
-    if (!u[1] || u[1] % 3 || !u[32] || !pull.cpu) return;
+  function panels(heap, u) {
+    if (!u[1] || u[1] % 3) return;
     const showroom = u[32] === 8 || u[32] === 9;
-    if (!showroom && u[32] < 20) return;
-    let driver = -1;
+    let model = -1;
     if (!showroom) {
-      const ram = window.ScudAP.engine.ram;
-      if (!ram || ![19,20,21,22,23].includes(heap[ram+0x104004])) return;
-      driver = heap[ram+0x104f47]-4;
-      if (driver < 0 || driver > 3) return;
+      const ram = ScudAP.engine?.ram;
+      if (!ram || u[32] < 20) return;
+      const stage = heap[ram + 0x104004];
+      model = heap[ram + 0x104f47] - 4;
+      if (stage < 19 || stage > 23 || !paintColors[model]) return;
     }
-    const paintAllowed = !(randomizedPaints() && !canUseCustomColor());
-    const colors = paintAllowed ? paintColors : emptyPaintColors;
-    if (!showroom && (!paintAllowed || !hasAnyPaint(driver))) return;
-    const scene = new Uint32Array(heap.buffer,u[2],u[1]*20);
-    const panelColorCounts = new Map();
-    for (let i=0; i<scene.length; i+=60) {
-      const tex = scene[i+9];
-      const id = showroom ? textureIds.indexOf(tex & 0xfffffe00)
-        : (tex & 0xfffffe00) === 0x4a00400 ? driver : -1;
-      const flags = scene[i+10] >>> 0;
-      if (id < 0 || (tex & 511) > 256 || (flags & 0x500) !== 0x500
-          || (flags & Paint.PROTECTED_FLAGS) !== 0 || (scene[i+8] >>> 24) !== 255) continue;
-      const rgb = scene[i+8] & 0x00ffffff;
-      if (!Paint.isChromatic(rgb) && rgb !== 0xffffff && rgb !== 0x444444 && rgb !== 0xcccccc
-          && rgb !== 0xb2b2b2 && rgb !== 0x666666 && rgb !== 0x545454 && rgb !== 0x333333) continue;
-      if (!panelColorCounts.has(id)) panelColorCounts.set(id, new Map());
-      const frequencies = panelColorCounts.get(id);
-      frequencies.set(rgb, (frequencies.get(rgb) || 0) + 1);
+    const scene = new Uint32Array(heap.buffer, u[2], u[1] * 20);
+    if (showroom) {
+      for (let i = 0; i < scene.length; i += 60) {
+        const tex = scene[i + 9];
+        const id = Paint.SHOWROOM_BASES.indexOf(tex & ~0x80);
+        if (id >= 0 && Paint.panelRole(id, true, tex, scene[i + 10], scene[i + 8])) {
+          model = id;
+          break;
+        }
+      }
+      if (model < 0) return;
+      captureView(heap, u, scene, model);
     }
-    const panelMaterials = new Map();
-    for (const [id, frequencies] of panelColorCounts) {
-      panelMaterials.set(id, Paint.classifyMaterials(frequencies));
-    }
-    let copy, model = -1;
-    for (let i=0; i<scene.length; i+=60) {
-      const tex = scene[i+9];
-      const id = showroom ? textureIds.indexOf(tex & 0xfffffe00)
-        : (tex & 0xfffffe00) === 0x4a00400 ? driver : -1;
-      const flags = scene[i+10] >>> 0;
-      if (id < 0 || (tex & 511) > 256 || (flags & 0x500) !== 0x500
-          || (flags & Paint.PROTECTED_FLAGS) !== 0 || (scene[i+8] >>> 24) !== 255) continue;
-      if (showroom) model = id;
-      const materials = panelMaterials.get(id);
-      if (!materials) continue;
-      const rgb = scene[i+8] & 0x00ffffff;
-      const role = rgb === materials.primary ? 'primary'
-        : rgb === materials.secondary ? 'secondary' : null;
-      if (!role || !valid(colors[id][role])) continue;
-      if (!copy) copy = scene.slice();
-      const marker = role === 'primary' ? Paint.PRIMARY_FLAG : Paint.SECONDARY_FLAG;
-      const hex = colors[id][role];
-      for (let k=i; k<i+60; k+=20) {
-        copy[k+10] = ((copy[k+10] & ~Paint.FLAG_MASK) | marker) >>> 0;
-        copy[k+19] = Paint.encodeTarget(copy[k+19], hex);
+
+    const colors = paintColors[model];
+    if ((!colors.primary && !colors.secondary) || !canUseCustomColor()) return;
+    const primary = colors.primary && Paint.encodeTarget(0, colors.primary);
+    const secondary = colors.secondary && Paint.encodeTarget(0, colors.secondary);
+    let copy;
+    for (let i = 0; i < scene.length; i += 60) {
+      const role = Paint.panelRole(model, showroom, scene[i + 9], scene[i + 10], scene[i + 8]);
+      if (!role) continue;
+      const target = role === Paint.PRIMARY ? primary : secondary;
+      if (target === null) continue; // zero is a valid target (black)
+      if (!copy) {
+        // writeBuffer snapshots the data. Reuse this storage on the next frame
+        // and never change the engine's shared memory.
+        if (scratch.length < scene.length) scratch = new Uint32Array(scene.length + 4096);
+        copy = scratch.subarray(0, scene.length);
+        copy.set(scene);
+      }
+      const marker = Paint.panelFlags(model, role);
+      for (let k = i; k < i + 60; k += 20) {
+        copy[k + 10] = (copy[k + 10] & ~Paint.FLAG_MASK) | marker;
+        copy[k + 19] = (copy[k + 19] & 0xff) | target;
       }
     }
-    if (copy) gpu.writeBuffer(pull.cpu, 0, copy);
-    if (model<0 || views[model].size === 8 || u[1]<1500) return;
+    return copy;
+  }
+
+  function captureView(heap, u, scene, model) {
+    if (views[model].size === 8 || u[1] < 1500) return;
     const m=new Float32Array(heap.buffer,u[33],u[32]*20);
     const base=u[32]===9 ? 20 : 0;
     if (Math.abs(m[base+11]+6)>.01 || Math.abs(m[base+10]+1.64)>.02) return;
@@ -228,14 +148,10 @@
     const sector = (Math.round(Math.atan2(m[base+2],m[base])*4/Math.PI)+8)%8;
     if (views[model].has(sector)) return;
     const vertices=surfaces.get(model) || [];
-    const panelRole = panelMaterials.get(model);
     for (let i=0;i<scene.length;i+=60) {
       const start = vertices.length;
-      const panelRgb = scene[i+8] & 0x00ffffff;
-      const material = (scene[i+8] >>> 24) < 255 ? .18
-        : (scene[i+10] & Paint.PROTECTED_FLAGS) ? .13
-        : panelRole && panelRgb === panelRole.primary ? 1
-        : panelRole && panelRgb === panelRole.secondary ? 2 : .13;
+      const material = Paint.panelRole(model, true, scene[i+9], scene[i+10], scene[i+8])
+        || ((scene[i+8] >>> 24) < 255 ? .18 : .13);
       for(let j=i;j<i+60;j+=20) {
         for(const offset of panelVertexOffsets) {
           const x=f[j+offset]-(offset?0:m[base+9]);
@@ -270,18 +186,17 @@
         <label>Paint area<select id="paintArea"><option value="primary">Primary body color</option><option value="secondary">Secondary body color</option></select></label>
         <label>Paint color<input id="paintColor" type="color"></label>
         <label>HEX<input id="paintHex" maxlength="7" placeholder="#FF831A" spellcheck="false"></label>
-        <p class="paint-secondary-note"></p>
+        <p>Factory colors are approximate. Factory paint restores both original colors.</p>
         <div id="paintPalette" class="paint-palette" role="group" aria-label="Archipelago paint unlocks"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
-        <p>Drag to turn the model. Select primary or secondary paint independently. Colored decal pixels, bright lights, dark trim, transparent and luminous materials are protected by the texture mask.</p>
+        <p>Drag to turn the model. Select primary or secondary paint independently. Paint affects the reflective body panels. Decals, windows, lights and trim keep their original textures.</p>
       </div>
     </div>`;
   experimentalPanel.prepend(card);
   const el = suffix => card.querySelector('#paint' + suffix);
   const selected = () => +el('Car').value;
   const paletteColors = ['#2366E8','#D93636','#F2C230','#239B68','#202936','#F2F0E8','#8056C7','#8C969F'];
-  const secondaryNote = card.querySelector('.paint-secondary-note');
   const palette = D.PAINT_SCHEMES.map((name, i) => ({ name, hex: paletteColors[i] }));
   const paletteBox = card.querySelector('#paintPalette');
   const paletteStyle = document.createElement('style');
@@ -307,15 +222,8 @@
       paletteBox.appendChild(button);
     }
     const editable = canUseCustomColor();
-    const secondaryAvailable = secondaryBodyColors[selected()] !== null;
-    const secondaryOption = el('Area').querySelector('option[value="secondary"]');
-    secondaryOption.disabled = !secondaryAvailable;
-    if (!secondaryAvailable && el('Area').value === 'secondary') el('Area').value = 'primary';
-    el('Color').disabled = !editable || (channel === 'secondary' && !secondaryAvailable);
-    el('Hex').disabled = !editable || (channel === 'secondary' && !secondaryAvailable);
-    secondaryNote.textContent = secondaryAvailable
-      ? 'A separate secondary body material was detected for this car.'
-      : 'Secondary color becomes available after the car model is fully captured and a separate painted material is detected.';
+    el('Color').disabled = !editable;
+    el('Hex').disabled = !editable;
     if (randomizedPaints() && !editable) {
       status.textContent = 'Unlock a GT paint scheme through Archipelago to customize this car.';
     } else if (status.textContent.startsWith('Unlock a GT paint')) {
@@ -327,10 +235,6 @@
   let render, rotation = .72;
   function refresh() {
     const id = selected();
-    // Reapply without deleting saved colors. Locked colors are temporarily
-    // hidden from the game and restored automatically after an unlock.
-    for (const part of parts) paint(part);
-    if (el('Area').value === 'secondary' && secondaryBodyColors[id] === null) el('Area').value = 'primary';
     const activeChannel = el('Area').value;
     const activeHex = paintColors[id][activeChannel] || cars[id][activeChannel === 'primary' ? 1 : 5];
     el('Hex').value = activeHex.toUpperCase();
@@ -345,11 +249,9 @@
   function change(hex, channel = el('Area').value) {
     const id = selected();
     if (hex && randomizedPaints() && !canUseCustomColor()) return;
-    if (hex && channel === 'secondary' && secondaryBodyColors[id] === null) return;
     paintColors[id][channel] = hex;
     if (hex) localStorage.setItem(key(id, channel), hex);
     else localStorage.removeItem(key(id, channel));
-    for (const part of parts) if (part.id === id) paint(part);
     const display = hex || cars[id][channel === 'primary' ? 1 : 5];
     el('Hex').setCustomValidity('');
     el('Hex').value = display.toUpperCase();
@@ -433,10 +335,7 @@
       for (const raw of models[id].values()) {
         const f=new Float32Array(raw.buffer);
         for (let i=0;i<raw.length;i+=24) {
-          const sourceColor = raw[i+14] >>> 0;
-          const material = sourceColor === primaryBodyColors[id] ? 1
-            : sourceColor === secondaryBodyColors[id] ? 2
-            : Math.min(.4,Math.max(.095,(raw[i+14]&255)/320));
+          const material = Math.min(.4, Math.max(.095, (raw[i+14] & 255) / 320));
           vertices.push(f[i],f[i+1],f[i+2],f[i+6],f[i+7],f[i+8],material);
         }
       }
@@ -455,8 +354,7 @@
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
     }
     return {load,draw() {
-      const selectedPaints = randomizedPaints() && !canUseCustomColor()
-        ? {primary: null, secondary: null} : paintColors[selected()];
+      const selectedPaints = canUseCustomColor() ? paintColors[selected()] : factory;
       const primaryHex = selectedPaints.primary || cars[selected()][1];
       const secondaryHex = selectedPaints.secondary || cars[selected()][5];
       const primaryRgb = parseInt(primaryHex.slice(1), 16);

@@ -140,8 +140,7 @@ function serveFile(req, res, filePath) {
     }
 
     if (filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
-      // Recolor only tagged body paint texels. The shader preserves decal colors,
-      // bright lamps, dark trim, translucent textures and luminous materials.
+      // The garage tags only the reflective GT body panels during vertex upload.
       const shader = patchPaintShader(fs.readFileSync(filePath, 'utf8'));
       return send(res, 200, shader, type);
     }

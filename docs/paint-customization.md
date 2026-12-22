@@ -12,33 +12,47 @@ override is chosen.
 | Dodge Viper GTS-R #32 Viper Team Oreca | White `#F2F0E9` | Blue `#2861A8` | [IGCD gameplay screenshot](https://www.igcd.net/images/290/191.jpg) |
 | McLaren F1 GTR #2 Gulf Racing | Blue `#174778` | Orange `#F07828` | [IGCD gameplay screenshot](https://www.igcd.net/images/290/186.jpg) |
 
-## Rendering approach
+## How the client identifies paint
 
-The desktop and Android clients tag up to two eligible body materials.
-Primary is the dominant material. Secondary is the most frequent separate
-chromatic body material, avoiding neutral trim as a secondary paint candidate.
-The target RGB is packed into the unused upper 24 bits of the Model 3 micro
-texture field; the game's low byte remains unchanged.
+The two paint areas often have the same white vertex tint. Their factory
+colors come from adjacent 128 × 128 reflection maps. The table gives the
+packed texture words observed with the pinned renderer and a local
+Scud Race Plus ROM. The Ferrari stores its yellow primary in the second slot.
 
-The fragment shader uses a texture mask for textured materials. Neutral
-mid-tone texels receive the selected paint and retain their luminance.
-Saturated, near-white and near-black texels remain untouched. Opaque
-untextured body panels use the selected paint directly. Luminous, alpha-tested
-and texture-alpha materials are excluded in both paths. This preserves the
-visual information for most decals, lights and trim that share a body mesh.
+| Car | Selection primary | Selection secondary | Race primary | Race secondary |
+|---|---|---|---|---|
+| Porsche 911 GT2 | `0x4800400` | `0x4800480` | `0x4a00400` | `0x4a00480` |
+| Ferrari F40 | `0x4800680` | `0x4800600` | `0x4a00480` | `0x4a00400` |
+| Dodge Viper GTS-R | `0x4880400` | `0x4880480` | `0x4a00400` | `0x4a00480` |
+| McLaren F1 GTR | `0x4880600` | `0x4880680` | `0x4a00400` | `0x4a00480` |
 
-## Checking car selection with a local ROM
+During selection the texture pair identifies the model. During the race
+the player uses a shared pair, so the client reads the active GT car from
+RAM. The studio preview uses the same mapping as selection.
 
-Run `npm run test:paint` from `client` to exercise the showroom with synthetic
-vertices. Then check the client with your own ROM ZIP. Keep the ROM out of
-the repository and CI artifacts.
+The client tags only opaque, textured, specular body triangles in a copy
+of the CPU vertex stream. It packs RGB into the upper 24 bits of the
+micro-texture field and preserves the low byte. The shader replaces the
+factory hue while retaining reflection brightness, highlights and scene
+lighting. Static geometry, the third reflection map (glass) and protected
+materials such as lights keep their original appearance. With no override
+the renderer uploads the original data.
 
-1. Start Single Player, insert a credit, start the game and choose a course.
-2. Highlight the Porsche, Ferrari, Viper and McLaren in turn. Let each model
-   rotate, then revisit one. Check that the countdown and controls still work.
-3. Confirm a car and transmission and wait for the race to start. Check for
-   graphics errors during the transition.
-4. Open **Settings → Experimental → GT paint studio**. Check the captured
-   models, change a color and try the secondary color where available.
-5. Restart with saved paint, repeat car selection and try **Factory paint**.
-   Check that resetting one car leaves the other cars' colors intact.
+## Checking both colors with a local ROM
+
+Run `npm run test:paint` from `client` to check the mapping with synthetic
+vertices. Then use a local ROM ZIP to verify the rendered result. Keep
+the ROM out of the repository and CI artifacts.
+
+1. Start Single Player, insert a credit and choose a course. Highlight each
+   GT car long enough for its 3D model to rotate.
+2. Open **Settings → Experimental → GT paint studio**. Choose **Factory
+   paint** and compare the two factory areas with the table above.
+3. Apply magenta (`#FF00FF`) to primary only. Reset and apply green
+   (`#00FF00`) to secondary only. Each change should affect a different
+   area. Apply both and check the rotating model and the studio preview.
+4. Confirm the car and transmission. Compare the paint during the opening
+   camera sequence and while driving. Check that the windows, sponsor
+   logos, lamps and other cars retain their original appearance.
+5. Repeat for all four GT cars. Restart with saved paint and try **Factory
+   paint** on one car. The other cars should retain their settings.

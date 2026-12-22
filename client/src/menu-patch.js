@@ -26,9 +26,12 @@ function patch(file, source) {
     replace('if (motion) pad.steer = motion.read(pad.steer);', `if (window.ScudAP?.motion?.enabled) pad.steer = window.ScudAP.motion.read(pad.steer);
         else if (motion) pad.steer = motion.read(pad.steer);`);
   } else if (file === 'webgpu-renderer.js') {
-    replace("put('cpu', u32[2], u32[1] * VERTEX_BYTES);", `put('cpu', u32[2], u32[1] * VERTEX_BYTES);
-    window.ScudAP?.garage?.panels(heap, u32, P, queue);`);
-    replace('      P.uploaded = count;', `      window.ScudAP?.garage?.capture(heap, blocks, base, P.uploaded, count, P, queue);
+    replace("put('cpu', u32[2], u32[1] * VERTEX_BYTES);", `const painted = window.ScudAP?.garage?.panels(heap, u32);
+    if (painted) {
+      this.ensurePull('cpu', painted.byteLength);
+      queue.writeBuffer(P.cpu, 0, painted);
+    } else put('cpu', u32[2], u32[1] * VERTEX_BYTES);`);
+    replace('      P.uploaded = count;', `      window.ScudAP?.garage?.capture(heap, blocks, base, P.uploaded, count);
       P.uploaded = count;`);
   }
   return source;

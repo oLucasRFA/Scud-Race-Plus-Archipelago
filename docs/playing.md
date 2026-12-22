@@ -360,18 +360,16 @@ may need to be unlocked before you can load them.
 
 Drag the model to rotate it, or enable automatic rotation. Select
 **Primary body color** or **Secondary body color**, then choose a swatch or
-enter six hexadecimal digits. Both colors are saved independently on this PC
+enter six hexadecimal digits. Both colors are saved independently on this device
 for each GT model. **Factory paint** clears both overrides. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
 
-The shader paints the two detected opaque body materials independently. It
-keeps the original texture and applies color only to neutral mid-tone texels.
-Saturated texture details, very bright pixels, dark details, alpha-tested,
-translucent and luminous materials are excluded so sponsor decals, headlamps,
-glass and trim keep their original appearance. This is a texture mask, so
-unusual material layouts may need another game-side test. Reflections use the
-same two material roles. Hidden vehicles, selection card images and other
-players' clients are unchanged.
+All four GT cars support both colors. Each control replaces the corresponding
+factory color on the rotating 3D model and on your car during a race. A color
+you leave unchanged keeps its original reflections. Lighting and reflections
+can make the result look lighter or darker than the swatch. Sponsor decals,
+glass, lights and trim keep their original textures. The four selection card
+images, hidden vehicles and other players' clients stay unchanged.
 
 Factory color references are approximations from Scud Race Plus gameplay
 captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper

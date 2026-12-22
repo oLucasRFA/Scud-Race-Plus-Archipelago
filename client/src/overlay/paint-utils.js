@@ -2,8 +2,10 @@
 (function (root) {
   const PRIMARY_FLAG = 0x80000000;
   const SECONDARY_FLAG = 0x40000000;
-  const FLAG_MASK = (PRIMARY_FLAG | SECONDARY_FLAG) >>> 0;
-  const PROTECTED_FLAGS = 2 | 64 | 512; // alpha-test, luminous, texture-alpha
+  const DARK_BASE_FLAG = 0x20000000;
+  const FLAG_MASK = (PRIMARY_FLAG | SECONDARY_FLAG | DARK_BASE_FLAG) >>> 0;
+  const BODY_FLAGS = 1 | 256; // textured, specular
+  const PROTECTED_FLAGS = 2 | 64 | 512 | 0x800000; // alpha-test, luminous, texture-alpha, secret sheet
   const NEEDLE = 'var c = t * col;';
 
   function validHex(value) {
@@ -18,39 +20,33 @@
     return ((((rgb & 0xffffff) << 8) | (micro & 0xff)) >>> 0);
   }
 
-  function isChromatic(color) {
-    const rgb = Number(color) & 0xffffff;
-    const channels = [rgb & 255, (rgb >>> 8) & 255, (rgb >>> 16) & 255];
-    return Math.max(...channels) - Math.min(...channels) >= 48;
+  // The pinned renderer stores two adjacent 128x128 reflection maps per GT.
+  // Order follows carCursor 4..7, not the left-to-right order on screen.
+  const RACE_BASE = 0x4a00400;
+  const PRIMARY = 1, SECONDARY = 2;
+  const LIVERIES = [
+    { showroom: 0x4800400, first: PRIMARY,   dark: 0 },         // Porsche: yellow, red
+    { showroom: 0x4880400, first: PRIMARY,   dark: SECONDARY }, // Viper: white, blue
+    { showroom: 0x4800600, first: SECONDARY, dark: SECONDARY }, // Ferrari: blue, yellow
+    { showroom: 0x4880600, first: PRIMARY,   dark: PRIMARY },   // McLaren: blue, orange
+  ];
+
+  const SHOWROOM_BASES = LIVERIES.map(car => car.showroom);
+
+  // The vertex tint alone is usually white for BOTH maps. Match only opaque
+  // textured, specular body panels. The third map (+0x100) belongs to glass.
+  function panelRole(id, showroom, tex, flags, rgba) {
+    if (!LIVERIES[id] || (flags & BODY_FLAGS) !== BODY_FLAGS ||
+        (flags & PROTECTED_FLAGS) || (rgba >>> 24) !== 255) return 0;
+    const base = showroom ? SHOWROOM_BASES[id] : RACE_BASE;
+    if (tex !== base && tex !== base + 0x80) return 0;
+    const first = LIVERIES[id].first;
+    return tex === base ? first : (first === PRIMARY ? SECONDARY : PRIMARY);
   }
 
-  function classifyMaterials(frequencies) {
-    const entries = Array.from(frequencies instanceof Map ? frequencies.entries() : frequencies || [])
-      .map(([color, count]) => [Number(color) >>> 0, Number(count)])
-      .filter(([color, count]) => Number.isFinite(count) && count > 0)
-      .sort((a, b) => b[1] - a[1]);
-    if (!entries.length) return { primary: null, secondary: null };
-    const [primary, primaryCount] = entries[0];
-    const secondaryEntry = entries.slice(1).find(([color, count]) =>
-      color !== primary && isChromatic(color) && count >= Math.max(3, primaryCount * 0.002));
-    return { primary, secondary: secondaryEntry ? secondaryEntry[0] : null };
-  }
-
-  function smoothstep(edge0, edge1, value) {
-    const x = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
-    return x * x * (3 - 2 * x);
-  }
-
-  function paintMask(rgb, flags = 0, textured = true) {
-    if ((flags & PROTECTED_FLAGS) !== 0) return 0;
-    if (!textured) return 1;
-    const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
-    const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
-    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-    const coloredDetail = smoothstep(0.08, 0.22, chroma);
-    const brightDetail = smoothstep(0.90, 0.94, luminance);
-    const darkDetail = 1 - smoothstep(0.04, 0.14, luminance);
-    return (1 - Math.max(coloredDetail, brightDetail, darkDetail));
+  function panelFlags(id, role) {
+    const marker = role === PRIMARY ? PRIMARY_FLAG : SECONDARY_FLAG;
+    return (marker | (LIVERIES[id].dark === role ? DARK_BASE_FLAG : 0)) >>> 0;
   }
 
   function patchPaintShader(source) {
@@ -67,24 +63,21 @@
       f32((packed_paint >> 8u) & 255u),
       f32(packed_paint & 255u)
     ) / 255.0;
-    let tex_luma = dot(t.rgb, vec3<f32>(0.299, 0.587, 0.114));
-    let tex_chroma = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
-    let colored_detail = smoothstep(0.08, 0.22, tex_chroma);
-    let bright_detail = smoothstep(0.78, 0.94, tex_luma);
-    let dark_detail = 1.0 - smoothstep(0.025, 0.12, tex_luma);
-    let protected_material = select(0.0, 1.0, (flags & (LUMINOUS | TEX_ALPHA | ALPHA_TEST)) != 0u);
-    let textured = (flags & TEXTURED) != 0u;
-    let texture_mask = 1.0 - max(colored_detail, max(bright_detail, dark_detail));
-    let paint_mask = select(1.0, texture_mask, textured) * (1.0 - protected_material);
-    let paint_brightness = select(1.0, max(tex_luma, 0.06), textured);
-    let painted = paint_rgb * paint_brightness;
-    c = vec4<f32>(mix(c.rgb, painted, paint_mask), c.a);
+    // These maps contain factory paint baked into the reflection. Keep its
+    // shading and specular peaks, without mixing the old hue into the new one.
+    let peak = max(t.r, max(t.g, t.b));
+    let low = min(t.r, min(t.g, t.b));
+    let gain = select(1.0, 1.9, (flags & 0x20000000u) != 0u);
+    let shade = min(1.0, peak * gain);
+    let glint = smoothstep(0.83, 1.0, low * gain);
+    let painted = mix(paint_rgb * shade, vec3<f32>(1.0), glint);
+    c = vec4<f32>(painted * col.rgb, c.a);
   }`);
   }
 
   const api = {
-    PRIMARY_FLAG, SECONDARY_FLAG, FLAG_MASK, PROTECTED_FLAGS,
-    validHex, encodeTarget, isChromatic, classifyMaterials, paintMask, patchPaintShader,
+    FLAG_MASK, SHOWROOM_BASES, PRIMARY, SECONDARY,
+    validHex, encodeTarget, panelRole, panelFlags, patchPaintShader,
   };
   root.ScudAPPaint = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
