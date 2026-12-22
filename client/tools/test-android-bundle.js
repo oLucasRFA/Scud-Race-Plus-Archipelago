@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const clientDir = path.resolve(__dirname, '..');
-const www = path.join(clientDir, 'android', 'app', 'src', 'main', 'assets', 'www');
+const www = path.join(clientDir, 'android', 'app', 'src', 'main', 'assets');
 const read = relative => fs.readFileSync(path.join(www, relative), 'utf8');
 
 assert.ok(fs.existsSync(path.join(www, 'index.html')), 'Android bundle must contain the game entry point');
