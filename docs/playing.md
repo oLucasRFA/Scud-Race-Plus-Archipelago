@@ -301,9 +301,14 @@ sections for race results, cars and transmissions, race milestones and other
 checks. Each section shows its own completion count and progress bar. This
 replaces the former separate daily-challenge and achievement presentation.
 
-The panel supports four local themes: **Scud Race**, **Night Circuit**,
-**Retro Arcade** and **High Contrast**. The theme changes the Archipelago
-panel, not the game's original menu or HUD.
+The **Interface theme** selector in **F9 → Stats** includes palettes
+inspired by **Scud Race**, **Daytona USA**, **Sega Rally**, **Crazy Taxi**,
+**Initial D Arcade Stage**, **OutRun**, **Virtua Racing**, **SEGA GT** and
+**After Burner**. Choose **Custom** to edit the main color, its darker shade,
+the accent and border/focus color. Button text automatically chooses a
+readable light or dark color. The custom palette and selected theme are
+saved locally and included in Settings backup. Themes affect only the
+Archipelago panel, not the game's original menu or the race HUD.
 
 Use **Settings backup** in the Stats area to export or restore supported local
 preferences. The backup includes panel dimensions, interface theme, HUD
