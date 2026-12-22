@@ -12,6 +12,7 @@ const { patchEngineHost, patchEngineWorker, INPUT_WRITE, NEEDLE } = require('../
 const { patch, patchVersion, patchBuildVersionHtml } = require('../src/menu-patch');
 const { patchAndroidMain, patchAndroidRenderer, patchAndroidHtml } = require('../src/android-startup-patch');
 const { patchPaintShader } = require('../src/overlay/paint-utils');
+const { patchCardShader } = require('../src/card-paint');
 
 const CLIENT_DIR = path.resolve(__dirname, '..');
 const REPO_DIR = path.resolve(CLIENT_DIR, '..');
@@ -86,6 +87,7 @@ function main() {
   writePatched('webgpu-renderer.js', patchAndroidRenderer, 'Android WebGPU compatibility');
   writePatched('version.js', source => patchVersion(source, VERSION), 'client version alignment');
   writePatched('shaders/r3d.wgsl', patchPaintShader, 'GT paint shader');
+  writePatched('shaders/compose.wgsl', patchCardShader, 'GT selection cards');
 
   const { file: htmlFile, source: originalHtml } = read('index.html');
   let html = patchAndroidHtml(patchBuildVersionHtml(originalHtml, VERSION));

@@ -364,12 +364,13 @@ enter six hexadecimal digits. Both colors are saved independently on this device
 for each GT model. **Factory paint** clears both overrides. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
 
-All four GT cars support both colors. Each control replaces the corresponding
-factory color on the rotating 3D model and on your car during a race. A color
-you leave unchanged keeps its original reflections. Lighting and reflections
-can make the result look lighter or darker than the swatch. Sponsor decals,
-glass, lights and trim keep their original textures. The four selection card
-images, hidden vehicles and other players' clients stay unchanged.
+All four GT cars support both colors. The selection screen shows each car's
+saved paint on its thumbnail, even before you highlight it. The same colors
+appear on the rotating 3D model and on your car during the race. The game
+still dims unselected cards and flashes the current choice. This lighting
+and the reflections on the 3D model can make the colors look different from
+the swatches. **Factory paint** restores the original thumbnail and body
+for the selected car. Hidden vehicles and other players' clients stay unchanged.
 
 Factory color references are approximations from Scud Race Plus gameplay
 captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper

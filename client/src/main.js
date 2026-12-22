@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const { patchEngineWorker, patchEngineHost } = require('./engine-patch');
 const { patchPaintShader } = require('./overlay/paint-utils');
+const { patchCardShader } = require('./card-paint');
 
 // ----------------------------------------------------------------------------
 // Configuration
@@ -137,6 +138,10 @@ function serveFile(req, res, filePath) {
     if (filePath.startsWith(GAME_DIR) && ['main.js', 'input.js', 'webgpu-renderer.js'].includes(path.basename(filePath))) {
       const src = require('./menu-patch').patch(path.basename(filePath), fs.readFileSync(filePath, 'utf8'));
       return send(res, 200, src, type);
+    }
+
+    if (filePath === path.join(GAME_DIR, 'shaders', 'compose.wgsl')) {
+      return send(res, 200, patchCardShader(fs.readFileSync(filePath, 'utf8')), type);
     }
 
     if (filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {

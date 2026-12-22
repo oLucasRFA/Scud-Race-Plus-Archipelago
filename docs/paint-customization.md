@@ -38,6 +38,21 @@ lighting. Static geometry, the third reflection map (glass) and protected
 materials such as lights keep their original appearance. With no override
 the renderer uploads the original data.
 
+## Selection thumbnails
+
+The four pictures are part of the game's 496 × 384 front layer. During car
+selection and confirmation the compose shader reads that layer in HUD
+coordinates. It uses a mask around the body panels and the factory colors
+to separate the two paint areas. It reads the original card border to keep
+the game's highlighting and dimming. The mask is specific to the pinned
+game layout. The 2D pictures retain their own shading, so small details
+may differ from the 3D models.
+
+The studio supplies both paint overrides for every card in display order
+(Porsche, Ferrari, Viper, McLaren). An unset channel or a locked palette
+keeps the original pixels. The same shader runs with CPU and GPU tile
+generation. No ROM images are bundled with the client.
+
 ## Checking both colors with a local ROM
 
 Run `npm run test:paint` from `client` to check the mapping with synthetic
@@ -50,9 +65,11 @@ the ROM out of the repository and CI artifacts.
    paint** and compare the two factory areas with the table above.
 3. Apply magenta (`#FF00FF`) to primary only. Reset and apply green
    (`#00FF00`) to secondary only. Each change should affect a different
-   area. Apply both and check the rotating model and the studio preview.
+   area. Apply both and compare the thumbnail, rotating model and studio
+   preview. Move the cursor across all four cars and check the highlighted
+   and dimmed pictures. The names, frames and backgrounds should stay intact.
 4. Confirm the car and transmission. Compare the paint during the opening
    camera sequence and while driving. Check that the windows, sponsor
    logos, lamps and other cars retain their original appearance.
 5. Repeat for all four GT cars. Restart with saved paint and try **Factory
-   paint** on one car. The other cars should retain their settings.
+   paint** on one car. Only that thumbnail and its 3D paint should reset.

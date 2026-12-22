@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { createEnv } = require('./harness');
 const Paint = require('../src/overlay/paint-utils');
+const { createCardMask, patchCardShader } = require('../src/card-paint');
+const { patch } = require('../src/menu-patch');
 const garage = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'garage.js'), 'utf8');
 const inject = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'ap-inject.js'), 'utf8');
 const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
@@ -49,14 +51,41 @@ function testCar(instances, car, selection, race) {
   elements.set('#paintArea', { ...element(), value: 'primary' });
   load('paint-utils.js');
   load('garage.js');
-  const { panels } = g.ScudAP.garage;
+  const { panels, carSelect, cardPaint } = g.ScudAP.garage;
   const packet = new Uint32Array(44);
   packet[1] = 1500; // minimum CPU vertex count for showroom capture
   packet[32] = instances;
   packet[33] = packet[1] * 80;
   const ram = 0x40000;
   g.ScudAP.engine.ram = ram;
-  const heap = new Uint8Array(ram + 0x104f48);
+  const heap = new Uint8Array(ram + 0x180338);
+  heap[ram + 0x104004] = 17;
+  for (const step of [0, 2, 3, 4, 5, 7]) {
+    heap[ram + 0x180337] = step;
+    assert.equal(carSelect(heap), step === 3 || step === 4);
+  }
+  heap[ram + 0x180337] = 3;
+  heap[ram + 0x104004] = 21;
+  assert.equal(carSelect(heap), false, 'ignore the menu cursor in races');
+
+  // The card order differs from carCursor. Check the actual uniform data,
+  // including stale overrides from the previous draw and black vs disabled.
+  const uniforms = new Float32Array(68).fill(-1);
+  function checkCards(expected) {
+    assert.equal(cardPaint(uniforms, 36), expected.length > 0);
+    assert(uniforms.subarray(0, 36).every(v => v === -1));
+    const slots = [];
+    for (let i = 36; i < 68; i += 4) {
+      if (uniforms[i+3] === 0) continue;
+      assert.equal(uniforms[i+3], 1);
+      const rgb = uniforms.slice(i, i+3).reduce((n, c) => n * 256 + Math.round(c * 255), 0);
+      slots.push([(i - 36) / 4, rgb]);
+    }
+    assert.deepEqual(slots, expected);
+  }
+  const firstSlot = [0, 4, 2, 6];
+  const slot = firstSlot[car];
+  checkCards([]);
   const matrix = new Float32Array(heap.buffer, packet[33] + (instances === 9 ? 80 : 0), 20);
   matrix.set([1,0,0, 0,1,0, 0,0,1, 0,-1.64,-6]);
   const scene = new Uint32Array(heap.buffer, 0, packet[1] * 20);
@@ -121,11 +150,14 @@ function testCar(instances, car, selection, race) {
   choose('primary', '#A1B2C3');
   const first = draw();
   checkUpload(first, 0xA1B2C3, null);
+  checkCards([[slot, 0xA1B2C3]]);
   reset();
   choose('secondary', '#000000');
   checkUpload(draw(), null, 0);
+  checkCards([[slot + 1, 0]]);
   choose('primary', '#A1B2C3');
   checkUpload(draw(), 0xA1B2C3, 0);
+  checkCards([[slot, 0xA1B2C3], [slot + 1, 0]]);
   assert.strictEqual(draw().buffer, first.buffer, 'reuse scratch memory across frames');
   assert.equal(store.get('scudap.paint.' + car + '.primary'), '#A1B2C3');
   assert.equal(store.get('scudap.paint.' + car + '.secondary'), '#000000');
@@ -150,6 +182,7 @@ function testCar(instances, car, selection, race) {
   g.ScudAP.engine.ram = ram;
   g.ScudAP.client = { isConnected: true, slotData: { paint_unlocks: true } };
   assert.equal(draw(), undefined, 'locked paint does not reach the GPU');
+  assert.equal(cardPaint(uniforms, 36), false, 'paint unlocks also gate the 2D layer');
   g.ScudAP.game = { has: () => true };
   checkUpload(draw(), 0xA1B2C3, 0);
   const otherCar = (car + 1) % 4;
@@ -162,6 +195,7 @@ function testCar(instances, car, selection, race) {
   picker.onchange();
   reset();
   assert.equal(draw(), undefined, 'factory reset restores the original scene');
+  checkCards([[firstSlot[otherCar] + 1, 0x0180FF]]);
   assert.deepEqual([...store], [['scudap.paint.' + otherCar + '.secondary', '#0180FF']]);
 }
 // Expected [primary, secondary] map pairs observed with the pinned game.
@@ -183,8 +217,34 @@ assert(patched.includes('flags & 0xC0000000u'));
 assert(patched.includes('painted * col.rgb, c.a'));
 assert.equal(patched.split('var c = t * col;').length, 2);
 assert.throws(() => Paint.patchPaintShader('var c = t * col; var c = t * col;'), /exactly one/);
+const mask = createCardMask();
+assert.equal(mask.length, 496 * 110);
+const at = (card, x, y) => mask[y * 496 + 16 + card * 118 + x];
+for (let card = 0; card < 4; card++) {
+  assert.equal(at(card, 55, 60), card + 1, 'hood');
+  assert.equal(at(card, 55, 43), 0, 'windscreen');
+  assert.equal(at(card, 45, 15), 0, 'background');
+  assert.equal(at(card, 0, 55), 0, 'border');
+}
+assert.equal(at(0, 37, 70), 5, 'Porsche stripe');
+assert.equal(at(0, 66, 74), 0, 'headlight');
+assert.equal(at(3, 37, 74), 0, 'Gulf roundel');
+assert.throws(() => patchCardShader(''), /Unsupported compose/);
+console.log('ok: GT card regions and paint uniforms');
+
 const pinnedShader = path.join(__dirname, '..', 'game', 'shaders', 'r3d.wgsl');
 if (fs.existsSync(pinnedShader)) {
+  const compose = fs.readFileSync(path.join(path.dirname(pinnedShader), 'compose.wgsl'), 'utf8');
+  const composed = patchCardShader(compose);
+  assert(composed.includes('front = paint_card(hq, front_s)'));
+  assert.throws(() => patchCardShader(composed), /Unsupported compose/);
+  const renderer = patch('webgpu-renderer.js', fs.readFileSync(path.join(__dirname, '..', 'game', 'webgpu-renderer.js'), 'utf8'));
+  // Count the original fields rather than assuming that the renderer's
+  // oversized backing array ends exactly where the shader's fields end.
+  const fields = compose.match(/struct Compose \{([^}]+)\}/)[1];
+  const offset = [...fields.matchAll(/vec([24])<f32>/g)].reduce((n, match) => n + Number(match[1]), 0);
+  assert(renderer.includes('cardPaint(cu, ' + offset + ')'));
+  assert(renderer.includes('this.composeUniform = device.createBuffer({ size: ' + (offset + 32) * 4 + ','));
   const realSource = fs.readFileSync(pinnedShader, 'utf8');
   const realPatched = Paint.patchPaintShader(realSource);
   assert(realPatched.includes('let packed_paint = i.micro >> 8u;'),

@@ -86,6 +86,8 @@ assert.match(renderer, /ScudAP\?\.garage/);
 assert.match(renderer, /suppliedAdapter \|\| await navigator\.gpu\.requestAdapter\(\)/);
 const shader = read('shaders/r3d.wgsl');
 assert.match(shader, /packed_paint/);
+assert.match(renderer, /cardPaint\(cu,/);
+assert.match(read('shaders/compose.wgsl'), /front = paint_card\(hq, front_s\)/);
 const version = read('version.js');
 const packageVersion = require('../package.json').version;
 assert.ok(version.includes(`CLIENT_VERSION = '${packageVersion}'`));

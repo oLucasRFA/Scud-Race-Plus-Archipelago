@@ -205,6 +205,36 @@
   const randomizedPaints = () => !!(ScudAP.client?.isConnected && ScudAP.client.slotData?.paint_unlocks);
   const paintUnlocked = name => !randomizedPaints() || !!ScudAP.game?.has(D.paintItem(name));
   const canUseCustomColor = () => !randomizedPaints() || palette.some(p => paintUnlocked(p.name));
+  // RAM phase 17 spans all three menus. Only substates 3 and 4 show
+  // the four GT cards (including the blinking confirmation).
+  function carSelect(heap) {
+    const ram = ScudAP.engine?.ram;
+    if (!ram || heap[ram + 0x104004] !== 17) return false;
+    const step = heap[ram + 0x180337];
+    return step === 3 || step === 4;
+  }
+  const cardOrder = [0, 2, 1, 3]; // Porsche, Ferrari, Viper, McLaren
+  const channels = ['primary', 'secondary'];
+  // Alpha enables each override independently, so black is distinct from reset.
+  function cardPaint(data, offset) {
+    if (!canUseCustomColor()) return false;
+    let enabled = false;
+    for (const id of cardOrder) {
+      for (const channel of channels) {
+        const hex = paintColors[id][channel];
+        if (hex) {
+          const rgb = parseInt(hex.slice(1), 16);
+          data[offset] = (rgb >> 16) / 255;
+          data[offset+1] = ((rgb >> 8) & 255) / 255;
+          data[offset+2] = (rgb & 255) / 255;
+          enabled = true;
+        }
+        data[offset+3] = hex ? 1 : 0;
+        offset += 4;
+      }
+    }
+    return enabled;
+  }
   function renderPalette() {
     const channel = el('Area').value;
     const current = paintColors[selected()][channel] || cars[selected()][channel === 'primary' ? 1 : 5];
@@ -260,7 +290,7 @@
   }
   function resetFactoryPaint() {
     const id = selected();
-    for (const channel of ['primary', 'secondary']) {
+    for (const channel of channels) {
       paintColors[id][channel] = null;
       localStorage.removeItem(key(id, channel));
     }
@@ -281,7 +311,7 @@
   ScudAP.client?.on('disconnected', refresh);
   canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); el('Spin').checked = false; };
   canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) rotation += e.movementX * .015; };
-  window.ScudAP.garage = {capture, panels, refresh};
+  window.ScudAP.garage = {capture, panels, carSelect, cardPaint, refresh};
   window.ScudAP.refreshGarage = refresh;
   refresh();
 

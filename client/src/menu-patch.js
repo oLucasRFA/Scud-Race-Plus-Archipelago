@@ -1,4 +1,5 @@
 'use strict';
+const { createCardMask } = require('./card-paint');
 // Adapt only the pinned host modules. Keep the fetched game tree disposable.
 function patch(file, source) {
   function replace(needle, replacement, required = true) {
@@ -26,6 +27,25 @@ function patch(file, source) {
     replace('if (motion) pad.steer = motion.read(pad.steer);', `if (window.ScudAP?.motion?.enabled) pad.steer = window.ScudAP.motion.read(pad.steer);
         else if (motion) pad.steer = motion.read(pad.steer);`);
   } else if (file === 'webgpu-renderer.js') {
+    // The pinned uniform reserves 40 floats but only declares 36 in WGSL.
+    // Append two RGBA values per card directly after scene_coeff.
+    const cardOffset = 36;
+    const composeFloats = cardOffset + 4 * 2 * 4;
+    replace('this.composeUniform = device.createBuffer({ size: 160,', `const cardMask = device.createTexture({
+      size: [SCREEN_W, 110], format: 'r8uint',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+    });
+    device.queue.writeTexture({ texture: cardMask }, (${createCardMask.toString()})(),
+      { bytesPerRow: SCREEN_W }, [SCREEN_W, 110]);
+    this.cardMaskView = cardMask.createView();
+    this.composeUniform = device.createBuffer({ size: ${composeFloats * 4},`);
+    replace('{ binding: 5, resource: { buffer: this.composeUniform } }',
+      '{ binding: 5, resource: { buffer: this.composeUniform } }, { binding: 6, resource: this.cardMaskView }');
+    replace('this.composeData = new Float32Array(40)', `this.composeData = new Float32Array(${composeFloats})`);
+    replace('this.flags = { clipHud:', `this.carSelect = window.ScudAP?.garage?.carSelect(heap);
+    this.flags = { clipHud:`);
+    replace('device.queue.writeBuffer(this.composeUniform, 0, cu);', `cu[9] = this.carSelect && window.ScudAP?.garage?.cardPaint(cu, ${cardOffset}) ? 1 : 0;
+    device.queue.writeBuffer(this.composeUniform, 0, cu);`);
     replace("put('cpu', u32[2], u32[1] * VERTEX_BYTES);", `const painted = window.ScudAP?.garage?.panels(heap, u32);
     if (painted) {
       this.ensurePull('cpu', painted.byteLength);
