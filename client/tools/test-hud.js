@@ -15,10 +15,24 @@ assert.match(hud, /const defaultWidgets = \['live', 'checks', 'goal', 'overtakes
   'the four requested windows should be enabled by default');
 assert.match(hud, /resize:both/, 'HUD windows should be independently resizable');
 assert.match(hud, /setInterval\(render, 1000\)/, 'HUD fallback rendering should avoid excessive polling');
+assert.doesNotMatch(hud, /setInterval\(syncHudVisibility,\s*250\)/,
+  'HUD collision detection must not poll four times per second');
+assert.match(hud, /function widgetRect\(node\)/,
+  'hidden windows must retain their saved collision footprint');
+assert.match(hud, /const saved = geometry\[node\.dataset\.widget\]/,
+  'collision detection must use saved geometry after a window is hidden');
+assert.match(hud, /function scheduleHudVisibility\(\)/,
+  'visibility updates should be coalesced into animation frames');
+assert.match(hud, /transitionend/,
+  'menu transitions should trigger a final collision check');
+assert.match(hud, /scheduleGeometrySave\(\)/,
+  'geometry writes should be debounced during resize');
 assert.doesNotMatch(hud, /setInterval\(render, 250\)/, 'HUD should not redraw four times per second');
 assert.match(hud, /hudTransparent/, 'HUD settings should expose transparent backgrounds');
 assert.match(hud, /scudap\.hud\.transparent/, 'transparent preference should persist locally');
 assert.match(hud, /data-transparent="true"/, 'transparent mode should remove HUD fills');
+assert.match(hud, /hud-metric-icon\)\{\-webkit-text-stroke:\.55px #000/,
+  'transparent HUD text and metric icons should receive a black outline');
 assert.doesNotMatch(hud, /\.hud-check-meter\{display:none\}/, 'transparent mode must preserve milestone progress bars');
 assert.match(hud, /\.hud-check-meter\{height:5px/, 'Next Checks progress bars remain visible with transparent windows');
 assert.match(hud, /const widgetOrder = \['live', 'checks', 'goal', 'overtakes'\]/, 'only the four useful HUD windows should be configurable');
