@@ -11,7 +11,8 @@ assert.equal(electronPackage.version, '45.8.2', 'Electron must match the pinned 
 assert.equal(typeof electronBinary, 'string', 'Electron must resolve to its executable path');
 assert.ok(fs.existsSync(electronBinary), `Electron executable is missing: ${electronBinary}`);
 
-const result = spawnSync(electronBinary, ['--version'], {
+const electronArgs = process.platform === 'linux' ? ['--no-sandbox', '--version'] : ['--version'];
+const result = spawnSync(electronBinary, electronArgs, {
   encoding: 'utf8',
   timeout: 30000,
   windowsHide: true,
