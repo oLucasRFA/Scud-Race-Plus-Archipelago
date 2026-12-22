@@ -71,10 +71,21 @@
     get enabled() { return enabled(); },
     read(stick) { return ready() && Math.abs(stick) <= 8 ? Math.round(steer) : stick; },
   };
-  setInterval(() => {
-    if (!card.open) return;
+  let statusTimer = null;
+  function updateStatus() {
     el('Level').value = ready() ? steer : 0;
     el('Status').textContent = !enabled() ? 'Off' : ready() ? 'Live · ' + Math.round(steer) + '%' : 'Waiting for motion · stick active';
-  }, 100);
+  }
+  function syncStatusTimer() {
+    if (card.open && statusTimer === null) {
+      updateStatus();
+      statusTimer = setInterval(updateStatus, 100);
+    } else if (!card.open && statusTimer !== null) {
+      clearInterval(statusTimer);
+      statusTimer = null;
+    }
+  }
+  card.addEventListener('toggle', syncStatusTimer);
+  syncStatusTimer();
   if (enabled()) apply();
 })();
