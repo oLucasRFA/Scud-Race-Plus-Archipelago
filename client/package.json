@@ -10,7 +10,7 @@
     "fetch-game": "node scripts/fetch-game.js",
     "start": "electron .",
     "dev": "electron . --enable-logging",
-    "test": "npm run test:finder && npm run test:client && npm run test:game && npm run test:patch && npm run test:yaml && npm run test:ui && npm run test:paint",
+    "test": "npm run test:finder && npm run test:client && npm run test:game && npm run test:patch && npm run test:yaml && npm run test:ui && npm run test:paint && npm run test:electron",
     "test:finder": "node tools/test-finder.js",
     "test:client": "node tools/test-client.js",
     "test:game": "node tools/test-game.js && node tools/test-race-map.js",
@@ -20,10 +20,12 @@
     "dist:dir": "electron-builder --dir",
     "test:yaml": "node tools/test-yaml.js",
     "test:ui": "node tools/test-stats-renderer.js",
-    "test:paint": "node tools/test-paint.js"
+    "test:paint": "node tools/test-paint.js",
+    "postinstall": "install-electron --no",
+    "test:electron": "node tools/test-electron.js"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
+    "electron": "45.8.2",
     "electron-builder": "^25.1.8"
   },
   "build": {

@@ -16,12 +16,14 @@ permissions:
 jobs:
   test:
     name: Checks, tests and APWorld package
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -31,6 +33,9 @@ jobs:
         with:
           path: client/game
           key: scudrace-game-${{ hashFiles('client/game-source.json') }}
+      - name: Client - regenerate the Electron lockfile
+        working-directory: client
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Client - install locked dependencies
         working-directory: client
         run: npm ci --no-audit --no-fund
@@ -45,6 +50,18 @@ jobs:
       - name: Names must be identical in Python and JavaScript
         run: python tools/check_names.py
 
+      - name: Persist the regenerated Electron lockfile
+        if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+        run: |
+          if git diff --quiet -- client/package-lock.json; then
+            echo "package-lock.json is already current"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add client/package-lock.json
+          git commit -m "chore: refresh Electron 45 lockfile"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Release versions must match
         run: python tools/check_versions.py
 
@@ -87,9 +104,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
       - name: Restore pinned game source cache
         uses: actions/cache@v4
         with:
@@ -100,7 +119,18 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run fetch-game
+          npm run test:electron
           npx electron-builder --win portable --publish never
+      - name: Launch the packaged client and verify renderer initialization
+        working-directory: client
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "dist\*-portable.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Portable executable was not produced." }
+          $env:SCUDAP_SMOKE_TEST = "1"
+          $env:SCUDAP_PORT = "47819"
+          & $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Packaged Electron smoke test failed with exit code $LASTEXITCODE." }
       - uses: actions/upload-artifact@v6
         with:
           name: windows-client

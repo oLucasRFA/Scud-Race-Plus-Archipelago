@@ -31,6 +31,7 @@ const { patchPaintShader } = require('./overlay/paint-utils');
 // ----------------------------------------------------------------------------
 const PORT = Number(process.env.SCUDAP_PORT) || 47811;
 const HOST = '127.0.0.1';
+const SMOKE_TEST = process.env.SCUDAP_SMOKE_TEST === '1';
 const ORIGIN = `http://${HOST}:${PORT}`;
 
 // Development: client/game ; packaged: resources/game
@@ -393,6 +394,7 @@ require('electron').ipcMain.on('scud-motion-select', (event, slot) => {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
+    show: !SMOKE_TEST,
     icon: path.join(__dirname, 'icon.png'),
     width: 1280,
     height: 820,
@@ -428,6 +430,50 @@ function createWindow() {
 
   mainWindow.loadURL(`${ORIGIN}/`);
   mainWindow.on('closed', () => { mainWindow = null; });
+
+  if (SMOKE_TEST) {
+    let finished = false;
+    const finish = (code, message) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      if (code === 0) console.log('[ScudAP] packaged Electron smoke test passed:', message);
+      else console.error('[ScudAP] packaged Electron smoke test failed:', message);
+      app.exit(code);
+    };
+    const timeout = setTimeout(() => finish(1, 'renderer did not finish loading within 30 seconds'), 30000);
+    mainWindow.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+      if (isMainFrame) finish(1, `main frame failed (${code}): ${description} (${url})`);
+    });
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      finish(1, `renderer exited: ${details.reason} (exit code ${details.exitCode})`);
+    });
+    mainWindow.webContents.once('did-finish-load', () => {
+      const deadline = Date.now() + 20000;
+      const verify = async () => {
+        if (finished) return;
+        try {
+          const state = await mainWindow.webContents.executeJavaScript(`(() => ({
+            origin: location.origin,
+            title: document.title,
+            gameCanvas: !!document.getElementById('screen'),
+            overlayHost: !!document.getElementById('scudap-host'),
+            apClient: !!window.ScudAP?.client,
+            apGame: !!window.ScudAP?.game,
+            paintUtilities: !!window.ScudAPPaint
+          }))()`);
+          const ready = state.origin === ORIGIN && state.gameCanvas && state.overlayHost
+            && state.apClient && state.apGame && state.paintUtilities;
+          if (ready) return finish(0, JSON.stringify(state));
+          if (Date.now() >= deadline) return finish(1, `renderer initialized incompletely: ${JSON.stringify(state)}`);
+        } catch (error) {
+          if (Date.now() >= deadline) return finish(1, `renderer check failed: ${error.message}`);
+        }
+        setTimeout(verify, 250);
+      };
+      verify();
+    });
+  }
 }
 
 app.on('second-instance', () => {

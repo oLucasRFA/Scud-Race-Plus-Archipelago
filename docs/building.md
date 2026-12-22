@@ -6,9 +6,9 @@ builds. Never include a ROM, player data or credentials in a commit.
 
 ## Local development
 
-Install Git, Node.js 22, Python 3.12 and an Archipelago checkout. The committed
+Install Git, Node.js 24, Python 3.12 and an Archipelago checkout. The committed
 \`client/package-lock.json\` pins desktop dependencies; use \`npm ci\` for
-reproducible installs. CI validates the world against Archipelago 0.6.4 and
+reproducible installs. The package postinstall step explicitly downloads the pinned Electron binary (Electron 42 and newer no longer download it during dependency installation). CI validates the world against Archipelago 0.6.4 and
 the current development branch. Clone your fork and run these commands from
 its root.
 
@@ -25,11 +25,11 @@ The fetch script uses the revision in [game-source.json](../client/game-source.j
 and fetches only that pinned commit, not the entire upstream Git history. The
 fetched game is ignored by Git. CI caches it using the source manifest as the
 cache key. Make persistent changes to the integration in \`client/src\`. A ROM
-is only needed to play. The client tests replay race samples and check that
+is only needed to play. The Windows CI also launches the packaged executable in a hidden smoke-test mode and checks that the game canvas, Archipelago client and paint utilities initialize. The client tests replay race samples and check that
 the host and worker patches still match the pinned game.
 
 The test command runs the finder, protocol client, game and race-map,
-engine-patch and desktop integration, YAML and Stats renderer tests. These
+engine-patch, desktop integration and Electron runtime-version smoke tests, YAML and Stats renderer tests. These
 automated tests use fixtures and stubs where possible; they do not replace a
 smoke test with your own legal ROM, a physical controller when testing motion
 input, and a live Archipelago server when validating multiplayer behavior.
