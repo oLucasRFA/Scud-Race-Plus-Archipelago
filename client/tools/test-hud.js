@@ -21,7 +21,7 @@ assert.match(hud, /race && race\.valid && client\.isConnected/,
   'LIVE must only appear for a valid race connected to Archipelago');
 assert.match(hud, /Number\(race\.overtakes\)/,
   'the overtakes window must show the current race counter');
-assert.match(hud, /text\.textContent = id === 'goal' \? '🏆' : '↗'/,
+assert.match(hud, /icon\.textContent = id === 'goal' \? '🏆' : '↗'/,
   'goal and overtakes windows should use the trophy and Stats arrow icons');
 assert.match(hud, /hudWidgetOptions/, 'the settings should expose per-window visibility checkboxes');
 assert.match(hud, /Closest checks to show \(1–5\)/,
