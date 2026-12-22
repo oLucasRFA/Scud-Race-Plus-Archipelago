@@ -24,6 +24,7 @@
   const byX = new Map(), models = cars.map(() => new Map());
   const primaryBodyColors = cars.map(() => null);
   const secondaryBodyColors = cars.map(() => null);
+  const emptyPaintColors = cars.map(() => Object.freeze({ primary: null, secondary: null }));
   cars.forEach((car, id) => car[4].forEach(([size, x, hash], section) =>
     byX.set(x, {size, hash, id, section})));
   const key = (id, channel) => 'scudap.paint.' + id + '.' + channel;
