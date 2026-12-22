@@ -87,16 +87,16 @@ function main() {
   const { file: htmlFile, source: originalHtml } = read('index.html');
   let html = patchBuildVersionHtml(originalHtml, VERSION);
   const injected = [
-    \`<script src="/ap/ap-inject.js" data-client-version="\${VERSION}"></script>\`,
+    `<script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script>`,
     '<link rel="stylesheet" href="/ap/menu.css">',
     '<style id="scudap-build-version-style">#buildVersion time{display:none!important}</style>',
     '<script defer src="/ap/garage.js"></script>',
-  ].join('\\n');
+  ].join('\n');
   if (!/<head[^>]*>/i.test(html)) fail('Game index.html has no head element.');
-  html = html.replace(/<head[^>]*>/i, head => head + '\\n' + injected);
+  html = html.replace(/<head[^>]*>/i, head => head + '\n' + injected);
 
   // Match the Windows client branding without introducing a Node/Electron dependency.
-  html = html.replace(/<aside id="projectSupport"[^>]*>[\\s\\S]*?<\\/aside>/, \`
+  html = html.replace(/<aside id="projectSupport"[^>]*>[\s\S]*?<\/aside>/, `
     <aside id="projectSupport" class="project-support" aria-label="Support this project">
       <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
         <a class="ui-button ui-secondary" href="https://github.com/sponsors/johannruiz"
@@ -106,7 +106,7 @@ function main() {
       </div>
       <p id="projectSupportText" style="white-space:normal">Original web port by johannruiz.
         Archipelago mod by LucasRFA and DesertCoach.</p>
-    </aside>\`);
+    </aside>`);
   fs.writeFileSync(htmlFile, html, 'utf8');
 
   const metadata = {
@@ -115,7 +115,7 @@ function main() {
     gameCommit: GAME_SOURCE.ref,
     buildTarget: 'android-webview',
   };
-  fs.writeFileSync(path.join(WWW_DIR, 'scudap-build.json'), JSON.stringify(metadata, null, 2) + '\\n');
+  fs.writeFileSync(path.join(WWW_DIR, 'scudap-build.json'), JSON.stringify(metadata, null, 2) + '\n');
   console.log('[Android build] Prepared WebView assets at ' + WWW_DIR);
   console.log('[Android build] Client ' + VERSION + ' · game ' + GAME_SOURCE.ref);
 }
