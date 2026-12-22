@@ -45,18 +45,30 @@
     return palette;
   }
 
-  function contrastText(hex) {
-    if (!isHex(hex)) return '#ffffff';
+  function relativeLuminance(hex) {
+    if (!isHex(hex)) return 0;
     const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255);
     const linear = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-    const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-    return luminance > 0.43 ? '#15191f' : '#ffffff';
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  }
+
+  function contrastRatio(foreground, background) {
+    const a = relativeLuminance(foreground), b = relativeLuminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+
+  function contrastText(primary, primaryDark = primary) {
+    if (!isHex(primary) || !isHex(primaryDark)) return '#ffffff';
+    const backgrounds = [primary, primaryDark];
+    const blackScore = Math.min(...backgrounds.map(color => contrastRatio('#15191f', color)));
+    const whiteScore = Math.min(...backgrounds.map(color => contrastRatio('#ffffff', color)));
+    return blackScore >= whiteScore ? '#15191f' : '#ffffff';
   }
 
   function resolveTheme(value, customValue) {
     const id = normalizeThemeId(value);
     const palette = id === 'custom' ? normalizePalette(customValue) : THEMES[id];
-    return { id, label: id === 'custom' ? 'Custom' : THEMES[id].label, ...palette, text: contrastText(palette.primary) };
+    return { id, label: id === 'custom' ? 'Custom' : THEMES[id].label, ...palette, text: contrastText(palette.primary, palette.primaryDark) };
   }
 
   function buildThemeCss(value, customValue) {
@@ -91,6 +103,7 @@
     normalizeThemeId,
     normalizePalette,
     contrastText,
+    contrastRatio,
     resolveTheme,
     buildThemeCss,
   };
