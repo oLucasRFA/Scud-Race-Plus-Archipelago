@@ -22,8 +22,12 @@ assert.match(hud, /data-transparent="true"/, 'transparent mode should remove HUD
 assert.doesNotMatch(hud, /\.hud-check-meter\{display:none\}/, 'transparent mode must preserve milestone progress bars');
 assert.match(hud, /\.hud-check-meter\{height:5px/, 'Next Checks progress bars remain visible with transparent windows');
 assert.match(hud, /const widgetOrder = \['live', 'checks', 'goal', 'overtakes'\]/, 'only the four useful HUD windows should be configurable');
-assert.match(hud, /panelOpen = apPanel\.classList\.contains\('open'\)/, 'HUD visibility should follow the Archipelago panel state');
-assert.match(hud, /hudLayer\.hidden = !enabled\.checked \|\| panelOpen/, 'HUD windows should hide while the Archipelago panel is open');
+assert.match(hud, /getElementById\('menuDialog'\)/, 'HUD collision detection should include the game's main menu and its nested screens');
+assert.match(hud, /const apPanel = root\.querySelector\('\.panel'\)/, 'HUD collision detection should include the Archipelago panel');
+assert.match(hud, /function rectsOverlap\(a, b\)/, 'HUD visibility should be decided using actual rectangle intersections');
+assert.match(hud, /node\.hidden = blockers\.some\(blocker => rectsOverlap\(rect, blocker\)\)/, 'only HUD windows intersecting an open UI should be hidden');
+assert.match(hud, /menuObserver\.observe\(document\.documentElement/, 'HUD collision state should follow main-menu visibility changes');
+assert.doesNotMatch(hud, /hudLayer\.hidden = !enabled\.checked/, 'opening a menu must not hide the entire HUD layer');
 assert.doesNotMatch(hud, /title: '(Course|Car|Transmission|Lap)'/, 'obsolete race selection widgets should be removed');
 assert.match(hud, /is-manipulating/, 'dragging and resizing should show a temporary footprint');
 assert.match(hud, /rgba\(55,63,74,\.78\)/, 'the manipulation footprint should be dark and translucent');

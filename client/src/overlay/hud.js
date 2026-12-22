@@ -119,9 +119,50 @@
   const hudLayer = document.createElement('div');
   hudLayer.id = 'scudapHudLayer';
   const apPanel = root.querySelector('.panel');
-  let panelOpen = !!(apPanel && apPanel.classList.contains('open'));
+  const menuDialog = document.getElementById('menuDialog');
+
+  function visibleRect(element) {
+    if (!element || !element.isConnected || element.hidden) return null;
+    const style = window.getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return null;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return rect;
+  }
+
+  function rectsOverlap(a, b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }
+
+  function blockingRects() {
+    const rects = [];
+    const menuRect = visibleRect(menuDialog);
+    if (menuRect) rects.push(menuRect);
+
+    // Cover any other native or accessible modal, such as a separate settings
+    // dialog, without treating the full-screen launcher backdrop as UI.
+    for (const element of document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]')) {
+      if (element === menuDialog || element.closest('#scudap-host')) continue;
+      const rect = visibleRect(element);
+      if (rect) rects.push(rect);
+    }
+
+    const apRect = visibleRect(apPanel);
+    if (apRect) rects.push(apRect);
+    return rects;
+  }
+
   function syncHudVisibility() {
-    hudLayer.hidden = !enabled.checked || panelOpen;
+    const active = enabled.checked;
+    const blockers = active ? blockingRects() : [];
+    for (const node of widgetNodes.values()) {
+      if (!active) {
+        node.hidden = true;
+        continue;
+      }
+      const rect = node.getBoundingClientRect();
+      node.hidden = blockers.some(blocker => rectsOverlap(rect, blocker));
+    }
   }
   hudLayer.setAttribute('aria-live', 'polite');
   root.appendChild(hudLayer);
@@ -399,6 +440,7 @@
       if (node.parentNode !== hudLayer) hudLayer.appendChild(node);
       node.hidden = false;
     }
+    syncHudVisibility();
     for (const [id, input] of widgetInputs) input.checked = active.has(id);
     saveWidgetIds();
     saveGeometry();
@@ -585,7 +627,8 @@
   }
 
   function render() {
-    if (!enabled.checked || hudLayer.hidden) return;
+    if (!enabled.checked) return;
+    syncHudVisibility();
     const game = AP.game;
     const race = game.race;
     let goal = { text: client.isConnected ? 'Goal progress unavailable' : 'Not connected', detail: 'Archipelago objective' };
@@ -629,12 +672,29 @@
   applyOpacity(false);
   syncWidgets();
   syncHudVisibility();
+
+  // The game's main launcher is outside our Shadow DOM. Watch its visibility
+  // and layout as well as the Archipelago panel's own Shadow DOM state.
+  const menuObserver = new MutationObserver(syncHudVisibility);
+  menuObserver.observe(document.documentElement, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-hidden'],
+  });
   if (apPanel) {
-    new MutationObserver(() => {
-      panelOpen = apPanel.classList.contains('open');
-      syncHudVisibility();
-    }).observe(apPanel, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncHudVisibility).observe(apPanel, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    });
   }
+  if (typeof ResizeObserver === 'function') {
+    const blockerResizeObserver = new ResizeObserver(syncHudVisibility);
+    if (menuDialog) blockerResizeObserver.observe(menuDialog);
+    if (apPanel) blockerResizeObserver.observe(apPanel);
+  }
+  // Catch menu entrance/exit transitions that move a panel without resizing it.
+  setInterval(syncHudVisibility, 250);
+
   window.addEventListener('resize', () => {
     for (const [id, node] of widgetNodes) {
       const rect = node.getBoundingClientRect();
@@ -648,6 +708,7 @@
       geometry[id] = next;
     }
     saveGeometry();
+    syncHudVisibility();
   });
 
   client.on('status', render);
