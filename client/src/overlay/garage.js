@@ -15,7 +15,10 @@
     ['Ferrari F40', '#f5dc20', 1.15, 1.42, [[1227,1061003264,1613052207],[420,3209297920,559688309],[696,3201646592,3240266597]], '#183f8a'],
     ['McLaren F1 GTR', '#174778', 1.13, 1.61, [[1260,3197386752,952124117],[1041,3184197632,3290767655],[714,1053687808,3493372957]], '#f07828'],
   ];  const Paint = window.ScudAPPaint;
-  if (!Paint) throw new Error('ScudAP paint utilities did not load.');
+  if (!Paint) {
+    console.error('[ScudAP] Paint utilities did not load; GT paint studio was skipped.');
+    return;
+  }
   function initializeGarage(experimentalPanel) {
     if (ScudAP.garage) return;
   const byX = new Map(), models = cars.map(() => new Map());
