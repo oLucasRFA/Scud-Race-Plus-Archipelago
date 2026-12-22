@@ -150,7 +150,7 @@ function serveFile(req, res, filePath) {
       let html = fs.readFileSync(filePath, 'utf8');
       // Replace the stale upstream placeholder before the menu is rendered.
       html = require('./menu-patch').patchBuildVersionHtml(html, app.getVersion());
-      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><script defer src="/ap/motion.js"></script><script defer src="/ap/garage.js"></script>`;
+      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script><script defer src="/ap/garage.js"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;

@@ -5,6 +5,7 @@ const path = require('node:path');
 const { crc, subscribe, decode } = require('../src/dsu');
 const { patch, patchVersion, patchBuildVersionHtml } = require('../src/menu-patch');
 const clientVersion = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).version;
+function mainTextDoesNotNeedToBeRewritten(source) { return source.includes("import { CLIENT_VERSION, RELEASE_DATE } from './version.js';") && source.includes('RELEASE_DATE.split'); }
 
 const request = subscribe(2);
 assert.equal(request.length, 28);
@@ -42,13 +43,14 @@ if (fs.existsSync(game)) {
   assert.throws(() => patchVersion(versionSource, 'bad'), /Invalid ScudRaceAP application version/);
   const menuSource = fs.readFileSync(path.join(game, 'main.js'), 'utf8');
   const patchedMenu = patch('main.js', menuSource);
-  assert(patchedMenu.includes("import { CLIENT_VERSION } from './version.js';"));
-  assert(patchedMenu.includes('el?.replaceChildren(`v${CLIENT_VERSION}`)'));
-  assert(!patchedMenu.includes('RELEASE_DATE.split'));
+  assert(patchedMenu.includes("import { CLIENT_VERSION, RELEASE_DATE } from './version.js';"));
+  assert(patchedMenu.includes('RELEASE_DATE.split'));
+  assert(patchedMenu.includes('getPad: () => {'));
   const indexSource = fs.readFileSync(path.join(game, 'index.html'), 'utf8');
   const patchedIndex = patchBuildVersionHtml(indexSource, clientVersion);
   assert(patchedIndex.includes('>v' + clientVersion + '</small>'));
   assert(!patchedIndex.includes('v0.9.8 ·'));
+  assert(mainTextDoesNotNeedToBeRewritten(patchedMenu));
   for (const file of ['main.js','input.js','webgpu-renderer.js']) {
     const source = fs.readFileSync(path.join(game,file),'utf8');
     assert.notEqual(patch(file,source), source);

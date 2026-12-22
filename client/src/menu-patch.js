@@ -6,8 +6,6 @@ function patch(file, source) {
     source = source.replace(needle, () => replacement);
   }
   if (file === 'main.js') {
-    replace("import { CLIENT_VERSION, RELEASE_DATE } from './version.js';", "import { CLIENT_VERSION } from './version.js';");
-    replace("// Footer version from version.js, the same one the rooms check (2026-11-18).\n{ const el = $('buildVersion'), time = document.createElement('time'), [y, m, d] = RELEASE_DATE.split('-'); time.dateTime = RELEASE_DATE; time.textContent = `${d}.${m}.${y.slice(2)}`; el?.replaceChildren(`v${CLIENT_VERSION} · `, time); }", "// Display the desktop application version, not the embedded web-port version/date.\n{ const el = $('buildVersion'); el?.replaceChildren(`v${CLIENT_VERSION}`); }");
     replace("getPad: navigationGamepad, isOpen:", `getPad: () => {
     // Let the bindings, axis meters and deadzone tests own every button.
     const editing = !$('settingsModal').hidden &&
