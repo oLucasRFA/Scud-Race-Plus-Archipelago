@@ -35,6 +35,24 @@ const version = read('version.js');
 const packageVersion = require('../package.json').version;
 assert.ok(version.includes(`CLIENT_VERSION = '${packageVersion}'`));
 
+const nativePath = path.join(clientDir, 'android', 'app', 'src', 'main', 'java', 'io', 'github', 'scudraceap', 'MainActivity.java');
+const nativeHost = fs.readFileSync(nativePath, 'utf8');
+assert.match(nativeHost, /WebViewAssetLoader/);
+assert.match(nativeHost, /CROSS_ORIGIN_ISOLATED_ALLOWLIST/);
+assert.match(nativeHost, /setCrossOriginIsolatedAllowlist/);
+assert.match(nativeHost, /Document-Isolation-Policy/);
+assert.match(nativeHost, /onShowFileChooser/);
+assert.match(nativeHost, /parseResult/);
+
+const addressSource = fs.readFileSync(path.join(clientDir, 'src', 'overlay', 'ap-game.js'), 'utf8');
+assert.match(addressSource, /LOCAL_ADDRESSES_KEY/);
+assert.match(addressSource, /writeLocalAddresses/);
+
+const gradle = fs.readFileSync(path.join(clientDir, 'android', 'app', 'build.gradle'), 'utf8');
+assert.match(gradle, /androidx\.webkit:webkit:1\.18\.0/);
+assert.match(gradle, /compileSdk 37/);
+assert.match(gradle, /minSdk 26/);
+
 const metadata = JSON.parse(read('scudap-build.json'));
 const gameSource = JSON.parse(fs.readFileSync(path.join(clientDir, 'game-source.json'), 'utf8'));
 assert.equal(metadata.clientVersion, packageVersion);
