@@ -277,7 +277,21 @@
   client.on('connected', lockPageOptions);
   client.on('disconnected', lockPageOptions);
   client.on('items', lockPageOptions);
-  lockPageOptions();
+
+  // ap-game.js can execute before the page's module script finishes building
+  // the menu. Observe only until both selects exist, then release the observer.
+  const reverseSelectsReady = () =>
+    !!document.getElementById('singleReverse') && !!document.getElementById('roomReverse');
+  if (reverseSelectsReady()) {
+    lockPageOptions();
+  } else if (document.documentElement) {
+    const reverseMenuObserver = new MutationObserver(() => {
+      if (!reverseSelectsReady()) return;
+      lockPageOptions();
+      reverseMenuObserver.disconnect();
+    });
+    reverseMenuObserver.observe(document.documentElement, { childList: true, subtree: true });
+  }
 
   // ---------------------------------------------------------------------------
   // Finished race -> checks
