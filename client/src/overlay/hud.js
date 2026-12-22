@@ -39,14 +39,14 @@
 
   function defaultGeometry(id) {
     const defaults = {
-      live: { x: 18, y: 18, width: 146, height: 58 },
-      checks: { x: 18, y: 84, width: 280, height: 190 },
+      live: { x: 18, y: 18, width: 146, height: 76 },
+      checks: { x: 18, y: 102, width: 280, height: 190 },
       goal: { x: window.innerWidth - 254, y: 18, width: 236, height: 92 },
       overtakes: { x: window.innerWidth - 208, y: 120, width: 190, height: 84 },
-      course: { x: 18, y: 286, width: 214, height: 82 },
-      car: { x: 244, y: 286, width: 214, height: 82 },
-      transmission: { x: 470, y: 286, width: 214, height: 82 },
-      lap: { x: 18, y: 378, width: 168, height: 82 },
+      course: { x: 18, y: 304, width: 214, height: 82 },
+      car: { x: 244, y: 304, width: 214, height: 82 },
+      transmission: { x: 470, y: 304, width: 214, height: 82 },
+      lap: { x: 18, y: 396, width: 168, height: 82 },
     };
     return { ...(defaults[id] || defaults.live) };
   }
