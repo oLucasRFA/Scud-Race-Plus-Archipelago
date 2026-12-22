@@ -39,4 +39,18 @@ assert(patched.includes('paint_brightness'));
 assert(patched.includes('mix(c.rgb, painted, paint_mask)'));
 assert.equal(patched.split('var c = t * col;').length, 2);
 assert.throws(() => Paint.patchPaintShader('var c = t * col; var c = t * col;'), /exactly one/);
+const fs = require('fs');
+const path = require('path');
+const pinnedShader = path.join(__dirname, '..', 'game', 'shaders', 'r3d.wgsl');
+if (fs.existsSync(pinnedShader)) {
+  const realSource = fs.readFileSync(pinnedShader, 'utf8');
+  const realPatched = Paint.patchPaintShader(realSource);
+  assert(realPatched.includes('let textured = (flags & TEXTURED) != 0u;'),
+    'the pinned game shader receives the texture-aware paint branch');
+  assert.equal(realPatched.split('var c = t * col;').length, 2,
+    'the pinned shader has exactly one paint insertion point');
+  console.log('ok: pinned game shader paint patch');
+} else {
+  console.log('skipped: pinned game shader not fetched (run npm run fetch-game)');
+}
 console.log('all paint customization tests passed');

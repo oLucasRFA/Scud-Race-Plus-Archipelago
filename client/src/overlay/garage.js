@@ -426,8 +426,10 @@
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
     }
     return {load,draw() {
-      const primaryHex = paintColors[selected()].primary || cars[selected()][1];
-      const secondaryHex = paintColors[selected()].secondary || cars[selected()][5];
+      const selectedPaints = randomizedPaints() && !canUseCustomColor()
+        ? {primary: null, secondary: null} : paintColors[selected()];
+      const primaryHex = selectedPaints.primary || cars[selected()][1];
+      const secondaryHex = selectedPaints.secondary || cars[selected()][5];
       const primaryRgb = parseInt(primaryHex.slice(1), 16);
       const secondaryRgb = parseInt(secondaryHex.slice(1), 16);
       gl.uniform3f(paintPrimary, (primaryRgb >> 16) / 255, ((primaryRgb >> 8) & 255) / 255, (primaryRgb & 255) / 255);
