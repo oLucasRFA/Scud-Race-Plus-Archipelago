@@ -11,7 +11,7 @@ function patch(file, source) {
     return true;
   }
   if (file === 'main.js') {
-    const navigationHook = /getPad:\\s*navigationGamepad\\s*,\\s*isOpen:/;
+    const navigationHook = /getPad:\s*navigationGamepad\s*,\s*isOpen:/;
     if (navigationHook.test(source)) {
       source = source.replace(navigationHook, `getPad: () => {
     // Let the bindings, axis meters and deadzone tests own every button.
