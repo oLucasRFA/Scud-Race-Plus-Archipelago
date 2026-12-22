@@ -1,0 +1,49 @@
+# Android APK
+
+The Android app is a native WebView shell around the exact pinned Scud Race Plus
+web client and the existing Archipelago overlay. It reuses the mobile touch
+layout and phone tilt steering from the pinned web source.
+
+## Build locally
+
+Install Node.js 24, Git, JDK 17, Android SDK Platform 37 and Android Build Tools
+36.0.0. Then run:
+
+```sh
+cd client
+npm ci
+npm run fetch-game
+npm run build:android
+npm run test:android
+cd android
+gradle --no-daemon -PscudapVersion=1.5.0 assembleDebug
+```
+
+The installable debug APK is written to
+`client/android/app/build/outputs/apk/debug/app-debug.apk`. Debug builds are
+signed with the standard Android debug key and can be installed directly.
+They are not production release signatures for Google Play.
+
+## Android runtime
+
+- AndroidX WebViewAssetLoader serves the app from a stable HTTPS origin.
+- A narrow WebView profile allowlist plus Document-Isolation-Policy enables
+  SharedArrayBuffer for the trusted app origin. Wildcard origins are not used.
+- The app adds the COOP/COEP headers required by the game and its workers.
+- The Android document picker imports the player's own ROM ZIP.
+- The original touch layout and DeviceOrientationEvent tilt steering are
+  included from the pinned game source.
+- Custom RAM maps fall back to origin-local storage when the desktop
+  /ap-user writable route is unavailable.
+
+The APK does not contain a ROM. Users must select their own legally obtained
+MAME scudplus dump. The installed Android System WebView must expose the
+cross-origin-isolated allowlist API, and the device GPU driver must support
+the WebGPU features required by the recompilation. The app displays an update
+message if the required WebView API is not available.
+
+## CI
+
+GitHub Actions builds the APK on every branch push and pull request after the
+game asset preparation checks. The artifact is named android-apk. Version tags
+also attach the APK to the generated GitHub Release draft.
