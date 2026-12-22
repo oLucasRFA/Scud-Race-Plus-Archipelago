@@ -264,23 +264,32 @@ installation, so a local check is not presented as remote activity.
 ### Custom race HUD
 
 The **Race HUD** settings are in **F9 → Stats**. Enable **Show race HUD** to
-display the compact in-game panel. You can choose its screen corner, size and
-opacity, enable event sounds, and hide low-priority notifications.
+display the floating in-game windows. Use the individual checkboxes to choose
+which windows are visible. The defaults are the race-recording indicator,
+next checks, goal progress and overtakes. Optional windows can show the
+current course, car, transmission and lap. Race position is not repeated
+because the game already displays it.
 
-The layout editor can be enabled to drag widgets into a new order, remove
-widgets or add them again. Available widgets show the current course, car,
-transmission, race position, lap, overtakes, Archipelago goal progress and
-the next unfinished checks. The default layout includes course, position, lap,
-overtakes, goal progress and next checks.
+Every HUD window can be moved independently by dragging its title bar and
+resized from its lower-right corner. Each window remembers its own position
+and dimensions on this computer. The text and icons adapt to the available
+window size.
 
-The **Next checks** widget can show one to five of the closest unfinished
-overtake, lap and race-finish milestones. Each entry includes its current
-progress and a progress bar. Completed or no-longer-relevant entries fade out
-as the list updates.
+The **LIVE** indicator appears only while a valid race is active and the
+Archipelago connection is recording it. It uses a red dot and red outlined
+text. The **Goal progress** window includes a trophy icon. **Overtakes** shows
+the number of passes made in the current race and uses the same rising-arrow
+symbol as the Stats menu.
+
+The **Next checks** window shows three unfinished overtake, lap and race-finish
+milestones by default. Change the count from one to five in the HUD settings.
+Each entry includes its current progress and a progress bar. Completed or
+no-longer-relevant entries fade out as the list updates.
 
 HUD colors can use the Scud Race palette or **Custom** colors. Custom mode
-provides separate primary and accent color pickers. Widget order, colors and
-other HUD preferences are saved locally on this computer.
+provides separate primary and accent color pickers. The opacity control,
+window visibility, positions, dimensions and colors are saved locally on this
+computer.
 
 ### Checks, themes and settings backup
 
@@ -295,7 +304,7 @@ panel, not the game's original menu or HUD.
 
 Use **Settings backup** in the Stats area to export or restore supported local
 preferences. The backup includes panel dimensions, interface theme, HUD
-visibility and layout, custom HUD colors, notification preferences, controller
+visibility, each floating HUD window's position and dimensions, custom HUD colors, notification preferences, controller
 configuration, GT paint colors, YAML presets and the compatible game memory
 map. It does not include passwords or server credentials, pending location
 checks, race progress or synchronized race history. A restored memory map must
