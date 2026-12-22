@@ -29,7 +29,7 @@ They are not production release signatures for Google Play.
 - AndroidX WebViewAssetLoader serves the app from a stable HTTPS origin.
 - A narrow WebView profile allowlist plus Document-Isolation-Policy enables
   SharedArrayBuffer for the trusted app origin. Wildcard origins are not used.
-- The app adds the COOP/COEP headers required by the game and its workers.
+- The app adds the COOP/COEP and Document-Isolation-Policy headers required by the game and its workers. Cleartext networking is enabled so the existing Archipelago client can connect to user-selected local/LAN ws:// servers; public endpoints without an explicit scheme still use secure WebSockets.
 - The Android document picker imports the player's own ROM ZIP.
 - The original touch layout and DeviceOrientationEvent tilt steering are
   included from the pinned game source.
