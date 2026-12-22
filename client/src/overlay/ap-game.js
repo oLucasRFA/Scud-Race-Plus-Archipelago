@@ -274,7 +274,10 @@
       }
     }
   }
-  setInterval(lockPageOptions, 1000);
+  client.on('connected', lockPageOptions);
+  client.on('disconnected', lockPageOptions);
+  client.on('items', lockPageOptions);
+  lockPageOptions();
 
   // ---------------------------------------------------------------------------
   // Finished race -> checks
