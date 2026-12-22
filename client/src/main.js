@@ -475,6 +475,8 @@ function createWindow() {
               apClient: !!window.ScudAP?.client,
               apGame: !!window.ScudAP?.game,
               paintUtilities: !!window.ScudAPPaint,
+              themeUtilities: !!window.ScudAPThemeUtils,
+              themeSelector: !!root?.querySelector('#uiTheme'),
               hudLayer: !!root?.querySelector('#scudapHudLayer'),
               hudWindows: expected.every(id => !!root?.querySelector('.scud-hud-window[data-widget="' + id + '"]')),
               hudSettings: expected.every(id => !!root?.querySelector('#hudWidget_' + id))
@@ -482,6 +484,7 @@ function createWindow() {
           })()`);
           const ready = state.origin === ORIGIN && state.gameCanvas && state.overlayHost
             && state.apClient && state.apGame && state.paintUtilities
+            && state.themeUtilities && state.themeSelector
             && state.hudLayer && state.hudWindows && state.hudSettings;
           if (ready) return finish(0, JSON.stringify(state));
           if (Date.now() >= deadline) return finish(1, `renderer initialized incompletely: ${JSON.stringify(state)}`);
