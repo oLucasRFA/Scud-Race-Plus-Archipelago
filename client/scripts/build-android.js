@@ -16,7 +16,7 @@ const CLIENT_DIR = path.resolve(__dirname, '..');
 const REPO_DIR = path.resolve(CLIENT_DIR, '..');
 const GAME_DIR = path.join(CLIENT_DIR, 'game');
 const OVERLAY_DIR = path.join(CLIENT_DIR, 'src', 'overlay');
-const WWW_DIR = path.join(CLIENT_DIR, 'android', 'app', 'src', 'main', 'assets', 'www');
+const ASSETS_DIR = path.join(CLIENT_DIR, 'android', 'app', 'src', 'main', 'assets');
 const VERSION = require('../package.json').version;
 const GAME_SOURCE = JSON.parse(fs.readFileSync(path.join(CLIENT_DIR, 'game-source.json'), 'utf8'));
 
@@ -40,7 +40,7 @@ function copyTree(source, destination) {
 }
 
 function read(relativePath) {
-  const file = path.join(WWW_DIR, relativePath);
+  const file = path.join(ASSETS_DIR, relativePath);
   if (!fs.existsSync(file)) fail('Required game file is missing: ' + relativePath);
   return { file, source: fs.readFileSync(file, 'utf8') };
 }
@@ -62,12 +62,12 @@ function main() {
     fail('game-source.json does not contain a pinned Git commit.');
   }
 
-  fs.rmSync(WWW_DIR, { recursive: true, force: true });
-  fs.mkdirSync(WWW_DIR, { recursive: true });
-  copyTree(GAME_DIR, WWW_DIR);
-  copyTree(OVERLAY_DIR, path.join(WWW_DIR, 'ap'));
-  fs.copyFileSync(path.join(CLIENT_DIR, 'src', 'icon.png'), path.join(WWW_DIR, 'ap', 'arcade-wheel.png'));
-  fs.copyFileSync(path.join(REPO_DIR, 'THIRD_PARTY_NOTICES.md'), path.join(WWW_DIR, 'THIRD_PARTY_NOTICES.md'));
+  fs.rmSync(ASSETS_DIR, { recursive: true, force: true });
+  fs.mkdirSync(ASSETS_DIR, { recursive: true });
+  copyTree(GAME_DIR, ASSETS_DIR);
+  copyTree(OVERLAY_DIR, path.join(ASSETS_DIR, 'ap'));
+  fs.copyFileSync(path.join(CLIENT_DIR, 'src', 'icon.png'), path.join(ASSETS_DIR, 'ap', 'arcade-wheel.png'));
+  fs.copyFileSync(path.join(REPO_DIR, 'THIRD_PARTY_NOTICES.md'), path.join(ASSETS_DIR, 'THIRD_PARTY_NOTICES.md'));
 
   // Apply the exact same game-side runtime hooks used by the Windows client.
   const host = read('engine-host.js');
@@ -115,8 +115,8 @@ function main() {
     gameCommit: GAME_SOURCE.ref,
     buildTarget: 'android-webview',
   };
-  fs.writeFileSync(path.join(WWW_DIR, 'scudap-build.json'), JSON.stringify(metadata, null, 2) + '\n');
-  console.log('[Android build] Prepared WebView assets at ' + WWW_DIR);
+  fs.writeFileSync(path.join(ASSETS_DIR, 'scudap-build.json'), JSON.stringify(metadata, null, 2) + '\n');
+  console.log('[Android build] Prepared WebView assets at ' + ASSETS_DIR);
   console.log('[Android build] Client ' + VERSION + ' · game ' + GAME_SOURCE.ref);
 }
 
