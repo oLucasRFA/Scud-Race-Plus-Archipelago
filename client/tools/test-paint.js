@@ -1,6 +1,13 @@
 'use strict';
 const assert = require('assert');
 const Paint = require('../src/overlay/paint-utils');
+const garage = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'garage.js'), 'utf8');
+assert.match(garage, /GT paint studio · Experimental/, 'the car paint studio should remain in Experimental');
+assert.match(garage, /Primary body color[\s\S]*?Secondary body color/, 'the studio should expose independent primary and secondary paint areas');
+assert.match(garage, /paintColors\[id\]\[channel\]/, 'each car should retain separate paint values per channel');
+assert.match(garage, /key\(id, channel\)/, 'primary and secondary paint should persist independently per vehicle');
+assert.match(garage, /secondaryBodyColors\[selected\(\)\] !== null/, 'secondary paint should be enabled only when a distinct body material is detected');
+assert.match(garage, /Paint\.encodeTarget\(data\[i \+ 22\], hex\)/, 'custom colors should be encoded into the game vertex material data');
 
 assert.equal(Paint.encodeTarget(0x12345678, '#A1B2C3'), 0xA1B2C378);
 assert.equal(Paint.encodeTarget(0xFFFFFF05, '#010203'), 0x01020305);
