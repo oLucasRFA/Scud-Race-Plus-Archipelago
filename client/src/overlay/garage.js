@@ -16,6 +16,8 @@
     ['McLaren F1 GTR', '#174778', 1.13, 1.61, [[1260,3197386752,952124117],[1041,3184197632,3290767655],[714,1053687808,3493372957]], '#f07828'],
   ];  const Paint = window.ScudAPPaint;
   if (!Paint) throw new Error('ScudAP paint utilities did not load.');
+  function initializeGarage(experimentalPanel) {
+    if (ScudAP.garage) return;
   const byX = new Map(), models = cars.map(() => new Map());
   const primaryBodyColors = cars.map(() => null);
   const secondaryBodyColors = cars.map(() => null);
@@ -246,7 +248,7 @@
         <p>Drag to turn the model. Select primary or secondary paint independently. Colored decal pixels, bright lights, dark trim, transparent and luminous materials are protected by the texture mask.</p>
       </div>
     </div>`;
-  document.getElementById('experimentalPanel').prepend(card);
+  experimentalPanel.prepend(card);
   const el = suffix => card.querySelector('#paint' + suffix);
   const selected = () => +el('Car').value;
   const paletteColors = ['#2366E8','#D93636','#F2C230','#239B68','#202936','#F2F0E8','#8056C7','#8C969F'];
@@ -457,4 +459,19 @@
   ScudAP.refreshGarage=refresh;
   card.ontoggle=resume;
   new ResizeObserver(resume).observe(card);
+  }
+
+  function mountGarage() {
+    const experimentalPanel = document.getElementById('experimentalPanel');
+    if (!experimentalPanel) return false;
+    initializeGarage(experimentalPanel);
+    return true;
+  }
+
+  if (!mountGarage()) {
+    const observer = new MutationObserver(() => {
+      if (mountGarage()) observer.disconnect();
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
 })();
