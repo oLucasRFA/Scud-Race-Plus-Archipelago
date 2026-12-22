@@ -4,11 +4,11 @@
     scud: Object.freeze({ label: 'Scud Race', primary: '#3478e5', primaryDark: '#1d4fa9', accent: '#f28b32', border: '#477bd3' }),
     daytona: Object.freeze({ label: 'Daytona USA', primary: '#2474d2', primaryDark: '#123b78', accent: '#f4c847', border: '#6ca8f4' }),
     'sega-rally': Object.freeze({ label: 'Sega Rally', primary: '#d63c36', primaryDark: '#79212a', accent: '#f0e5c8', border: '#e36b60' }),
-    'crazy-taxi': Object.freeze({ label: 'Crazy Taxi', primary: '#f4c928', primaryDark: '#9b7008', accent: '#ed493e', border: '#f2d45d' }),
-    'initial-d': Object.freeze({ label: 'Initial D Arcade Stage', primary: '#e2bd36', primaryDark: '#765a12', accent: '#df413d', border: '#edcf64' }),
+    'crazy-taxi': Object.freeze({ label: 'Crazy Taxi', primary: '#f4c928', primaryDark: '#b88c12', accent: '#ed493e', border: '#f2d45d' }),
+    'initial-d': Object.freeze({ label: 'Initial D Arcade Stage', primary: '#e2bd36', primaryDark: '#b08b1d', accent: '#df413d', border: '#edcf64' }),
     outrun: Object.freeze({ label: 'OutRun', primary: '#8954d5', primaryDark: '#40236f', accent: '#ff75a8', border: '#61dce9' }),
     'virtua-racing': Object.freeze({ label: 'Virtua Racing', primary: '#c83b45', primaryDark: '#76212d', accent: '#e8edf4', border: '#6ba8e5' }),
-    'sega-gt': Object.freeze({ label: 'SEGA GT', primary: '#168f8a', primaryDark: '#0d5555', accent: '#d9b75f', border: '#4bbcb3' }),
+    'sega-gt': Object.freeze({ label: 'SEGA GT', primary: '#11746f', primaryDark: '#0a4945', accent: '#d9b75f', border: '#4bbcb3' }),
     'after-burner': Object.freeze({ label: 'After Burner', primary: '#d94c32', primaryDark: '#68251f', accent: '#f2bf55', border: '#ec765d' }),
   });
 
