@@ -6,7 +6,8 @@
   if (!AP || !root || !AP.client) return;
   const client = AP.client;
   const tab = root.querySelector('.tab[data-tab="stats"]');
-  if (!tab) return;
+  const panel = root.querySelector('.panel');
+  if (!tab || !panel) return;
   const box = document.createElement('section');
   box.className = 'info-card';
   box.innerHTML = '<div class="card-heading"><h4>Export and compare</h4><span>RACE DATA</span></div>' +
@@ -49,7 +50,11 @@
   }
   const remote = new Map();
   let requestedKeys = [];
+  function isComparisonVisible() {
+    return panel.classList.contains('open') && tab.classList.contains('active');
+  }
   function renderComparison() {
+    if (!isComparisonVisible()) return;
     const target = box.querySelector('#playerComparison');
     if (!client.isConnected) { target.textContent = 'Connect to compare Scud Race players in this team.'; return; }
     const rows = [{ name: client.playerName(client.slot), ...stats(client.sharedProgress || {}) }];
@@ -83,7 +88,7 @@
     target.appendChild(note);
   }
   function requestPlayerStats() {
-    if (!client.isConnected || !client.roomInfo || !client.roomInfo.seed_name) return;
+    if (!isComparisonVisible() || !client.isConnected || !client.roomInfo || !client.roomInfo.seed_name) return;
     const players = (client.players || []).filter(player => Number(player.team) === Number(client.team)
       && player.slot !== undefined && player.slot !== null
       && client.gameOfPlayer(player.slot) === window.ScudAPData.GAME_NAME);
@@ -117,20 +122,34 @@
   }
   box.querySelector('#exportCsv').addEventListener('click', () => exportRecords('csv'));
   box.querySelector('#exportJson').addEventListener('click', () => exportRecords('json'));
-  client.on('connected', () => { remote.clear(); requestPlayerStats(); });
-  client.on('disconnected', renderComparison);
+  let refreshTimer = null;
+  let pollTimer = null;
+  function syncStandingsPolling() {
+    const visible = isComparisonVisible() && client.isConnected;
+    if (visible && pollTimer === null) {
+      requestPlayerStats();
+      pollTimer = setInterval(requestPlayerStats, 30000);
+    } else if (!visible && pollTimer !== null) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+  const visibilityObserver = new MutationObserver(syncStandingsPolling);
+  visibilityObserver.observe(panel, { attributes: true, attributeFilter: ['class'] });
+  visibilityObserver.observe(tab, { attributes: true, attributeFilter: ['class'] });
+
+  client.on('connected', () => { remote.clear(); syncStandingsPolling(); });
+  client.on('disconnected', () => { syncStandingsPolling(); renderComparison(); });
   client.on('retrieved', keys => {
     for (const player of requestedKeys) {
       if (Object.prototype.hasOwnProperty.call(keys, player.key)) remote.set(player.key, keys[player.key] || {});
     }
     renderComparison();
   });
-  let refreshTimer = null;
   client.on('progress', () => {
-    if (refreshTimer) return;
+    if (!isComparisonVisible() || refreshTimer) return;
     refreshTimer = setTimeout(() => { refreshTimer = null; renderComparison(); }, 500);
   });
   client.on('items', renderComparison);
-  setInterval(requestPlayerStats, 30000);
-  renderComparison();
+  syncStandingsPolling();
 })();
