@@ -14,13 +14,9 @@
     checks: { title: 'Next checks', detail: 'Closest remaining milestones' },
     goal: { title: 'Goal progress', detail: 'Archipelago objective' },
     overtakes: { title: 'Overtakes', detail: 'Passes in this race' },
-    course: { title: 'Course', detail: 'Selected track' },
-    car: { title: 'Car', detail: 'Selected vehicle' },
-    transmission: { title: 'Transmission', detail: 'Selected gearbox' },
-    lap: { title: 'Lap', detail: 'Completed laps in this race' },
   };
   const defaultWidgets = ['live', 'checks', 'goal', 'overtakes'];
-  const widgetOrder = Object.keys(widgetInfo);
+  const widgetOrder = ['live', 'checks', 'goal', 'overtakes'];
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const validHex = value => /^#[0-9a-f]{6}$/i.test(value || '');
 
@@ -43,10 +39,6 @@
       checks: { x: 18, y: 102, width: 280, height: 190 },
       goal: { x: window.innerWidth - 254, y: 18, width: 236, height: 92 },
       overtakes: { x: window.innerWidth - 208, y: 120, width: 190, height: 84 },
-      course: { x: 18, y: 304, width: 214, height: 82 },
-      car: { x: 244, y: 304, width: 214, height: 82 },
-      transmission: { x: 470, y: 304, width: 214, height: 82 },
-      lap: { x: 18, y: 396, width: 168, height: 82 },
     };
     return { ...(defaults[id] || defaults.live) };
   }
@@ -126,6 +118,11 @@
 
   const hudLayer = document.createElement('div');
   hudLayer.id = 'scudapHudLayer';
+  const apPanel = root.querySelector('.panel');
+  let panelOpen = !!(apPanel && apPanel.classList.contains('open'));
+  function syncHudVisibility() {
+    hudLayer.hidden = !enabled.checked || panelOpen;
+  }
   hudLayer.setAttribute('aria-live', 'polite');
   root.appendChild(hudLayer);
 
@@ -424,7 +421,7 @@
   $('hudResetLayout').addEventListener('click', resetGeometry);
   enabled.addEventListener('change', () => {
     LS.setItem('scudap.hud.enabled', enabled.checked ? 'on' : 'off');
-    hudLayer.hidden = !enabled.checked;
+    syncHudVisibility();
     render();
   });
   sound.addEventListener('change', () => LS.setItem('scudap.notify.sound', sound.checked ? 'on' : 'off'));
@@ -467,7 +464,7 @@
     applyTransparency(false);
     applyOpacity(false);
     syncWidgets();
-    hudLayer.hidden = !enabled.checked;
+    syncHudVisibility();
     render();
   }
   AP.refreshHudSettings = refreshHudSettings;
@@ -591,19 +588,12 @@
     if (!enabled.checked || hudLayer.hidden) return;
     const game = AP.game;
     const race = game.race;
-    const addresses = game.addresses || {};
-    const lapLabel = addresses.lapValues && addresses.lapValues[String(live.currentLap)];
-    const lap = numberFrom(lapLabel);
     let goal = { text: client.isConnected ? 'Goal progress unavailable' : 'Not connected', detail: 'Archipelago objective' };
     if (client.isConnected && typeof game.goalProgress === 'function') {
       try { goal = game.goalProgress() || goal; } catch (_) { /* Keep the fallback. */ }
     }
     const recording = !!(race && race.valid && client.isConnected);
     const values = {
-      course: [race && race.variant || 'Waiting for race', race ? 'Current event' : 'No active race'],
-      car: [race && race.car || '—', 'Selected vehicle'],
-      transmission: [race && race.transmission || '—', 'Selected gearbox'],
-      lap: [lap ? String(lap) : (race ? String(race.completedLaps || 0) : '—'), race ? 'Completed laps: ' + (Number(race.completedLaps) || 0) : 'Current lap'],
       overtakes: [race ? String(Number(race.overtakes) || 0) : '0', 'Overtakes in this race'],
       goal: [goal.text || '—', goal.detail || 'Archipelago objective'],
     };
@@ -638,7 +628,13 @@
   applyTransparency(false);
   applyOpacity(false);
   syncWidgets();
-  hudLayer.hidden = !enabled.checked;
+  syncHudVisibility();
+  if (apPanel) {
+    new MutationObserver(() => {
+      panelOpen = apPanel.classList.contains('open');
+      syncHudVisibility();
+    }).observe(apPanel, { attributes: true, attributeFilter: ['class'] });
+  }
   window.addEventListener('resize', () => {
     for (const [id, node] of widgetNodes) {
       const rect = node.getBoundingClientRect();
