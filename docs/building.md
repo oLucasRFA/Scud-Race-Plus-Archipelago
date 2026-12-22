@@ -87,8 +87,10 @@ Google Play or production release requires a separately managed signing key.
 The asset preparation step copies the pinned game and overlay into Android
 assets, then applies the same host, worker, menu, version and paint patches as
 the desktop server. The Android WebView serves those assets from a stable
-HTTPS origin and adds the cross-origin isolation headers required by
-SharedArrayBuffer and WebAssembly threads. The app's document picker imports
+HTTPS origin and adds the COOP/COEP headers and the AndroidX WebKit cross-origin-isolated origin
+allowlist. The HTML response also sets Document-Isolation-Policy for that
+single trusted origin, as required by modern Android WebView. The app refuses
+to start the game when the installed WebView lacks this API. The app's document picker imports
 the player's own ROM ZIP. Custom memory maps are kept in localStorage on that
 app origin because Android has no writable desktop `/ap-user` server route.
 
