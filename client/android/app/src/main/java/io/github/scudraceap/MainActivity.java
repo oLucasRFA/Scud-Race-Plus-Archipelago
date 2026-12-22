@@ -29,6 +29,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.Profile;
 import androidx.webkit.ServiceWorkerClientCompat;
 import androidx.webkit.ServiceWorkerControllerCompat;
@@ -57,10 +59,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         Window window = getWindow();
         window.setStatusBarColor(Color.BLACK);
         window.setNavigationBarColor(Color.BLACK);
+        hideSystemBars();
 
         WebView.setWebContentsDebuggingEnabled(
             (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -69,6 +72,17 @@ public final class MainActivity extends Activity {
         if (provider != null) webViewVersion = provider.packageName + " " + provider.versionName;
         Log.i(TAG, "WebView: " + webViewVersion + "; " + Build.MODEL);
         createWebViewSafely();
+    }
+
+    /** Keep the game edge-to-edge while allowing Android's transient swipe-to-reveal gesture. */
+    private void hideSystemBars() {
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+            getWindow(), getWindow().getDecorView()
+        );
+        controller.setSystemBarsBehavior(
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        );
+        controller.hide(WindowInsetsCompat.Type.systemBars());
     }
 
     private void createWebViewSafely() {
@@ -390,6 +404,12 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    @Override
     protected void onPause() {
         if (webView != null) webView.onPause();
         super.onPause();
@@ -398,6 +418,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        hideSystemBars();
         if (webView != null) webView.onResume();
     }
 
