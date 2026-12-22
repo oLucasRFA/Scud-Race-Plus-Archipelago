@@ -106,10 +106,14 @@
       const {id, size, hash, section} = info;
       let fingerprint = 2166136261;
       for (let triangle = 0; triangle < size; triangle += 3) {
-        for (const index of [0,1,2,24,49]) {
-          const word = words[ptr(v + triangle + Math.floor(index / 24)) + index % 24];
-          fingerprint = Math.imul(fingerprint ^ word, 16777619) >>> 0;
-        }
+        const first = ptr(v + triangle);
+        const second = ptr(v + triangle + 1);
+        const third = ptr(v + triangle + 2);
+        fingerprint = Math.imul(fingerprint ^ words[first], 16777619) >>> 0;
+        fingerprint = Math.imul(fingerprint ^ words[first + 1], 16777619) >>> 0;
+        fingerprint = Math.imul(fingerprint ^ words[first + 2], 16777619) >>> 0;
+        fingerprint = Math.imul(fingerprint ^ words[second], 16777619) >>> 0;
+        fingerprint = Math.imul(fingerprint ^ words[third + 1], 16777619) >>> 0;
       }
       if (fingerprint !== hash) continue;
       const original = new Uint32Array(size * 24);
@@ -224,7 +228,11 @@
         }
         vertices.push(material);
       }
-      const signature = signatureOffsets.map(k => Math.round(vertices[start + k] * 500)).join(',');
+      const signature = Math.round(vertices[start] * 500) + ',' +
+        Math.round(vertices[start + 1] * 500) + ',' + Math.round(vertices[start + 2] * 500) + ',' +
+        Math.round(vertices[start + 7] * 500) + ',' + Math.round(vertices[start + 8] * 500) + ',' +
+        Math.round(vertices[start + 9] * 500) + ',' + Math.round(vertices[start + 14] * 500) + ',' +
+        Math.round(vertices[start + 15] * 500) + ',' + Math.round(vertices[start + 16] * 500);
       if (faces[model].has(signature)) vertices.length=start;
       else faces[model].add(signature);
     }
