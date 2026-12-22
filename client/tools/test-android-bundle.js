@@ -18,9 +18,9 @@ assert.ok(fs.existsSync(path.join(www, 'ap', 'addresses.json')), 'Android bundle
 assert.ok(fs.existsSync(path.join(www, 'ap', 'arcade-wheel.png')), 'Android bundle must contain the app icon asset');
 
 const html = read('index.html');
-assert.match(html, /\\/ap\\/ap-inject\\.js/);
-assert.match(html, /\\/ap\\/menu\\.css/);
-assert.match(html, /\\/ap\\/garage\\.js/);
+assert.match(html, /\/ap\/ap-inject\.js/);
+assert.match(html, /\/ap\/menu\.css/);
+assert.match(html, /\/ap\/garage\.js/);
 assert.match(html, /data-client-version="[^"]+"/);
 
 const worker = read('engine-worker.js');
@@ -28,12 +28,12 @@ assert.match(worker, /__scudRamProbe/);
 const host = read('engine-host.js');
 assert.match(host, /filterInput/);
 const renderer = read('webgpu-renderer.js');
-assert.match(renderer, /ScudAP\\?\\.garage/);
+assert.match(renderer, /ScudAP\?\.garage/);
 const shader = read('shaders/r3d.wgsl');
 assert.match(shader, /packed_paint/);
 const version = read('version.js');
 const packageVersion = require('../package.json').version;
-assert.ok(version.includes(\`CLIENT_VERSION = '\${packageVersion}'\`));
+assert.ok(version.includes(`CLIENT_VERSION = '${packageVersion}'`));
 
 const metadata = JSON.parse(read('scudap-build.json'));
 const gameSource = JSON.parse(fs.readFileSync(path.join(clientDir, 'game-source.json'), 'utf8'));
