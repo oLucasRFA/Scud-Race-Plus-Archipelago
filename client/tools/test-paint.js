@@ -26,6 +26,10 @@ assert.match(garage, /paintColors\[id\]\[channel\]/, 'each car should retain sep
 assert.match(garage, /key\(id, channel\)/, 'primary and secondary paint should persist independently per vehicle');
 assert.match(garage, /secondaryBodyColors\[selected\(\)\] !== null/, 'secondary paint should be enabled only when a distinct body material is detected');
 assert.match(garage, /Paint\.encodeTarget\(data\[i \+ 22\], hex\)/, 'custom colors should be encoded into the game vertex material data');
+assert.match(garage, /const emptyPaintColors = cars\.map\(/,
+  'locked-paint fallback data is reused instead of allocated on every renderer call');
+assert.doesNotMatch(garage, /for \(const index of \[0,1,2,24,49\]\)/,
+  'model fingerprinting must not allocate a sample-offset array for every triangle');
 
 assert.equal(Paint.encodeTarget(0x12345678, '#A1B2C3'), 0xA1B2C378);
 assert.equal(Paint.encodeTarget(0xFFFFFF05, '#010203'), 0x01020305);
