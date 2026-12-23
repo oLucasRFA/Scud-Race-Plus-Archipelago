@@ -599,6 +599,7 @@
     }
 
     on_SetReply(p) {
+      this.emit('storageReply', p);
       if (p.key !== this.hintsKeyValue) return;
       const value = p.value;
       this.serverHints = Array.isArray(value) ? value.slice()

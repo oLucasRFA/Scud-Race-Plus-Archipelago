@@ -83,3 +83,17 @@ Use **Copy code** to share a livery. Paste it in **Paint code** and select
 **Apply code** to switch to its car and apply the colors. For example,
 `SRP1-0-FFD330-STOCK` sets the Porsche primary to yellow and restores the
 factory secondary. No login, seed, unlock or ROM data is part of the code.
+
+## Team garage
+
+Connect to a slot and open **Items → Team garage**. Select a vehicle in the
+GT paint studio first. **Share selected car** sends one code for that vehicle
+to the team's Archipelago DataStorage key. A new share replaces the slot's
+previous design for that car. **Unshare selected car** removes the entry.
+Use **Refresh** on another device or team slot, select a design and press
+**Apply to my car**. This changes only the local paint. Save your existing
+colors to a preset first if you want to keep them.
+
+Publishing is optional. The team selector is a convenience filter. Anyone
+with access to the room's DataStorage may see or modify codes. No files,
+account details or ROM data are part of a design.
