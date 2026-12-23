@@ -5,6 +5,7 @@
   const root = host && host.shadowRoot;
   if (!AP || !root || !AP.client || !AP.game) return;
   const LS = localStorage;
+  const layout = AP.hudLayout;
   const client = AP.client;
   const statsTab = root.querySelector('.tab[data-tab="stats"]');
   if (!statsTab) return;
@@ -55,7 +56,11 @@
         if (![x, y, width, height].every(Number.isFinite)) continue;
         if (Math.abs(x) > 10000 || Math.abs(y) > 10000 || width < 100 || width > 1200
             || height < 44 || height > 1000) continue;
-        result[id] = { x, y, width, height };
+        const rect = { x, y, width, height };
+        const { viewWidth, viewHeight } = item;
+        // Legacy layouts have only absolute coordinates.
+        result[id] = Number.isFinite(viewWidth) && viewWidth > 0 && Number.isFinite(viewHeight) && viewHeight > 0
+          ? { ...rect, viewWidth, viewHeight } : layout.remember(rect, window);
       }
       return result;
     } catch (_) {
@@ -161,12 +166,8 @@
     // A hidden element reports a zero-sized rectangle. Keep using its saved
     // footprint so the next visibility pass cannot immediately reveal it.
     const saved = geometry[node.dataset.widget] || defaultGeometry(node.dataset.widget);
-    return {
-      left: saved.x,
-      top: saved.y,
-      right: saved.x + saved.width,
-      bottom: saved.y + saved.height,
-    };
+    const { x, y, width, height } = layout.fit(saved, window);
+    return { left: x, top: y, right: x + width, bottom: y + height };
   }
 
   function syncHudVisibility() {
@@ -257,17 +258,13 @@
     }, 180);
   }
 
-  function clampGeometry(rect) {
-    const viewportWidth = Math.max(320, Number(window.innerWidth) || 1280);
-    const viewportHeight = Math.max(240, Number(window.innerHeight) || 720);
-    const width = clamp(Number(rect.width) || 180, 104, viewportWidth - 8);
-    const height = clamp(Number(rect.height) || 74, 44, viewportHeight - 8);
-    return {
-      x: clamp(Number(rect.x) || 0, 4, viewportWidth - width - 4),
-      y: clamp(Number(rect.y) || 0, 4, viewportHeight - height - 4),
-      width,
-      height,
-    };
+  function placeWidget(id, node) {
+    if (!geometry[id]) geometry[id] = layout.remember(defaultGeometry(id), window);
+    const rect = layout.fit(geometry[id], window);
+    node.style.left = rect.x + 'px';
+    node.style.top = rect.y + 'px';
+    node.style.width = rect.width + 'px';
+    node.style.height = rect.height + 'px';
   }
 
   function applyColors(save) {
@@ -386,12 +383,6 @@
     }
 
     node.append(head, body);
-    const initial = clampGeometry(geometry[id] || defaultGeometry(id));
-    geometry[id] = initial;
-    node.style.left = initial.x + 'px';
-    node.style.top = initial.y + 'px';
-    node.style.width = initial.width + 'px';
-    node.style.height = initial.height + 'px';
     node.style.opacity = String(Number(opacity.value) / 100);
     node.style.zIndex = String(++zIndex);
 
@@ -407,15 +398,15 @@
     });
     head.addEventListener('pointermove', event => {
       if (!drag || drag.pointerId !== event.pointerId) return;
-      const rect = clampGeometry({
+      const rect = layout.fit({
         x: event.clientX - drag.offsetX,
         y: event.clientY - drag.offsetY,
         width: node.getBoundingClientRect().width,
         height: node.getBoundingClientRect().height,
-      });
+      }, window);
       node.style.left = rect.x + 'px';
       node.style.top = rect.y + 'px';
-      geometry[id] = rect;
+      geometry[id] = layout.remember(rect, window);
     });
     const stopDrag = event => {
       if (!drag || drag.pointerId !== event.pointerId) return;
@@ -442,9 +433,12 @@
           const height = Math.round(rect.height);
           entry.target.dataset.density = width < 138 ? 'tiny' : width < 190 ? 'compact' : 'normal';
           if (width > 0 && height > 0) {
-            const current = geometry[id] || initial;
-            geometry[id] = { ...current, width, height };
-            scheduleGeometrySave();
+            // CSS resize changes the inline size. A viewport clamp is temporary.
+            const expected = layout.fit(geometry[id], window);
+            if (width !== Math.round(expected.width) || height !== Math.round(expected.height)) {
+              geometry[id] = layout.remember({ x: rect.left, y: rect.top, width, height }, window);
+              scheduleGeometrySave();
+            }
             scheduleHudVisibility();
           }
         }
@@ -467,6 +461,7 @@
     for (const id of widgetIds) {
       const node = widgetNodes.get(id) || createWidget(id);
       widgetNodes.set(id, node);
+      placeWidget(id, node);
       if (node.parentNode !== hudLayer) hudLayer.appendChild(node);
       node.hidden = false;
     }
@@ -479,15 +474,11 @@
   function resetGeometry() {
     geometry = {};
     for (const [id, node] of widgetNodes) {
-      const rect = clampGeometry(defaultGeometry(id));
-      geometry[id] = rect;
-      node.style.left = rect.x + 'px';
-      node.style.top = rect.y + 'px';
-      node.style.width = rect.width + 'px';
-      node.style.height = rect.height + 'px';
+      placeWidget(id, node);
       node.style.zIndex = String(++zIndex);
     }
     saveGeometry();
+    syncHudVisibility();
   }
 
   $('hudResetLayout').addEventListener('click', resetGeometry);
@@ -740,21 +731,7 @@
   }
 
   window.addEventListener('resize', () => {
-    for (const [id, node] of widgetNodes) {
-      const current = node.hidden
-        ? (geometry[id] || defaultGeometry(id))
-        : (() => {
-          const rect = node.getBoundingClientRect();
-          return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-        })();
-      const next = clampGeometry(current);
-      node.style.left = next.x + 'px';
-      node.style.top = next.y + 'px';
-      node.style.width = next.width + 'px';
-      node.style.height = next.height + 'px';
-      geometry[id] = next;
-    }
-    saveGeometry();
+    for (const [id, node] of widgetNodes) placeWidget(id, node);
     scheduleHudVisibility();
   });
 

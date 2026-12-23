@@ -80,3 +80,28 @@ assert.match(guide, /LIVE\*\* indicator appears only while a valid race is activ
   'the player guide should explain when LIVE is displayed');
 
 console.log('ok: configurable floating race HUD');
+
+// The launcher is centered, so stale desktop coordinates would place both
+// right-hand widgets under it after maximizing from 1264 to 1920 pixels.
+const layout = require('../src/overlay/hud-layout');
+const restored = { innerWidth: 1264, innerHeight: 780 };
+const maximized = { innerWidth: 1920, innerHeight: 1008 };
+const small = { innerWidth: 640, innerHeight: 450 };
+for (const [rect, expectedX] of [
+  [{ x: 4, y: 10, width: 146, height: 76 }, 4],
+  [{ x: 4, y: 97, width: 190, height: 84 }, 4],
+  [{ x: 980, y: 114, width: 280, height: 190 }, 1636],
+  [{ x: 1024, y: 13, width: 236, height: 92 }, 1680],
+]) {
+  const saved = layout.remember(rect, restored);
+  assert.deepEqual(layout.fit(saved, maximized), { ...rect, x: expectedX });
+  const clipped = layout.fit(saved, small);
+  assert(clipped.x >= 4 && clipped.x + clipped.width <= small.innerWidth - 4);
+  assert.deepEqual(layout.fit(JSON.parse(JSON.stringify(saved)), restored), rect);
+}
+const bottom = layout.remember({ x: 1680, y: 910, width: 236, height: 92 }, maximized);
+assert.deepEqual(layout.fit(bottom, restored), { x: 1024, y: 682, width: 236, height: 92 });
+const large = layout.remember({ x: 100, y: 18, width: 920, height: 700 }, restored);
+assert.deepEqual(layout.fit(large, small), { x: 4, y: 4, width: 632, height: 442 });
+assert.equal(layout.fit(large, maximized).width, 920, 'a temporary clamp must not shrink the saved window');
+console.log('ok: HUD edge offsets survive maximize, restore and reload');

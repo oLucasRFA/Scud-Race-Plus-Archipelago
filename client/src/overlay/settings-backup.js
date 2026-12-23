@@ -114,6 +114,9 @@
           if(![x,y,width,height].every(Number.isFinite)||Math.abs(x)>10000||Math.abs(y)>10000
             ||width<100||width>1200||height<44||height>1000)throw new Error('Invalid HUD window geometry.');
           geometry[id]={x,y,width,height};
+          const {viewWidth,viewHeight}=rect;
+          if(Number.isFinite(viewWidth)&&viewWidth>0&&Number.isFinite(viewHeight)&&viewHeight>0)
+            Object.assign(geometry[id],{viewWidth,viewHeight});
         }
         result[key]=JSON.stringify(geometry);
         continue;

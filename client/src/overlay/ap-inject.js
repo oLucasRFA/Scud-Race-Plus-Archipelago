@@ -97,7 +97,7 @@
   // ---- 3. Load the rest of the layer ---------------------------------------
   const scripts = ['paint-utils.js', 'ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'garage.js', 'yaml.js',
     'timing.js', 'stats-renderer.js', 'ap-ui.js', 'stats-tools.js',
-    'engagement.js', 'theme-utils.js', 'themes.js', 'hud.js', 'preset-manager.js',
+    'engagement.js', 'theme-utils.js', 'themes.js', 'hud-layout.js', 'hud.js', 'preset-manager.js',
     'settings-backup.js', 'benchmark.js', 'diagnostics.js', 'engineer.js', 'results.js', 'team-garage.js'];
   if (location.hostname === '127.0.0.1') scripts.push('obs.js');
   for (const s of scripts) {

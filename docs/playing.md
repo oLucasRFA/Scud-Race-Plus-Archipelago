@@ -282,14 +282,15 @@ installation, so a local check is not presented as remote activity.
 The **Race HUD** settings are in **F9 → Stats**. Enable **Show race HUD** to
 display the floating in-game windows. Use the individual checkboxes to choose
 which windows are visible. The defaults are the race-recording indicator,
-next checks, goal progress and overtakes. Optional windows can show the
-current course, car, transmission and lap. Race position is not repeated
-because the game already displays it.
+next checks, goal progress and overtakes.
 
 Every HUD window can be moved independently by dragging its title bar and
 resized from its lower-right corner. Each window remembers its own position
-and dimensions on this computer. The text and icons adapt to the available
-window size. Enable **Transparent HUD backgrounds** to remove the window and
+and dimensions on this computer. When you maximize or restore the game,
+each window keeps its distance from the nearest horizontal and vertical
+edges. On smaller screens, windows temporarily fit inside the available
+space. If a menu overlaps a widget, that widget hides until the menu closes
+or there is room for it again. The text and icons adapt to the window size. Enable **Transparent HUD backgrounds** to remove the window and
 milestone-card fills, leaving the text and icons over the game. While dragging
 or resizing a window, a dark translucent preview appears temporarily so its
 footprint remains visible; it disappears when the adjustment ends.
