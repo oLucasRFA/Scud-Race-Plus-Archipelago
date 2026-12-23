@@ -147,3 +147,5 @@ assert.equal(metadata.gameCommit, gameSource.ref);
 assert.equal(metadata.buildTarget, 'android-webview');
 
 console.log('Android WebView bundle passed: mobile input, Archipelago hooks, deferred startup, recovery and explicit HTTP status handling.');
+assert.match(read('ap/ap-inject.js'), /'diagnostics\.js'/);
+assert.match(read('ap/diagnostics.js'), /Export diagnostics/);

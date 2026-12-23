@@ -40,6 +40,11 @@ import androidx.webkit.WebViewFeature;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import android.os.PowerManager;
+import org.json.JSONObject;
+import androidx.webkit.JavaScriptReplyProxy;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -50,6 +55,9 @@ public final class MainActivity extends Activity {
     private static final String START_URL = "https://" + ASSET_HOST + "/index.html";
     private static final int FILE_CHOOSER_REQUEST = 7401;
 
+    private static final int DIAGNOSTIC_REQUEST = 7402;
+    private String pendingReport;
+    private JavaScriptReplyProxy pendingReply;
     private WebView webView;
     private ValueCallback<Uri[]> fileChooserCallback;
     private boolean compatibilityMode = false;
@@ -134,6 +142,12 @@ public final class MainActivity extends Activity {
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(webView, true);
 
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(webView, "ScudDiagnostics",
+                Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame && view == webView) diagnostics(message.getData(), reply);
+                });
+        }
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -382,9 +396,74 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static void reportResult(JavaScriptReplyProxy reply, String status) {
+        if (reply == null) return;
+        try {
+            reply.postMessage(new JSONObject().put("type", "result").put("status", status).toString());
+        } catch (Exception ignored) { /* WebView closed during the picker */ }
+    }
+
+    private void diagnostics(String message, JavaScriptReplyProxy reply) {
+        if ("system".equals(message)) {
+            try {
+                int thermal = -1;
+                PowerManager pm = getSystemService(PowerManager.class);
+                if (Build.VERSION.SDK_INT >= 29 && pm != null) thermal = pm.getCurrentThermalStatus();
+                reply.postMessage(new JSONObject().put("type", "system").put("thermal", thermal)
+                    .put("webView", webViewVersion).put("model", Build.MODEL)
+                    .put("android", Build.VERSION.RELEASE).toString());
+            } catch (Exception error) {
+                Log.w(TAG, "System diagnostics unavailable", error);
+            }
+            return;
+        }
+        if (pendingReport != null || message == null || message.length() > 2097152
+                || !message.startsWith("{\"schema\":1,")) {
+            reportResult(reply, "Report is too large or another export is in progress.");
+            return;
+        }
+        pendingReply = reply;
+        pendingReport = message;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                .putExtra(Intent.EXTRA_TITLE, "scudrace-benchmark.json"), DIAGNOSTIC_REQUEST);
+        } catch (Exception error) {
+            pendingReport = null;
+            pendingReply = null;
+            reportResult(reply, "File picker unavailable.");
+        }
+    }
+
+    private void saveReport(Uri uri) {
+        final String report = pendingReport;
+        final JavaScriptReplyProxy reply = pendingReply;
+        pendingReport = null;
+        pendingReply = null;
+        if (report == null) return;
+        if (uri == null || !"content".equals(uri.getScheme())) {
+            reportResult(reply, "Export cancelled.");
+            return;
+        }
+        new Thread(() -> {
+            try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) {
+                if (stream == null) throw new java.io.IOException("No output stream");
+                stream.write(report.getBytes(StandardCharsets.UTF_8));
+            } catch (Exception error) {
+                runOnUiThread(() -> reportResult(reply, "Could not save the report."));
+                return;
+            }
+            runOnUiThread(() -> reportResult(reply, "Report saved."));
+        }, "diagnostics-export").start();
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == DIAGNOSTIC_REQUEST) {
+            saveReport(resultCode == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
         if (requestCode != FILE_CHOOSER_REQUEST) return;
         if (fileChooserCallback != null) {
             Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);

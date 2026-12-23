@@ -402,3 +402,16 @@ uses the slowest one percent of frame intervals. The p95 and p99 values
 show how long the longer intervals take. Memory covers the render targets
 and draw buffer only. Results stay local and are independent of the manual
 diagnostics in Experimental.
+
+### Diagnostic report
+
+After measuring, choose **Export diagnostics (JSON)**. The desktop client downloads
+the file. Android opens the system document picker. If the WebView message API is
+unavailable the Android client tries to copy the JSON to the clipboard instead.
+
+The report contains frame samples, percentiles, CPU submission cost, resolution,
+WebAssembly memory size and available device information (including GPU, phone
+model and WebView version). On Android 10 or later the thermal status is a system
+severity level measured around the end of the run. It is not a temperature reading.
+Review this information before sharing. Export is manual and excludes the ROM,
+server credentials, chats and seed data.
