@@ -198,3 +198,21 @@ assert.match(game.goalProgress().text, /Top 5/);
 console.log('ok 11: configurable Top 5 podium accepts 4th place and advances goal');
 
 console.log('all game tests passed');
+
+env.load('engineer.js');
+client.slotData.podium_required = 2;
+client.slotData.variants = ['Medium', 'Expert', 'Expert Reverse'];
+client.slotData.car_checks = 'per_car';
+client.slotData.transmission_randomized = true;
+game.held = new Set([D.carItem(D.GT_CARS[0]), D.courseItem('Medium'), D.courseItem('Expert'), D.transmissionItem('Manual')]);
+const suggestion = game.recommendRace('goal');
+assert.equal(suggestion.variant, 'Expert');
+assert.equal(suggestion.position, 5);
+assert.equal(suggestion.transmission, 'Manual');
+assert.equal(suggestion.car, D.GT_CARS[0]);
+assert.ok(suggestion.names.includes(D.locTop('Expert', 5)));
+assert.equal(game.recommendRace('easy').position, 40);
+assert.ok(game.recommendRace().names.includes(D.locFirst('Expert')));
+client.readPendingChecks = () => new Set(client.missing);
+assert.equal(game.recommendRace(), null);
+console.log('ok: race engineer uses unlocked choices, pending checks and Top 5');

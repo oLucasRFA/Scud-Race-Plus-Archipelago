@@ -292,6 +292,21 @@
   // ---------------------------------------------------------------------------
   // Finished race -> checks
   // ---------------------------------------------------------------------------
+  game.finishChecks = function (variant, car, transmission, pos) {
+    const names = [D.locFinish(variant)];
+    const podiumPosition = Number(sd().podium_position) || 3;
+    const thresholds = cumulative() ? [20, 15, 10, 5, 4, 3, 2] : [3];
+    if (podiumPosition > 1 && !thresholds.includes(podiumPosition)) thresholds.push(podiumPosition);
+    for (const rank of thresholds) {
+      if (pos <= rank) names.push(D.locTop(variant, rank));
+    }
+    if (pos === 1) names.push(D.locFirst(variant));
+    if (sd().car_checks === 'per_car') names.push(D.locCarAny(car));
+    if (sd().car_checks === 'per_course_and_car') names.push(D.locCarCourse(variant, car));
+    if (sd().transmission_checks && transmission) names.push(D.locTransmission(transmission));
+    return names;
+  };
+
   /**
    * @param {{variant: string, car: string, transmission?: string, position: number, source: string}} r
    * @returns {{sent: number, names: string[], error?: string}}
@@ -322,18 +337,7 @@
       });
     }
 
-    const names = [D.locFinish(variant)];
-    const podiumPosition = Number(sd().podium_position) || 3;
-    const thresholds = cumulative() ? [20, 15, 10, 5, 4, 3, 2] : [3];
-    if (podiumPosition > 1 && !thresholds.includes(podiumPosition)) thresholds.push(podiumPosition);
-    for (const rank of thresholds) {
-      if (pos <= rank) names.push(D.locTop(variant, rank));
-    }
-    if (pos === 1) names.push(D.locFirst(variant));
-    if (sd().car_checks === 'per_car') names.push(D.locCarAny(car));
-    if (sd().car_checks === 'per_course_and_car') names.push(D.locCarCourse(variant, car));
-    if (sd().transmission_checks && transmission) names.push(D.locTransmission(transmission));
-
+    const names = game.finishChecks(variant, car, transmission, pos);
     // Only send locations that exist in this slot and are still unchecked.
     const ids = names.map((n) => client.locationId(n)).filter((id) => id !== undefined && client.missing.has(id));
     const sent = client.sendChecks(ids);

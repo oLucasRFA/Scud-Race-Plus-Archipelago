@@ -415,3 +415,12 @@ model and WebView version). On Android 10 or later the thermal status is a syste
 severity level measured around the end of the run. It is not a temperature reading.
 Review this information before sharing. Export is manual and excludes the ROM,
 server credentials, chats and seed data.
+
+## Race engineer
+
+Open **Connection → Race engineer** after connecting. Choose **Most checks with
+a win**, **Goal progress** or **Just finish**. Suggestions use the current slot,
+unlocks and outstanding checks. A direction change requires restarting the arcade.
+The estimate excludes lap, pass and cumulative race milestones. For goals without
+a specific race target, such as Trophy Hunt, the engineer looks for more checks
+without revealing item placements. It never sends a check or changes your setup.
