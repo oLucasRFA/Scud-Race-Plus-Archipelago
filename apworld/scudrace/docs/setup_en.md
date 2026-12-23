@@ -20,8 +20,9 @@
 
 ## Connecting
 
-Press **F9** to open the Archipelago panel. In **Connection**, enter the
-server address, player slot and optional password, then click **Connect**.
+On Windows, press **F9** to open the Archipelago panel. On Android, tap the
+**AP** button in the game's top toolbar. In **Connection**, enter the server
+address, player slot and optional password, then click **Connect**.
 Connect before starting a Single Player session so the client can enforce
 inventory locks and the Reverse option. Public servers use secure WebSockets
 when available. Unexpected disconnects trigger automatic reconnection;
