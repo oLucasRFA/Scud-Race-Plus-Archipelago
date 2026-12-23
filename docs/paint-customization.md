@@ -97,3 +97,12 @@ colors to a preset first if you want to keep them.
 Publishing is optional. The team selector is a convenience filter. Anyone
 with access to the room's DataStorage may see or modify codes. No files,
 account details or ROM data are part of a design.
+
+## Paint finish
+
+Select **Standard**, **Matte** or **Metallic** in the studio. Finish changes
+the shading of custom colors on the 3D preview, selector model and race car.
+Matte softens reflections. Metallic increases contrast and highlights. Stock
+panels, decals and the flat selection cards keep their original shading.
+Presets and share codes carry the finish with the colors. Old codes load as
+Standard. **Factory paint** clears the finish and both color overrides.

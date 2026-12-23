@@ -39,6 +39,7 @@
     return null;
   }
   const paintColors = cars.map((_, id) => ({
+    finish: ['standard','matte','metallic'].find(f => localStorage.getItem(key(id, 'finish')) === f) || 'standard',
     primary: storedPaint(id, 'primary'),
     secondary: storedPaint(id, 'secondary'),
   }));
@@ -112,8 +113,8 @@
 
     const {primary, secondary} = targets[model];
     if (primary === null && secondary === null) return;
-    const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY);
-    const secondaryFlag = Paint.panelFlags(model, Paint.SECONDARY);
+    const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY, paintColors[model].finish);
+    const secondaryFlag = Paint.panelFlags(model, Paint.SECONDARY, paintColors[model].finish);
     let copy;
     for (let i = 0; i < scene.length; i += 60) {
       const role = Paint.panelRole(model, showroom, scene[i + 9], scene[i + 10], scene[i + 8]);
@@ -189,6 +190,8 @@
         <div id="paintPalette" class="paint-palette" role="group" aria-label="Quick paint colors"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
+        <label>Custom paint finish<select id="paintFinish"><option value="standard">Standard</option>
+        <option value="matte">Matte</option><option value="metallic">Metallic</option></select></label>
         <label>Preset<select id="paintSlot"></select></label>
         <div class="scud-actions"><button type="button" id="paintSave">Save preset</button>
         <button type="button" id="paintLoad">Load</button><button type="button" id="paintDelete">Delete</button></div>
@@ -284,6 +287,7 @@
     const paint = Paint.parsePaintCode(text);
     if (!paint) { el('Feedback').textContent = 'Invalid paint code.'; return false; }
     el('Car').value = String(paint.id);
+    setFinish(paint.finish);
     for (const channel of channels) change(paint[channel], channel);
     refresh();
     el('Feedback').textContent = 'Applied to ' + cars[paint.id][0] + '.';
@@ -317,6 +321,7 @@
     const id = selected();
     refreshPresets();
     el('Feedback').textContent = '';
+    el('Finish').value = paintColors[id].finish;
     const activeChannel = el('Area').value;
     const activeHex = paintColors[id][activeChannel] || cars[id][activeChannel === 'primary' ? 1 : 5];
     el('Hex').value = activeHex.toUpperCase();
@@ -341,7 +346,15 @@
     renderPalette(display);
     requestDraw();
   }
+  function setFinish(finish) {
+    paintColors[selected()].finish = finish;
+    if (finish === 'standard') localStorage.removeItem(key(selected(), 'finish'));
+    else localStorage.setItem(key(selected(), 'finish'), finish);
+    requestDraw();
+  }
+  el('Finish').onchange = () => setFinish(el('Finish').value);
   function resetFactoryPaint() {
+    setFinish('standard');
     const id = selected();
     for (const channel of channels) {
       paintColors[id][channel] = null;
@@ -383,6 +396,7 @@
       attribute vec3 position, normal;
       attribute float material;
       uniform float angle;
+      uniform vec2 finish;
       uniform vec3 paintPrimary, paintSecondary;
       varying vec3 color;
       vec3 rotate(vec3 v) {
@@ -398,7 +412,9 @@
         vec3 base=material>1.5?paintSecondary:material>0.5?paintPrimary:vec3(material*.72,material*.9,material*1.25);
         float diffuse=.57+.48*abs(dot(n,normalize(vec3(.35,.8,.5))));
         float gleam=pow(abs(dot(n,normalize(vec3(.1,.6,1.)))),18.);
-        color=base*diffuse+vec3(.34*gleam+.05*pow(1.-abs(n.z),2.));
+        float effect=material>1.5?finish.y:material>0.5?finish.x:0.;
+        float shine=effect>1.5?.68:effect>.5?.02:.34;
+        color=base*diffuse+vec3(shine*gleam+.05*pow(1.-abs(n.z),2.));
       }`);
     shader(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec3 color; void main(){gl_FragColor=vec4(color,1.);}');
     gl.linkProgram(program);
@@ -411,6 +427,7 @@
       gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a,n,gl.FLOAT,false,28,offset);
     }
     const angle=gl.getUniformLocation(program,'angle');
+    const finish=gl.getUniformLocation(program,'finish');
     const paintPrimary=gl.getUniformLocation(program,'paintPrimary');
     const paintSecondary=gl.getUniformLocation(program,'paintSecondary');
     let count=0, loadedId, loadedLength;
@@ -456,6 +473,8 @@
         previousPrimary = primary;
         previousSecondary = secondary;
       }
+      const material = paintColors[id].finish === 'metallic' ? 2 : paintColors[id].finish === 'matte' ? 1 : 0;
+      gl.uniform2f(finish, paintColors[id].primary ? material : 0, paintColors[id].secondary ? material : 0);
       gl.uniform1f(angle,rotation);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES,0,count);

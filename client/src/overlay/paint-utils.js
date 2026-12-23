@@ -3,7 +3,8 @@
   const PRIMARY_FLAG = 0x80000000;
   const SECONDARY_FLAG = 0x40000000;
   const DARK_BASE_FLAG = 0x20000000;
-  const FLAG_MASK = (PRIMARY_FLAG | SECONDARY_FLAG | DARK_BASE_FLAG) >>> 0;
+  const MATTE = 0x10000000, METALLIC = 0x08000000;
+  const FLAG_MASK = (PRIMARY_FLAG | SECONDARY_FLAG | DARK_BASE_FLAG | MATTE | METALLIC) >>> 0;
   const BODY_FLAGS = 1 | 256; // textured, specular
   const PROTECTED_FLAGS = 2 | 64 | 512 | 0x800000; // alpha-test, luminous, texture-alpha, secret sheet
   const NEEDLE = 'var c = t * col;';
@@ -19,14 +20,15 @@
       if (!validHex(hex)) throw new Error('Invalid paint');
       return hex.slice(1).toUpperCase();
     };
-    return ['SRP1', id, color(paint.primary), color(paint.secondary)].join('-');
+    const code = ['SRP1', id, color(paint.primary), color(paint.secondary)].join('-');
+    return code + (paint.finish === 'matte' ? '-M' : paint.finish === 'metallic' ? '-G' : '');
   }
 
   function parsePaintCode(text) {
-    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})$/.exec(String(text).trim().toUpperCase());
+    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?$/.exec(String(text).trim().toUpperCase());
     if (!m) return null;
     const color = value => value === 'STOCK' ? null : '#' + value.toLowerCase();
-    return { id: Number(m[1]), primary: color(m[2]), secondary: color(m[3]) };
+    return { id: Number(m[1]), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
   }
 
   function encodeTarget(micro, hex) {
@@ -61,9 +63,10 @@
     return tex === base ? first : (first === PRIMARY ? SECONDARY : PRIMARY);
   }
 
-  function panelFlags(id, role) {
+  function panelFlags(id, role, finish) {
     const marker = role === PRIMARY ? PRIMARY_FLAG : SECONDARY_FLAG;
-    return (marker | (LIVERIES[id].dark === role ? DARK_BASE_FLAG : 0)) >>> 0;
+    const material = finish === 'matte' ? MATTE : finish === 'metallic' ? METALLIC : 0;
+    return (marker | material | (LIVERIES[id].dark === role ? DARK_BASE_FLAG : 0)) >>> 0;
   }
 
   function patchPaintShader(source) {
@@ -87,7 +90,14 @@
     let gain = select(1.0, 1.9, (flags & 0x20000000u) != 0u);
     let shade = min(1.0, peak * gain);
     let glint = smoothstep(0.83, 1.0, low * gain);
-    let painted = mix(paint_rgb * shade, vec3<f32>(1.0), glint);
+    let matte = (flags & 0x10000000u) != 0u;
+    let metal = (flags & 0x08000000u) != 0u;
+    let tone = select(shade, 0.42 + 0.48 * shade, matte);
+    let shine = select(glint, 0.04 * glint, matte);
+    let coated = mix(paint_rgb * tone, vec3<f32>(1.0), shine);
+    let metallic = mix(paint_rgb * shade * shade, mix(paint_rgb, vec3<f32>(1.0), 0.72),
+                       0.52 * smoothstep(0.65, 1.0, peak * gain) + 0.48 * glint);
+    let painted = select(coated, metallic, metal);
     c = vec4<f32>(painted * col.rgb, c.a);
   }`);
   }

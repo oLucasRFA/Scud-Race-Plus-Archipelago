@@ -276,8 +276,14 @@ if (fs.existsSync(pinnedShader)) {
 console.log('all paint customization tests passed');
 
 for (let id = 0; id < 4; id++) {
-  const paint = {primary:'#000000', secondary:null};
+  const paint = {primary:'#000000', secondary:null, finish:'standard'};
   assert.deepStrictEqual(Paint.parsePaintCode(Paint.paintCode(id, paint)), {id, ...paint});
 }
 assert.strictEqual(Paint.parsePaintCode('SRP1-4-FFFFFF-STOCK'), null);
 assert.strictEqual(Paint.parsePaintCode('SRP1-0-FFFFFF-STOCK<script>'), null);
+
+for (const finish of ['matte', 'metallic']) {
+  const paint = {primary:'#facade', secondary:'#000000', finish};
+  assert.deepStrictEqual(Paint.parsePaintCode(Paint.paintCode(1,paint)), {id:1,...paint});
+  assert.notEqual(Paint.panelFlags(1,Paint.PRIMARY,finish),Paint.panelFlags(1,Paint.PRIMARY));
+}
