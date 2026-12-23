@@ -28,6 +28,12 @@ function patch(file, source) {
         else if (motion) pad.steer = motion.read(pad.steer);`);
   } else if (file === 'webgpu-renderer.js') {
     replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
+    // Both observers share the existing optional frame sample. Never wait on the GPU.
+    replace('if (this.performanceProbe) {', 'if (this.performanceProbe || window.ScudAP?.raceProbe) {');
+    replace('this.performanceProbe({ now: rt3', 'const sample = { now: rt3');
+    replace('flags: {...f} });', `flags: {...f} };
+      this.performanceProbe?.(sample);
+      window.ScudAP?.raceProbe?.(sample);`);
     // The pinned uniform reserves 40 floats but only declares 36 in WGSL.
     // Append two RGBA values per card directly after scene_coeff.
     const cardOffset = 36;

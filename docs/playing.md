@@ -1,6 +1,6 @@
 # Scud Race Plus × Archipelago player guide
 
-[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [Panel and HUD](#panel-hud-and-statistics) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
+[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [Panel and HUD](#panel-hud-and-statistics) · [Race benchmark](#race-benchmark) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
 
 ## Your first race
 
@@ -388,3 +388,17 @@ Factory color references are approximations from Scud Race Plus gameplay
 captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper
 GTS-R white/blue and McLaren F1 GTR blue/orange. The original paint is restored
 when both overrides are cleared.
+
+## Race benchmark
+
+Open **F9 → Stats → Race benchmark** on Windows or use the Archipelago
+button on Android. Press **Start benchmark**, close the menus and drive.
+The test collects up to 30 seconds during active single-player racing.
+It stops when the race ends or you press **Stop**. Keep the car, camera
+and course the same when comparing two runs.
+
+FPS measures submitted frames. Hz counts simulated fields. The 1% low
+uses the slowest one percent of frame intervals. The p95 and p99 values
+show how long the longer intervals take. Memory covers the render targets
+and draw buffer only. Results stay local and are independent of the manual
+diagnostics in Experimental.
