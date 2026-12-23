@@ -146,12 +146,12 @@ The workflow runs checks on normal pushes to \`main\`, but the **Publish the
 release** job is intentionally skipped for those runs. It runs only when a tag
 matching \`v*\` is pushed. That tag push starts a new workflow run; after the
 APWorld tests, client checks and Windows build all pass, the job creates a
-GitHub Release **draft** and uploads \`scudrace.apworld\` and the portable
-Windows \`.exe\`. Review the generated notes and both assets in the draft, then
-publish it from GitHub when you are ready. The workflow also attaches the Android debug APK. The APK is signed with the
-standard Android debug key for direct installation, not Google Play
-distribution. The workflow keeps the release as a draft so it will not publish
-automatically.
+GitHub Release **draft** and uploads three assets: \`scudrace.apworld\`, the portable Windows
+\`.exe\` and the Android debug APK. Review the generated notes and all three
+assets in the draft, then publish it from GitHub when you are ready. The APK is
+signed with the standard Android debug key for direct installation, not Google
+Play distribution. The workflow keeps the release as a draft so it will not
+publish automatically.
 
 The [build workflow](../.github/workflows/build.yml) also runs for pull
 requests and supports manual validation through \`workflow_dispatch\`.
