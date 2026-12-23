@@ -105,3 +105,10 @@ const large = layout.remember({ x: 100, y: 18, width: 920, height: 700 }, restor
 assert.deepEqual(layout.fit(large, small), { x: 4, y: 4, width: 632, height: 442 });
 assert.equal(layout.fit(large, maximized).width, 920, 'a temporary clamp must not shrink the saved window');
 console.log('ok: HUD edge offsets survive maximize, restore and reload');
+
+const checks = layout.remember({ x: 18, y: 102, width: 280, height: 190 }, restored);
+assert.equal(layout.fit(checks, restored, 267).height, 267, 'fit five transparent milestones');
+assert.equal(layout.fit(checks, restored, 130).height, 190, 'retain the preferred minimum height');
+assert.equal(layout.fit(checks, restored).height, 190, 'transparent growth never overwrites saved height');
+assert.deepEqual(layout.fit(checks, small, 500), {x:18, y:4, width:280, height:442});
+assert.equal(layout.fit(bottom, restored, 200).y, 576, 'grow upward near the bottom edge');

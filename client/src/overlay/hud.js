@@ -81,6 +81,13 @@
     '#scudapHudLayer .scud-hud-window{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;min-width:104px;min-height:44px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow:auto;resize:both;padding:7px 9px;color:#e9edf2;background:linear-gradient(145deg,rgba(22,29,40,.96),rgba(7,11,18,.96));border:1px solid #67788f;border-top:2px solid var(--hud-primary);border-left:2px solid var(--hud-accent);border-radius:6px;box-shadow:0 8px 25px #0008;pointer-events:auto;opacity:.92;container-type:inline-size;isolation:isolate}',
     '#scudapHudLayer[data-transparent="true"] .scud-hud-window{background:transparent;border-color:transparent;box-shadow:none}',
     '#scudapHudLayer[data-transparent="true"] .scud-hud-window :is(.hud-window-title,.hud-window-grip,.hud-widget-value,.hud-widget-detail,.hud-check-top,.hud-check-count,.hud-empty,.hud-live-text,.hud-metric-icon){-webkit-text-stroke:.55px #000;paint-order:stroke fill;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000,1px 1px #000,-1px 1px #000,1px -1px #000,-1px -1px #000}',
+    // Leave room for the outline on every side, including wrapped labels.
+    '#scudapHudLayer[data-transparent="true"] :is(.hud-window-title,.hud-check-label){min-width:0;overflow:visible;white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding:2px 0}',
+    '#scudapHudLayer[data-transparent="true"] :is(.hud-window-head,.hud-widget-body){flex:none;min-width:0}',
+    '#scudapHudLayer[data-transparent="true"] .hud-check-top{flex-wrap:wrap;gap:2px 6px;align-items:center}',
+    '#scudapHudLayer[data-transparent="true"] .hud-check{background:transparent;border-color:transparent;padding:2px 3px}',
+    '#scudapHudLayer[data-transparent="true"] .hud-check-list{gap:3px}',
+    '#scudapHudLayer[data-transparent="true"] .hud-widget-body{padding-bottom:2px}',
     '#scudapHudLayer .scud-hud-window.is-manipulating{background:rgba(55,63,74,.78)!important;border:1px solid rgba(190,202,218,.72)!important;box-shadow:0 8px 25px rgba(0,0,0,.42)!important;opacity:1!important;outline:1px solid rgba(210,220,235,.28)}',
     '#scudapHudLayer .scud-hud-window[hidden]{display:none!important}',
     '#scudapHudLayer .hud-window-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:19px;margin-bottom:5px;color:#b9c6d7;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:grab;touch-action:none;user-select:none}',
@@ -166,7 +173,7 @@
     // A hidden element reports a zero-sized rectangle. Keep using its saved
     // footprint so the next visibility pass cannot immediately reveal it.
     const saved = geometry[node.dataset.widget] || defaultGeometry(node.dataset.widget);
-    const { x, y, width, height } = layout.fit(saved, window);
+    const { x, y, width, height } = widgetBounds(saved, node);
     return { left: x, top: y, right: x + width, bottom: y + height };
   }
 
@@ -258,9 +265,13 @@
     }, 180);
   }
 
+  function widgetBounds(saved, node) {
+    return layout.fit(saved, window, transparent.checked ? node._contentHeight : 0);
+  }
+
   function placeWidget(id, node) {
     if (!geometry[id]) geometry[id] = layout.remember(defaultGeometry(id), window);
-    const rect = layout.fit(geometry[id], window);
+    const rect = widgetBounds(geometry[id], node);
     node.style.left = rect.x + 'px';
     node.style.top = rect.y + 'px';
     node.style.width = rect.width + 'px';
@@ -279,6 +290,8 @@
 
   function applyTransparency(save) {
     hudLayer.dataset.transparent = transparent.checked ? 'true' : 'false';
+    for (const [id, node] of widgetNodes) placeWidget(id, node);
+    scheduleHudVisibility();
     if (save) LS.setItem('scudap.hud.transparent', transparent.checked ? 'on' : 'off');
   }
 
@@ -402,7 +415,7 @@
         x: event.clientX - drag.offsetX,
         y: event.clientY - drag.offsetY,
         width: node.getBoundingClientRect().width,
-        height: node.getBoundingClientRect().height,
+        height: geometry[id].height,
       }, window);
       node.style.left = rect.x + 'px';
       node.style.top = rect.y + 'px';
@@ -426,23 +439,46 @@
     node.addEventListener('pointercancel', () => node.classList.remove('is-manipulating'));
 
     if (typeof ResizeObserver === 'function') {
+      // Only measure when content changes. Keep automatic growth out of saved sizes.
+      let fitFrame = 0;
       const observer = new ResizeObserver(entries => {
         for (const entry of entries) {
+          if (entry.target !== node) continue;
           const rect = entry.target.getBoundingClientRect();
           const width = Math.round(rect.width);
           const height = Math.round(rect.height);
           entry.target.dataset.density = width < 138 ? 'tiny' : width < 190 ? 'compact' : 'normal';
           if (width > 0 && height > 0) {
             // CSS resize changes the inline size. A viewport clamp is temporary.
-            const expected = layout.fit(geometry[id], window);
+            const expected = widgetBounds(geometry[id], node);
             if (width !== Math.round(expected.width) || height !== Math.round(expected.height)) {
-              geometry[id] = layout.remember({ x: rect.left, y: rect.top, width, height }, window);
+              const savedHeight = height === expected.height ? geometry[id].height : height;
+              geometry[id] = layout.remember({ x: rect.left, y: rect.top, width, height: savedHeight }, window);
               scheduleGeometrySave();
             }
             scheduleHudVisibility();
           }
         }
+        if (transparent.checked && !fitFrame) fitFrame = requestAnimationFrame(fitContent);
       });
+      // Defer changes to the observed panel to avoid ResizeObserver feedback.
+      function fitContent() {
+        fitFrame = 0;
+        if (!node.isConnected || !transparent.checked || node.hidden || !node.clientHeight) return;
+        const css = getComputedStyle(node);
+        const inset = ['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth']
+          .reduce((total, key) => total + parseFloat(css[key]), 0);
+        node._contentHeight = Math.ceil(inset + head.getBoundingClientRect().height +
+          parseFloat(getComputedStyle(head).marginBottom) + body.getBoundingClientRect().height);
+        const bounds = widgetBounds(geometry[id], node);
+        if (bounds.height !== parseFloat(node.style.height) || bounds.y !== parseFloat(node.style.top)) {
+          node.style.height = bounds.height + 'px';
+          node.style.top = bounds.y + 'px';
+          scheduleHudVisibility();
+        }
+      }
+      observer.observe(head);
+      observer.observe(body);
       observer.observe(node);
       node._scudHudResizeObserver = observer;
     }

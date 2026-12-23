@@ -7,7 +7,7 @@
     return { x, y, width, height, viewWidth: viewport.innerWidth, viewHeight: viewport.innerHeight };
   }
 
-  function fit(rect, viewport) {
+  function fit(rect, viewport, contentHeight = 0) {
     const vw = Math.max(320, viewport.innerWidth);
     const vh = Math.max(240, viewport.innerHeight);
     const width = Math.max(104, Math.min(rect.width, vw - 8));
@@ -17,10 +17,12 @@
       const offset = end < start ? available - extent - end : start;
       return Math.max(4, Math.min(offset, available - extent - 4));
     }
+    // Keep the saved anchor and enlarge only the displayed panel.
+    const displayHeight = Math.min(Math.max(height, contentHeight), vh - 8);
     return {
       x: position(rect.x, width, rect.viewWidth || vw, vw),
-      y: position(rect.y, height, rect.viewHeight || vh, vh),
-      width, height,
+      y: Math.min(position(rect.y, height, rect.viewHeight || vh, vh), vh - displayHeight - 4),
+      width, height: displayHeight,
     };
   }
 

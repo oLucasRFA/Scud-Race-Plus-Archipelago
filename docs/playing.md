@@ -291,7 +291,9 @@ each window keeps its distance from the nearest horizontal and vertical
 edges. On smaller screens, windows temporarily fit inside the available
 space. If a menu overlaps a widget, that widget hides until the menu closes
 or there is room for it again. The text and icons adapt to the window size. Enable **Transparent HUD backgrounds** to remove the window and
-milestone-card fills, leaving the text and icons over the game. While dragging
+milestone-card fills, leaving the text and icons over the game. Transparent
+windows wrap long labels and grow to fit the text up to the screen height.
+Turning transparency off restores your chosen dimensions. While dragging
 or resizing a window, a dark translucent preview appears temporarily so its
 footprint remains visible; it disappears when the adjustment ends.
 
