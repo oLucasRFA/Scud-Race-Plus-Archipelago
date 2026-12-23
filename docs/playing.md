@@ -359,6 +359,15 @@ remembers the setting on this device. Classic stays at 496 × 384. Explicit
 dynamic resolution, manual override and energy saving take priority over
 the automatic race setting.
 
+Choose a **Race profile** on this device. At 16:9, Performance targets up
+to 960 × 540, Balanced 1280 × 720 and Quality 1600 × 900. Automatic starts
+at Balanced, uses the Performance budget under moderate thermal stress and
+reduces it to 854 × 480 under severe or higher stress. The client samples
+the Android thermal status every 15 seconds while visible with the setting on.
+It returns to the usual budget as the phone cools. Unknown status uses
+Balanced. The aspect ratio, arcade minimum, tilt padding and your own scale
+can change the actual dimensions. Manual profiles keep their selected budget.
+
 When comparing runs, use the **FPS** line for the number of frames drawn.
 The **Hz** line shows how fast the game simulation is running. For a fair
 comparison, keep the same car, course, camera and motion settings.

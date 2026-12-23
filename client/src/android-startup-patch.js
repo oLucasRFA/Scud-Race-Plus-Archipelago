@@ -98,8 +98,8 @@ savedRomButton.addEventListener('click', () => void restoreAndroidRom().catch(e 
 // Serialized into the Android renderer. The budget includes the extra pixels
 // needed for tilt, while the visible 3D scene keeps at least arcade height
 // unless the user's own scale is lower. The HUD and canvas stay native.
-function raceDensity(scale, adaptive, width, height, extent) {
-  const budget = Math.sqrt((1280 * 720) / (width * height * extent.x * extent.y));
+function raceDensity(scale, adaptive, width, height, extent, pixels = 1280 * 720) {
+  const budget = Math.sqrt(pixels / (width * height * extent.x * extent.y));
   const high = Math.min(scale, budget);
   return Math.min(scale, Math.max(384 / height, high * adaptive));
 }
@@ -139,7 +139,7 @@ function patchAndroidRenderer(source) {
   replace('    const density = this.renderScale * this.drsScale;\n' + dimensions, '', 'move sizing after tilt extent');
   replace('    const maxDim = device.limits.maxTextureDimension2D;',
     `    const density = raceAuto
-      ? raceDensity(this.renderScale, this.drsScale, lay.viewW * lay.scale, SCREEN_H * lay.scale, extent)
+      ? raceDensity(this.renderScale, this.drsScale, lay.viewW * lay.scale, SCREEN_H * lay.scale, extent, window.ScudAP?.racePixelBudget)
       : this.renderScale * this.drsScale;
 ${dimensions}
     const maxDim = device.limits.maxTextureDimension2D;`, 'apply race budget');
@@ -154,6 +154,10 @@ function patchAndroidHtml(source) {
   source = replaceOnce(source, '<fieldset class="distance-options"><legend>Render scale</legend>',
     `<fieldset class="distance-options"><legend>Race performance</legend>
             <label><input id="racePerformance" type="checkbox" checked><span><strong>Adaptive race resolution</strong><small>Adjusts 3D detail during races to improve frame rate. The HUD stays at full resolution. Dynamic resolution, manual override and energy saving take priority.</small></span></label>
+            <label>Race profile<select id="raceProfile"><option value="auto">Automatic</option>
+            <option value="performance">Performance</option><option value="balanced">Balanced</option>
+            <option value="quality">Quality</option></select></label>
+            <small id="raceThermal"></small>
           </fieldset>
           <fieldset class="distance-options"><legend>Render scale (maximum)</legend>`, 'race graphics control');
   source = replaceOnce(source, '<div class="rom-meta" id="romMeta"',

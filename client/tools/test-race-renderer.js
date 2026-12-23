@@ -92,3 +92,11 @@ assert.deepEqual(frame(26), [1920, 864]);
 r.racePerformance = false;
 assert.deepEqual(frame(21), [1920, 864], 'turning off the race setting restores native output');
 console.log('ok: texture addressing, depth-only shader, Android race scaling and graphics preferences');
+
+const {budget} = require('../src/overlay/race-profiles');
+assert.equal(budget('auto', undefined), 1280*720);
+assert.equal(budget('auto', 2), 960*540);
+assert.equal(budget('auto', 3), 854*480);
+assert.equal(budget('auto', 0), 1280*720);
+assert.equal(budget('quality', 3), 1600*900);
+assert.equal(budget('performance', 0), 960*540);

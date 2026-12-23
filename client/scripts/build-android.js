@@ -92,7 +92,7 @@ function main() {
   const { file: htmlFile, source: originalHtml } = read('index.html');
   let html = patchAndroidHtml(patchBuildVersionHtml(originalHtml, VERSION));
   const injected = [
-    `<script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script>`,
+    `<script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script><script defer src="/ap/race-profiles.js"></script>`,
     '<link rel="stylesheet" href="/ap/menu.css">',
     '<style id="scudap-build-version-style">#buildVersion time{display:none!important}</style>',
   ].join('\n');

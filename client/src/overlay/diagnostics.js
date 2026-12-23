@@ -44,6 +44,7 @@
       try { msg = JSON.parse(event.data); } catch { return; }
       if (msg.type === 'system') {
         system = {model: msg.model, android: msg.android, webView: msg.webView, thermal: msg.thermal};
+        document.dispatchEvent(new Event('scudsystem'));
         if (!saving) describe();
       } else if (msg.type === 'result') {
         saving = false;
@@ -56,6 +57,7 @@
     get system() { return system; },
     refresh() { bridge?.postMessage('system'); },
   };
+  if (document.getElementById('raceProfile')) ap.diagnostics.refresh();
   card.querySelector('#benchStart').addEventListener('click', () => {
     save.disabled = true;
     status.textContent = '';
