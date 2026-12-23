@@ -38,12 +38,18 @@
     }
     return null;
   }
-  const paintColors = cars.map((_, id) => ({
-    finish: ['standard','matte','metallic'].find(f => localStorage.getItem(key(id, 'finish')) === f) || 'standard',
-    rims: storedPaint(id, 'rims'),
-    primary: storedPaint(id, 'primary'),
-    secondary: storedPaint(id, 'secondary'),
-  }));
+  function storedDesign(id) {
+    const finish = localStorage.getItem(key(id, 'finish'));
+    const number = localStorage.getItem(key(id, 'number'));
+    return {
+      finish: ['matte', 'metallic'].includes(finish) ? finish : 'standard',
+      number: /^\d{2}$/.test(number) ? number : '',
+      rims: storedPaint(id, 'rims'),
+      primary: storedPaint(id, 'primary'),
+      secondary: storedPaint(id, 'secondary'),
+    };
+  }
+  const paintColors = cars.map((_, id) => storedDesign(id));
   // Static meshes include the cabin, decals and trim. Keep them for the
   // studio only. The game renders the painted bodywork as CPU vertices.
   function capture(heap, blocks, base, start, end) {
@@ -91,13 +97,19 @@
   let activeModel = -1;
   function styleInstances(heap, u, queue, buffer) {
     const paint = paintColors[activeModel];
-    if (!paint?.rims || u[32] < 8) return;
+    if (!paint || (!paint.rims && !paint.number) || u[32] < 8) return;
     const words = new Uint32Array(heap.buffer, u[33], u[32]*20);
     const base = Paint.vehicleBase(words, activeModel);
     if (base < 0) return;
     instanceCopy.set(words.subarray(base, base+160));
-    const rim = 0xa7000000 | parseInt(paint.rims.slice(1), 16);
-    for (let i=4; i<8; i++) instanceCopy[i*20+18] = rim;
+    if (paint.rims) {
+      const rim = 0xa7000000 | parseInt(paint.rims.slice(1), 16);
+      for (let i=4; i<8; i++) instanceCopy[i*20+18] = rim;
+    }
+    if (paint.number) {
+      const number = 0xa8000000 | Number(paint.number);
+      for (let i=0; i<4; i++) instanceCopy[i*20+19] = number;
+    }
     queue.writeBuffer(buffer, base*4, instanceCopy);
   }
   function panels(heap, u) {
@@ -206,6 +218,7 @@
         <div id="paintPalette" class="paint-palette" role="group" aria-label="Quick paint colors"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
+        <label>Race number<input id="paintNumber" inputmode="numeric" maxlength="2" pattern="[0-9]{1,2}" placeholder="Factory"></label>
         <label>Wheel color<input type="color" id="paintRims"></label>
         <button type="button" id="paintRimReset">Factory wheels</button>
         <label>Custom paint finish<select id="paintFinish"><option value="standard">Standard</option>
@@ -217,7 +230,7 @@
         <div class="scud-actions"><button type="button" id="paintCopy">Copy code</button>
         <button type="button" id="paintApply">Apply code</button></div>
         <p id="paintFeedback" role="status"></p>
-        <p>Drag to turn the model. Select primary or secondary paint independently. Paint affects the reflective body panels. Decals, windows, lights and trim keep their original textures.</p>
+        <p>Drag to turn the model. Select primary or secondary paint independently. Clear Race number to restore the original markings. Wheel colors and numbers appear on the 3D models.</p>
       </div>
     </div>`;
   experimentalPanel.prepend(card);
@@ -307,6 +320,7 @@
     el('Car').value = String(paint.id);
     setFinish(paint.finish);
     setRims(paint.rims || null);
+    setNumber(paint.number || '');
     for (const channel of channels) change(paint[channel], channel);
     refresh();
     el('Feedback').textContent = 'Applied to ' + cars[paint.id][0] + '.';
@@ -341,6 +355,7 @@
     refreshPresets();
     el('Feedback').textContent = '';
     el('Finish').value = paintColors[id].finish;
+    el('Number').value = paintColors[id].number;
     el('Rims').value = paintColors[id].rims || '#bcbcbc';
     el('RimReset').disabled = !paintColors[id].rims;
     const activeChannel = el('Area').value;
@@ -367,6 +382,20 @@
     renderPalette(display);
     requestDraw();
   }
+  function setNumber(value) {
+    const id = selected();
+    const number = /^\d{1,2}$/.test(value) ? value.padStart(2, '0') : '';
+    paintColors[id].number = number;
+    if (number) localStorage.setItem(key(id, 'number'), number);
+    else localStorage.removeItem(key(id, 'number'));
+    requestDraw();
+  }
+  el('Number').oninput = e => {
+    const value = e.target.value.replace(/\D/g, '').slice(0, 2);
+    e.target.value = value;
+    setNumber(value);
+  };
+  el('Number').onblur = () => { el('Number').value = paintColors[selected()].number; };
   function setRims(hex) {
     const id = selected();
     paintColors[id].rims = hex;
@@ -388,6 +417,7 @@
   function resetFactoryPaint() {
     setFinish('standard');
     setRims(null);
+    setNumber('');
     const id = selected();
     for (const channel of channels) {
       paintColors[id][channel] = null;
@@ -428,6 +458,8 @@
     shader(gl.VERTEX_SHADER, `
       attribute vec3 position, normal;
       attribute float material;
+      attribute vec2 plateUV;
+      varying vec3 plate;
       uniform float angle;
       uniform vec2 finish;
       uniform vec4 rim;
@@ -439,30 +471,48 @@
         return vec3(p.x,.92*p.y-.39*p.z,.39*p.y+.92*p.z);
       }
       void main(){
+        plate=vec3(plateUV,material>3.5?1.:0.);
         vec3 p=rotate(position-vec3(0.,.44,.14));
         vec3 n=normalize(rotate(normal));
         float w=8.0-p.z;
         gl_Position=vec4(p.x*2.48,p.y*4.53,-p.z,w);
         vec3 base=material>1.5?paintSecondary:material>0.5?paintPrimary:vec3(material*.72,material*.9,material*1.25);
-        if (material>2.5) base=mix(vec3(.4,.42,.45),rim.rgb,rim.a);
+        if (material>3.5) base=vec3(.38);
+        else if (material>2.5) base=mix(vec3(.4,.42,.45),rim.rgb,rim.a);
         float diffuse=.57+.48*abs(dot(n,normalize(vec3(.35,.8,.5))));
         float gleam=pow(abs(dot(n,normalize(vec3(.1,.6,1.)))),18.);
         float effect=material>2.5?0.:material>1.5?finish.y:material>0.5?finish.x:0.;
         float shine=effect>1.5?.68:effect>.5?.02:.34;
         color=base*diffuse+vec3(shine*gleam+.05*pow(1.-abs(n.z),2.));
       }`);
-    shader(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec3 color; void main(){gl_FragColor=vec4(color,1.);}');
+    shader(gl.FRAGMENT_SHADER, `
+      precision highp float;
+      varying vec3 color;
+      varying vec3 plate;
+      uniform vec2 digits;
+      void main(){
+        vec3 pixel=color;
+        if(plate.z>.5 && digits.x>=0.){
+          vec2 uv=fract(plate.xy);
+          vec2 p=floor(vec2(fract(uv.x*2.)*4.-.5,uv.y*8.-1.5));
+          float font=uv.x>=.5?digits.y:digits.x;
+          float ink=mod(floor(font/exp2(14.-p.y*3.-p.x)),2.);
+          pixel=ink>.5 && p.x>=0. && p.y>=0. && p.x<3. && p.y<5. ? vec3(.02,.04,.06) : vec3(.98);
+        }
+        gl_FragColor=vec4(pixel,1.);
+      }`);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     gl.enable(gl.DEPTH_TEST);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-    for (const [name,n,offset] of [['position',3,0],['normal',3,12],['material',1,24]]) {
+    for (const [name,n,offset] of [['position',3,0],['normal',3,12],['material',1,24],['plateUV',2,28]]) {
       const a=gl.getAttribLocation(program,name);
-      gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a,n,gl.FLOAT,false,28,offset);
+      gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a,n,gl.FLOAT,false,36,offset);
     }
     const angle=gl.getUniformLocation(program,'angle');
     const finish=gl.getUniformLocation(program,'finish');
+    const digits=gl.getUniformLocation(program,'digits');
     const rim=gl.getUniformLocation(program,'rim');
     const paintPrimary=gl.getUniformLocation(program,'paintPrimary');
     const paintSecondary=gl.getUniformLocation(program,'paintSecondary');
@@ -472,12 +522,16 @@
       // Body triangles only accumulate as new showroom angles are captured.
       const body = surfaces.get(id);
       if (id === loadedId && body.length === loadedLength) return;
-      const vertices = body.slice();
+      const vertices = [];
+      for (let i=0; i<body.length; i+=7) {
+        vertices.push(body[i],body[i+1],body[i+2],body[i+3],body[i+4],body[i+5],body[i+6],0,0);
+      }
       for (const raw of models[id].values()) {
         const f=new Float32Array(raw.buffer);
         for (let i=0;i<raw.length;i+=24) {
           const material = Math.min(.4, Math.max(.095, (raw[i+14] & 255) / 320));
-          vertices.push(f[i],f[i+1],f[i+2],f[i+6],f[i+7],f[i+8],material);
+          const badge = (raw[i+16] & 0xffffff3f) === 0x02660400;
+          vertices.push(f[i],f[i+1],f[i+2],f[i+6],f[i+7],f[i+8],badge ? 4 : material,f[i+12],f[i+13]);
         }
       }
       // Wheels are separate animated instances. Fit the tires to each wheelbase.
@@ -487,11 +541,11 @@
           const a=i*Math.PI/16,b=(i+1)*Math.PI/16;
           for(const [x,r,y,s,m] of [[.62,.33,.89,.33,.045],[.89,.33,.89,.24,.05],[.89,.24,.89,.18,.4],[.89,.18,.89,.05,i%4<2?.13:.37],[.89,.05,.89,0,.4]]) {
             for(const p of [ring(x,r,a),ring(y,s,a),ring(y,s,b),ring(x,r,a),ring(y,s,b),ring(x,r,b)])
-              vertices.push(...p,side,0,0,m >= .37 ? 3 : m);
+              vertices.push(...p,side,0,0,m >= .37 ? 3 : m,0,0);
           }
         }
       }
-      count=vertices.length/7;
+      count=vertices.length/9;
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
       loadedId = id;
       loadedLength = body.length;
@@ -510,6 +564,8 @@
         previousSecondary = secondary;
       }
       const material = paintColors[id].finish === 'metallic' ? 2 : paintColors[id].finish === 'matte' ? 1 : 0;
+      const number = paintColors[id].number;
+      gl.uniform2f(digits,Paint.digits[number[0]] ?? -1,Paint.digits[number[1]] ?? -1);
       const wheel = parseInt(paintColors[id].rims?.slice(1) || '0', 16);
       gl.uniform4f(rim, (wheel>>16)/255, ((wheel>>8)&255)/255, (wheel&255)/255, paintColors[id].rims ? 1 : 0);
       gl.uniform2f(finish, paintColors[id].primary ? material : 0, paintColors[id].secondary ? material : 0);
@@ -543,7 +599,7 @@
   ScudAP.refreshGarage = () => {
     // A settings import writes local storage directly.
     for (const [id, colors] of paintColors.entries()) {
-      for (const channel of channels) colors[channel] = storedPaint(id, channel);
+      Object.assign(colors, storedDesign(id));
     }
     updatePaint();
     refresh();

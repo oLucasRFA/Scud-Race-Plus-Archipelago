@@ -78,9 +78,9 @@ the ROM out of the repository and CI artifacts.
 
 In **Experimental → GT paint studio**, choose a car and one of its five local
 preset slots. **Save preset** replaces the selected slot. **Load** applies
-both colors. **Delete** frees that slot and keeps the current paint.
+the saved colors, finish, wheels and race number. **Delete** frees that slot and keeps the current paint.
 Use **Copy code** to share a livery. Paste it in **Paint code** and select
-**Apply code** to switch to its car and apply the colors. For example,
+**Apply code** to switch to its car and apply the design. For example,
 `SRP1-0-FFD330-STOCK` sets the Porsche primary to yellow and restores the
 factory secondary. No login, seed, unlock or ROM data is part of the code.
 
@@ -115,3 +115,27 @@ Presets and share codes store the optional rim color. Earlier codes restore stoc
 The 3D selector and race renderer verify all four axle positions before applying
 the color. Only the rim textures on the selected GT receive the override. Tyres
 and the flat selection cards keep their original appearance.
+
+## Race numbers
+
+In **Experimental → GT paint studio**, enter **00** through **99** in
+**Race number**. A single digit gains a leading zero when you leave the
+field. Clear the field to restore the car's original number and keep your
+other changes. **Factory paint** resets the whole design for that car.
+
+The studio, 3D selector and race use the car's existing number plates.
+Rotate the preview to see the door. The chase camera can hide the plates.
+The flat selection cards still show the original markings.
+
+Presets and the team garage share the number with the rest of the design.
+For example, `SRP1-0-STOCK-STOCK-N07` gives the Porsche number 07 with
+factory paint and wheels. Codes without the number suffix restore the
+original race number.
+
+## Back up your designs
+
+Use **Settings backup → Export backup** to keep the saved paint colors,
+finish, wheel color, race number and up to five presets per car.
+**Import backup** applies the saved settings immediately. Import only
+updates fields present in the file, so older backups leave newer options
+untouched. An invalid number or a preset for the wrong car cancels the import.

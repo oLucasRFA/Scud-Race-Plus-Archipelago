@@ -35,7 +35,7 @@
     for (const slot of slots) {
       for (let id = 0; id < 4; id++) {
         const code = data?.[slot + '_' + id];
-        if (typeof code !== 'string' || code.length > 32 || paint.parsePaintCode(code)?.id !== id) continue;
+        if (typeof code !== 'string' || code.length > 48 || paint.parsePaintCode(code)?.id !== id) continue;
         const name = client.playerName(slot) + ' · ' + window.ScudAPData.GT_CARS[id] + ' · ' + code.slice(7);
         select.add(new Option(name, code));
       }

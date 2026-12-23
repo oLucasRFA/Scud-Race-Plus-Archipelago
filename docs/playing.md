@@ -329,8 +329,8 @@ Archipelago panel, not the game's original menu or the race HUD.
 Use **Settings backup** in the Stats area to export or restore supported local
 preferences. The backup includes panel dimensions, interface theme, HUD
 visibility, each floating HUD window's position and dimensions, custom HUD colors, notification preferences, controller
-configuration, GT paint colors, YAML presets and the compatible game memory
-map. It does not include passwords or server credentials, pending location
+configuration, GT paint colors, finishes, wheel colors, race numbers, GT
+and YAML presets and the compatible game memory map. It does not include passwords or server credentials, pending location
 checks, race progress or synchronized race history. A restored memory map must
 match the target game revision and map version.
 
@@ -407,13 +407,19 @@ Drag the model to rotate it, or enable automatic rotation. Select
 enter six hexadecimal digits. Each car has two independent colors. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
 
+Use **Wheel color** to tint the rims and **Race number** to choose a number
+from **00** to **99**. Clear the number field to bring back the original
+markings. Both changes appear on the 3D models. The flat selection cards
+show only the body colors. See the [GT paint guide](paint-customization.md)
+for local presets, share codes and the team garage.
+
 All four GT cars support both colors. The selection screen shows each car's
 saved paint on its thumbnail, even before you highlight it. The same colors
 appear on the rotating 3D model and on your car during the race. The game
 still dims unselected cards and flashes the current choice. This lighting
 and the reflections on the 3D model can make the colors look different from
-the swatches. **Factory paint** restores the original thumbnail and body
-for the selected car. Hidden vehicles and other players' clients stay unchanged.
+the swatches. **Factory paint** resets the selected car’s body, finish,
+wheels, number and thumbnail. Hidden vehicles and other players' clients stay unchanged.
 
 Factory color references are approximations from Scud Race Plus gameplay
 captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper

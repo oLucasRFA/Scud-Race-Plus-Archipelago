@@ -215,6 +215,32 @@ function testCar(instances, car, selection, race) {
   assert.equal(draw(), undefined, 'factory reset restores the original scene');
   checkCards([[firstSlot[otherCar] + 1, 0x0180FF]]);
   assert.deepEqual([...store], [['scudap.paint.' + otherCar + '.secondary', '#0180FF']]);
+  const number = elements.get('#paintNumber');
+  const numberKey = 'scudap.paint.' + car + '.number';
+  const studio = g.ScudAP.garage;
+  number.value = 'x7';
+  number.oninput({target:number});
+  number.onblur();
+  assert.equal(number.value, '07');
+  assert.equal(store.get(numberKey), '07');
+  assert.equal(studio.currentCode(), 'SRP1-' + car + '-STOCK-STOCK-N07');
+  elements.get('#paintSave').onclick();
+  number.value = '';
+  number.oninput({target:number});
+  assert(!store.has(numberKey));
+  elements.get('#paintLoad').onclick();
+  assert.equal(number.value, '07');
+  assert(studio.applyCode('SRP1-' + car + '-STOCK-STOCK'));
+  assert.equal(number.value, '', 'old codes restore the stock number');
+  assert(!store.has(numberKey));
+  store.set(numberKey, '00');
+  store.set('scudap.paint.' + car + '.rims', '#00aaff');
+  store.set('scudap.paint.' + car + '.finish', 'matte');
+  g.ScudAP.refreshGarage();
+  assert.equal(studio.currentCode(), 'SRP1-' + car + '-STOCK-STOCK-M-W00AAFF-N00');
+  reset();
+  assert.equal(studio.currentCode(), 'SRP1-' + car + '-STOCK-STOCK');
+  assert(!store.has(numberKey));
 }
 // Expected [primary, secondary] map pairs observed with the pinned game.
 // The Ferrari has its yellow primary in the second slot in both scenes.
@@ -265,6 +291,8 @@ if (fs.existsSync(pinnedShader)) {
   assert(renderer.includes('this.composeUniform = device.createBuffer({ size: ' + (offset + 32) * 4 + ','));
   const realSource = fs.readFileSync(pinnedShader, 'utf8');
   const realPatched = Paint.patchPaintShader(realSource);
+  assert(realPatched.includes('let plate = instances[ib + 19u];'));
+  assert(realPatched.includes('font[index] >> bit'));
   assert(realPatched.includes('let packed_paint = i.micro >> 8u;'),
     'the pinned game shader receives the texture-aware paint branch');
   assert.equal(realPatched.split('var c = t * col;').length, 2,
@@ -273,7 +301,6 @@ if (fs.existsSync(pinnedShader)) {
 } else {
   console.log('skipped: pinned game shader not fetched (run npm run fetch-game)');
 }
-console.log('all paint customization tests passed');
 
 for (let id = 0; id < 4; id++) {
   const paint = {primary:'#000000', secondary:null, finish:'standard'};
@@ -306,3 +333,53 @@ for (const [id, base, front, rear] of [[0,30,1.06,1.29],[1,48,1.22,1.22],[2,29,1
   assert.deepStrictEqual(Paint.parsePaintCode(Paint.paintCode(id,style)), {id, ...style});
 }
 assert.equal(Paint.parsePaintCode('SRP1-0-STOCK-STOCK-Wxyz'), null);
+
+for (const number of ['00', '07', '19', '85', '99']) {
+  const style = {primary:'#123456', secondary:'#abcde0', finish:'metallic', rims:'#000000', number};
+  const code = Paint.paintCode(2, style);
+  assert.equal(code, 'SRP1-2-123456-ABCDE0-G-W000000-N' + number);
+  assert.deepStrictEqual(Paint.parsePaintCode(code), {id:2, ...style});
+}
+for (const invalid of ['100', '1', '-1', 'AB', '00-N01']) {
+  assert.equal(Paint.parsePaintCode('SRP1-0-STOCK-STOCK-N' + invalid), null);
+}
+assert.equal(new Set(Paint.digits).size, 10);
+
+// Exercise the settings import path, including validation before storage writes.
+async function testPaintBackup() {
+  const { g, load, store } = createEnv();
+  const controls = new Map();
+  function control(id) {
+    if (!controls.has(id)) controls.set(id, {
+      style: {}, appendChild() {}, querySelector:control,
+      addEventListener(event, fn) { this[event] = fn; },
+    });
+    return controls.get(id);
+  }
+  g.ScudAP.game = {};
+  g.document = {getElementById:() => ({shadowRoot:control('root')}), createElement:control};
+  load('paint-utils.js');
+  load('settings-backup.js');
+  const file = control('#backupFile');
+  async function restore(preferences) {
+    const data = JSON.stringify({schema:1, application:'ScudRaceAP', preferences});
+    file.files = [{size:data.length, text:async () => data}];
+    await file.change();
+    return control('#backupStatus').textContent;
+  }
+  const design = {
+    'scudap.paint.3.number':'07', 'scudap.paint.3.rims':'#123456',
+    'scudap.paint.3.finish':'metallic', 'scudap.gtPreset.3.5':'SRP1-3-STOCK-STOCK-G-W123456-N07',
+  };
+  for (const invalid of [
+    {'scudap.paint.3.number':'123'}, {'scudap.paint.3.finish':'invalid'},
+    {'scudap.paint.3.rims':'#555'}, {'scudap.gtPreset.3.5':'SRP1-2-STOCK-STOCK-N07'},
+  ]) {
+    assert.match(await restore({...design, ...invalid}), /Import failed/);
+    assert.equal(store.size, 0, 'invalid backup must not be applied in part');
+  }
+  assert.match(await restore(design), /Settings restored/);
+  assert.deepStrictEqual(Object.fromEntries(store), design);
+}
+testPaintBackup().then(() => console.log('all paint customization tests passed'))
+  .catch(error => { console.error(error); process.exitCode = 1; });

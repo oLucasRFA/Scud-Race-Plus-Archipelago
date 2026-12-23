@@ -22,14 +22,15 @@
     };
     const code = ['SRP1', id, color(paint.primary), color(paint.secondary)].join('-');
     return code + (paint.finish === 'matte' ? '-M' : paint.finish === 'metallic' ? '-G' : '') +
-      (paint.rims ? '-W' + color(paint.rims) : '');
+      (paint.rims ? '-W' + color(paint.rims) : '') +
+      (/^\d{2}$/.test(paint.number) ? '-N' + paint.number : '');
   }
 
   function parsePaintCode(text) {
-    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?(?:-W([A-F0-9]{6}))?$/.exec(String(text).trim().toUpperCase());
+    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?(?:-W([A-F0-9]{6}))?(?:-N([0-9]{2}))?$/.exec(String(text).trim().toUpperCase());
     if (!m) return null;
     const color = value => value === 'STOCK' ? null : '#' + value.toLowerCase();
-    return { id: Number(m[1]), ...(m[5] ? {rims:color(m[5])} : {}), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
+    return { id: Number(m[1]), ...(m[6] ? {number:m[6]} : {}), ...(m[5] ? {rims:color(m[5])} : {}), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
   }
 
   function encodeTarget(micro, hex) {
@@ -97,13 +98,35 @@
     return -1;
   }
 
+  // Five rows of three pixels. Keep a single font for WebGL and WebGPU.
+  const digits = ['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717']
+    .map(value => parseInt(value, 8));
+
   function patchPaintShader(source) {
     if (typeof source !== 'string' || source.split(NEEDLE).length !== 2) {
       throw new Error('Unsupported r3d.wgsl: expected exactly one paint shader insertion point.');
     }
+    source = source.replace('if ((flags & INVERT_RGB)', `if ((flags & 0x02000000u) != 0u) {
+      // Each side and hood plate has its own integral UV origin.
+      let uv = fract(i.uv);
+      let d = (i.micro >> 8u) & 255u;
+      let index = select(d / 10u, d % 10u, uv.x >= 0.5);
+      let font = array<u32,10>(${digits.map(n=>n+'u').join(',')});
+      let p = vec2<i32>(floor(vec2<f32>(fract(uv.x*2.0)*4.0-0.5, uv.y*8.0-1.5)));
+      let inside = p.x >= 0 && p.y >= 0 && p.x < 3 && p.y < 5;
+      let bit = u32(clamp(14 - (p.y*3 + p.x), 0, 14));
+      let ink = inside && ((font[index] >> bit) & 1u) != 0u;
+      t = vec4<f32>(select(vec3<f32>(0.98), vec3<f32>(0.018,0.035,0.06), ink), 1.0);
+    }
+    if ((flags & INVERT_RGB)`);
     source = source.replace('v.micro = statics[b + 22u];', `v.micro = statics[b + 22u];
-  // The pinned instance layout reserves words 18 and 19. Only player
-  // wheel instances carry the tag. The tyre textures are separate.
+  // The pinned instance layout reserves words 18 and 19. Tag player
+  // body plates and rims separately, leaving tyre textures untouched.
+  let plate = instances[ib + 19u];
+  if ((plate >> 24u) == 0xA8u && (st & 0xffffff3fu) == 0x02660400u) {
+    v.flags |= 0x02000000u;
+    v.micro = (plate << 8u) | (v.micro & 255u);
+  }
   let rim = instances[ib + 18u];
   if ((rim >> 24u) == 0xA7u && (st == 0x74ac0080u || st == 0x74a80080u ||
        st == 0x74a80000u || st == 0x74ac0000u)) {
@@ -146,7 +169,7 @@
 
   const api = {
     FLAG_MASK, SHOWROOM_BASES, PRIMARY, SECONDARY,
-    vehicleBase, validHex, paintCode, parsePaintCode, encodeTarget, panelRole, panelFlags, patchPaintShader,
+    digits, vehicleBase, validHex, paintCode, parsePaintCode, encodeTarget, panelRole, panelFlags, patchPaintShader,
   };
   root.ScudAPPaint = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
