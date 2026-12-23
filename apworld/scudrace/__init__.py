@@ -12,21 +12,24 @@ from __future__ import annotations
 
 import logging
 import math
+from itertools import groupby
 from typing import Any, Callable, Dict, List, Tuple
 
 from BaseClasses import CollectionState, Item, ItemClassification, Location, Region, Tutorial
 from worlds.AutoWorld import WebWorld, World
 
 from .data import (
+    DOUBLE_REWARDS,
+    DEATHLINK_SHIELD,
     COURSES, FILLER_ITEMS, FINAL_BOSS_TRANSMISSION, GAME_NAME, GT_CARS, HIDDEN_VEHICLES,
-    ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, PAINT_SCHEMES, PODIUM_ITEM, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
+    ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, PODIUM_ITEM, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
     SUPER_BEGINNER, TRANSMISSIONS, TROPHY_PIECE, VICTORY_ITEM, car_item, cars_allowed_on,
     course_item, loc_car_any, loc_car_course, loc_finish, loc_first, loc_top,
-    loc_transmission, loc_overtakes, loc_laps, loc_races, paint_item, reverse_item, transmission_item, variant_name,
+    loc_transmission, loc_overtakes, loc_laps, loc_races, reverse_item, transmission_item, variant_name,
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "1.5.0"
+WORLD_VERSION = "1.6.0"
 
 Rule = Callable[[CollectionState], bool]
 
@@ -77,7 +80,6 @@ class ScudRaceWorld(World):
         "Cars": {car_item(c) for c in GT_CARS},
         "Hidden Vehicles": {car_item(c) for c in HIDDEN_VEHICLES},
         "Transmissions": {transmission_item(t) for t in TRANSMISSIONS},
-        "Paints": {paint_item(s) for s in PAINT_SCHEMES},
     }
 
     # Filled in generate_early / create_items
@@ -166,14 +168,16 @@ class ScudRaceWorld(World):
             # Skip progression balancing: pieces are numerous and only needed for the goal.
             return ScudRaceItem(name, ItemClassification.progression_skip_balancing,
                                 self.item_name_to_id[name], self.player)
+        if name == DEATHLINK_SHIELD:
+            return ScudRaceItem(name, ItemClassification.useful, self.item_name_to_id[name], self.player)
+        if name == DOUBLE_REWARDS:
+            return ScudRaceItem(name, ItemClassification.useful, self.item_name_to_id[name], self.player)
         if name in FILLER_ITEMS:
             cls = ItemClassification.filler
         elif name in self.item_name_groups["Hidden Vehicles"]:
             cls = self._hidden_classification()
         elif name in self.item_name_groups["Transmissions"]:
             cls = self._transmission_classification()
-        elif name in self.item_name_groups["Paints"]:
-            cls = ItemClassification.useful
         else:
             cls = ItemClassification.progression
         return ScudRaceItem(name, cls, self.item_name_to_id[name], self.player)
@@ -198,27 +202,11 @@ class ScudRaceWorld(World):
             names += [car_item(c) for c in HIDDEN_VEHICLES]
         if self.transmission_randomized:
             names += [transmission_item(t) for t in TRANSMISSIONS if t != self.starting_transmission]
-        if self.options.paint_unlocks.value:
-            names += [paint_item(s) for s in PAINT_SCHEMES]
         return names
 
     def create_items(self) -> None:
         names = self._pool_item_names()
         open_slots = len(self.multiworld.get_unfilled_locations(self.player))
-        # Paint schemes are optional cosmetics. Preserve one free slot for
-        # Trophy Hunt before allocating the remaining free slots to cosmetics.
-        minimum_free = 1 if self.options.goal.value == self.options.goal.option_trophy_hunt else 0
-        if len(names) + minimum_free > open_slots and self.options.paint_unlocks.value:
-            paint_names = [n for n in names if n in self.item_name_groups["Paints"]]
-            requested_paints = len(paint_names)
-            while len(names) + minimum_free > open_slots and paint_names:
-                removed = paint_names.pop()
-                names.remove(removed)
-            retained_paints = len([n for n in names if n in self.item_name_groups["Paints"]])
-            if retained_paints < requested_paints:
-                logging.warning(f"[{GAME_NAME}] {self.player_name}: shuffled paint schemes "
-                                f"lowered from {requested_paints} to {retained_paints} "
-                                "to preserve progression space and fit available locations.")
         if len(names) > open_slots:
             raise Exception(
                 f"[{GAME_NAME}] {self.player_name}: {len(names)} items for "
@@ -241,6 +229,18 @@ class ScudRaceWorld(World):
             names += [TROPHY_PIECE] * self.trophy_total
             free -= self.trophy_total
 
+        self.death_link_shields = 0
+        if self.options.death_link.value:
+            self.death_link_shields = min(self.options.death_link_shields.value, free)
+            names += [DEATHLINK_SHIELD] * self.death_link_shields
+            free -= self.death_link_shields
+
+        self.double_rewards = 0
+        if self.options.lap_checks.value or self.options.overtake_checks.value:
+            self.double_rewards = min(self.options.double_rewards.value, free)
+            names += [DOUBLE_REWARDS] * self.double_rewards
+            free -= self.double_rewards
+
         pool = [self.create_item(n) for n in names]
         # Pad the remaining locations with filler.
         pool += [self.create_item(self.get_filler_item_name()) for _ in range(free)]
@@ -256,18 +256,18 @@ class ScudRaceWorld(World):
         return False
 
     def _has_vehicle_for(self, state: CollectionState, course: str) -> bool:
-        if state.has_any([car_item(c) for c in GT_CARS], self.player):
+        if state.has_any(self.item_name_groups["Cars"], self.player):
             return True
         if course == SUPER_BEGINNER:
             if not self.hidden_locked:
                 return True  # hidden vehicles are freely available
-            return state.has_any([car_item(c) for c in HIDDEN_VEHICLES], self.player)
+            return state.has_any(self.item_name_groups["Hidden Vehicles"], self.player)
         return False
 
     def _has_transmission(self, state: CollectionState) -> bool:
         if not self.transmission_randomized:
             return True  # both transmissions are always available
-        return state.has_any([transmission_item(t) for t in TRANSMISSIONS], self.player)
+        return state.has_any(self.item_name_groups["Transmissions"], self.player)
 
     def _can_drive(self, state: CollectionState, course: str, reverse: bool) -> bool:
         # A race needs: the course (+ Reverse if needed), a vehicle and a transmission.
@@ -398,7 +398,7 @@ class ScudRaceWorld(World):
             return lambda state: state.has(TROPHY_PIECE, self.player, self.trophy_required)
 
         if goal.value == goal.option_grand_slam:
-            return lambda state: self._count_drivable(state, variants) == len(variants)
+            return lambda state: all(self._can_drive(state, c, r) for c, r in variants)
 
         if goal.value == goal.option_podium:
             needed = self.options.podium_required.value
@@ -418,14 +418,23 @@ class ScudRaceWorld(World):
                 return self._count_drivable(state, others) >= needed
             return final_rule
 
-        # check_percentage: enough of this slot's checks must be reachable.
+        # Locations are registered together by region. Test the shared entrance
+        # once per region and state, keeping each location's own rule live.
         pct = self.options.check_percentage_required.value
+        needed = math.ceil(len(self.tracked_locations) * pct / 100)
+        regions = [(entrance, [loc for loc, _ in group])
+                   for entrance, group in groupby(self.tracked_locations, key=lambda pair: pair[1])]
 
         def percentage_rule(state: CollectionState) -> bool:
-            tracked = self.tracked_locations
-            needed = math.ceil(len(tracked) * pct / 100)
-            reachable = sum(1 for loc, ent in tracked
-                            if (ent is None or ent(state)) and loc.access_rule(state))
+            reachable = 0
+            for entrance, locations in regions:
+                if entrance is not None and not entrance(state):
+                    continue
+                for loc in locations:
+                    if loc.access_rule(state):
+                        reachable += 1
+                        if reachable >= needed:
+                            return True
             return reachable >= needed
         return percentage_rule
 
@@ -450,6 +459,8 @@ class ScudRaceWorld(World):
         # Everything the client needs to apply locks and compute the goal.
         return {
             "world_version": WORLD_VERSION,
+            "death_link_shields": getattr(self, "death_link_shields", 0),
+            "double_rewards": getattr(self, "double_rewards", 0),
             "death_link": bool(self.options.death_link.value),
             "goal": self.options.goal.current_key,
             "wins_required": self.options.wins_required.value,
@@ -480,7 +491,5 @@ class ScudRaceWorld(World):
             "overtake_milestones": list(self._overtakes()) if self.options.overtake_checks.value else [],
             "lap_milestones": list(self._laps()) if self.options.lap_checks.value else [],
             "coins_per_hint": self.options.coins_per_hint.value,
-            "paint_unlocks": bool(self.options.paint_unlocks.value),
-            "paint_schemes": PAINT_SCHEMES,
             "hint_targets": self._hint_targets(),
         }

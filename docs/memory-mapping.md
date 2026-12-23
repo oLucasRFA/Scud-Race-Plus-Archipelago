@@ -103,3 +103,13 @@ single-player captures before changing the bundled map. Keep \`addresses.json\`
 compatible with the documented map format and version. The automated test
 suite replays selected values through the reader and the Archipelago packet
 builder; a real-game smoke test is still needed to validate changed offsets.
+
+## Arcade race clock
+
+On the pinned single-player build, the big-endian 32-bit word at
+`0x10400C` advances once per race tick and freezes at the finish.
+The saved lap durations start at `0x105284` with a four-byte stride.
+Accept only phases 22 or 23 with one to six completed laps at `0x181298`
+and a positive total equal to the sum of all splits. A time-out or
+inconsistent snapshot never creates a time record. A four-lap test on
+Beginner (Day) returned 5267, 6171, 6342 and 5934 ticks for a total of 23714.

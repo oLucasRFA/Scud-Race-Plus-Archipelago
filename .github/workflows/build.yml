@@ -1,6 +1,6 @@
 name: Build
 
-# Checks and tests on every push / pull request. Pushing a tag like v1.5.0 also
+# Checks and tests on every push / pull request. Pushing a tag like v1.6.0 also
 # builds the Windows client and publishes it with the .apworld in a GitHub Release.
 
 on:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -41,6 +41,8 @@ jobs:
           npm run fetch-game   # the engine-worker patch is tested against the real game file
           npm run check
           npm test
+          npm run build:android
+          npm run test:android
 
       - name: Names must be identical in Python and JavaScript
         run: python tools/check_names.py
@@ -87,9 +89,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
       - name: Restore pinned game source cache
         uses: actions/cache@v4
         with:
@@ -100,17 +104,109 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run fetch-game
+          npm run test:electron
           npx electron-builder --win portable --publish never
+      - name: Launch the packaged client and verify renderer initialization
+        working-directory: client
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "dist\*-portable.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Portable executable was not produced." }
+          $resultPath = Join-Path $env:RUNNER_TEMP "scudap-electron-smoke-result.json"
+          Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
+          $env:SCUDAP_SMOKE_TEST = "1"
+          $env:SCUDAP_SMOKE_RESULT = $resultPath
+          $env:SCUDAP_PORT = "47819"
+          Start-Process -FilePath $exe.FullName -WorkingDirectory $PWD
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not (Test-Path -LiteralPath $resultPath) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path -LiteralPath $resultPath)) {
+            Get-Process -Name "ScudRaceAP" -ErrorAction SilentlyContinue | Stop-Process -Force
+            throw "Smoke-test result was not created. The packaged app did not report renderer initialization."
+          }
+          $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+          if ([int]$result.exitCode -ne 0) { throw "Packaged Electron startup failed: $($result.message)" }
+          Write-Host "Packaged Electron startup passed: $($result.message)"
       - uses: actions/upload-artifact@v6
         with:
           name: windows-client
           path: client/dist/*-portable.exe
           if-no-files-found: error
 
+  android-client:
+    name: Android client (.apk)
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -path '*/bin/sdkmanager' 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android SDK command-line tools were not found under $SDK_ROOT."
+            find "$SDK_ROOT" -maxdepth 4 -type f -name sdkmanager -print || true
+            exit 1
+          fi
+          echo "Using Android SDK at $SDK_ROOT"
+          echo "Using sdkmanager at $SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" "build-tools;36.0.0"
+      - name: Restore pinned game source cache
+        uses: actions/cache@v4
+        with:
+          path: client/game
+          key: scudrace-game-${{ hashFiles('client/game-source.json') }}
+      - name: Prepare the integrated mobile game
+        working-directory: client
+        run: |
+          npm ci --no-audit --no-fund
+          npm run fetch-game
+          npm run build:android
+          npm run test:android
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.6.0'
+          cache-provider: basic
+      - name: Build and inspect the APK
+        working-directory: client/android
+        run: |
+          VERSION="$(cat ../../VERSION)"
+          gradle --no-daemon --stacktrace -PscudapVersion="$VERSION" assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.github.scudraceap.debug'"
+          mkdir -p dist
+          cp "$APK" "dist/ScudRaceAP-$VERSION-android-debug.apk"
+          sha256sum "dist/ScudRaceAP-$VERSION-android-debug.apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-apk
+          path: client/android/dist/*.apk
+          if-no-files-found: error
+
   release:
     name: Publish the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, apworld-tests, windows-client]
+    needs: [test, apworld-tests, windows-client, android-client]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -122,17 +218,19 @@ jobs:
         with:
           name: Scud Race Plus × Archipelago ${{ github.ref_name }}
           body: |
-            Download the portable Windows client and install scudrace.apworld in Archipelago 0.6.4 or later. CI tests the APWorld against Archipelago 0.6.4 and the current development branch.
+            Download the portable Windows client or Android APK and install scudrace.apworld in Archipelago 0.6.4 or later. CI tests the APWorld against Archipelago 0.6.4 and the current development branch. The Android APK is debug-signed for direct installation, not Google Play distribution.
             Bring your own Scud Race Plus ROM. No installer is needed.
 
-            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics. To shuffle GT paint scheme items, generate a new seed with `paint_unlocks: true`.
+            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics.
 
-            Changes in v1.5.0:
-            - Added an optional in-race HUD with course, position, lap, overtakes, goal progress and upcoming milestones.
+            Highlights of ${{ github.ref_name }}
+            - Track race status, overtakes, goal progress and upcoming milestones in a floating HUD. Transparent windows wrap long labels and expand to show all five checks when space permits.
+            - HUD windows follow their screen edges when the window is maximized or restored.
+            - Fixed Windows startup when shader files use CRLF line endings.
             - Added shared multiworld championships with configurable points and standings stored in Archipelago DataStorage.
             - Added CSV and JSON export for available race history, including car, transmission, position, laps, overtakes and client-observed session duration.
             - Added multiworld race comparisons for Scud Race slots in the same team.
-            - Added eight optional GT paint scheme items that unlock palette colors in GT paint studio. The YAML option is disabled by default.
+            - Customize both body colors, finish, wheel color and race number of each GT car in Settings → Experimental → GT paint studio. The selection thumbnails and in-race models show your local colors.
             - Added three deterministic UTC daily challenges and a local achievement collection independent from Archipelago progression.
             - Added Scud Race, Night Circuit, Retro Arcade and High Contrast themes for the Archipelago panel.
             - Added local YAML preset management with save, load, delete, import and export.
@@ -141,7 +239,7 @@ jobs:
             - Added per-installation synchronized history and mergeable cumulative counters with a bounded history.
             - Added pinned game source caching, shallow fetching and automated release version consistency checks.
 
-            Session duration is measured by the client wall clock and is not the game's official timer. The HUD and Stats features are client-side. GT paint item randomization requires a new seed.
+            Session duration is measured by the client wall clock and is not the game's official timer. The HUD and Stats features are client-side.
 
             See the guide for goals, checks, YAML settings, HUD and statistics. Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
             [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)
@@ -149,3 +247,4 @@ jobs:
           files: |
             artifacts/apworld/scudrace.apworld
             artifacts/windows-client/*-portable.exe
+            artifacts/android-apk/*.apk

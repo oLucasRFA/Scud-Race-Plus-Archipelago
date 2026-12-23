@@ -24,12 +24,24 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { patchEngineWorker, patchEngineHost } = require('./engine-patch');
+const { patchRaceShader } = require('./race-shader');
+const { patchCardShader } = require('./card-paint');
 
 // ----------------------------------------------------------------------------
 // Configuration
 // ----------------------------------------------------------------------------
 const PORT = Number(process.env.SCUDAP_PORT) || 47811;
 const HOST = '127.0.0.1';
+const SMOKE_TEST = process.env.SCUDAP_SMOKE_TEST === '1';
+function writeSmokeResult(exitCode, message) {
+  const resultPath = process.env.SCUDAP_SMOKE_RESULT;
+  if (!SMOKE_TEST || !resultPath) return;
+  try {
+    fs.writeFileSync(resultPath, JSON.stringify({ exitCode, message, timestamp: new Date().toISOString() }), 'utf8');
+  } catch (error) {
+    console.error('[ScudAP] could not write smoke-test result:', error);
+  }
+}
 const ORIGIN = `http://${HOST}:${PORT}`;
 
 // Development: client/game ; packaged: resources/game
@@ -128,13 +140,18 @@ function serveFile(req, res, filePath) {
       return send(res, 200, src, type);
     }
 
-    if (filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
-      // Preserve the texture's shading and alpha on the selected body panels.
-      const shader = fs.readFileSync(filePath, 'utf8').replace('var c = t * col;', `
-        var c = t * col;
-        if ((flags & 0x80000000u) != 0u) {
-          c = vec4<f32>(col.rgb * max(t.r, max(t.g, t.b)), c.a);
-        }`);
+    if (filePath === path.join(GAME_DIR, 'shaders', 'compose.wgsl') ||
+        filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
+      // This stat callback runs after the HTTP handler's try/catch has returned.
+      const name = path.basename(filePath);
+      const transform = name === 'r3d.wgsl' ? patchRaceShader : patchCardShader;
+      let shader;
+      try {
+        shader = transform(fs.readFileSync(filePath, 'utf8'));
+      } catch (error) {
+        console.error('[ScudAP] Failed to prepare ' + name, error);
+        return send(res, 500, 'Failed to prepare ' + name);
+      }
       return send(res, 200, shader, type);
     }
 
@@ -150,7 +167,7 @@ function serveFile(req, res, filePath) {
       let html = fs.readFileSync(filePath, 'utf8');
       // Replace the stale upstream placeholder before the menu is rendered.
       html = require('./menu-patch').patchBuildVersionHtml(html, app.getVersion());
-      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script><script defer src="/ap/garage.js"></script>`;
+      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;
@@ -246,6 +263,8 @@ function handleUserRoute(req, res, rel) {
   return send(res, 405, 'Method not allowed');
 }
 
+const obs = require('./obs')(ORIGIN, send);
+
 function startServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
@@ -253,6 +272,7 @@ function startServer() {
         const url = new URL(req.url, ORIGIN);
         let p = url.pathname;
 
+        if (p === '/obs.json') return obs(req, res);
         if (p.startsWith('/ap-user/')) return handleUserRoute(req, res, p.slice('/ap-user/'.length));
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
 
@@ -395,6 +415,7 @@ require('electron').ipcMain.on('scud-motion-select', (event, slot) => {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
+    show: !SMOKE_TEST,
     icon: path.join(__dirname, 'icon.png'),
     width: 1280,
     height: 820,
@@ -430,6 +451,68 @@ function createWindow() {
 
   mainWindow.loadURL(`${ORIGIN}/`);
   mainWindow.on('closed', () => { mainWindow = null; });
+
+  if (SMOKE_TEST) {
+    let finished = false;
+    const finish = (code, message) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      if (code === 0) console.log('[ScudAP] packaged Electron smoke test passed:', message);
+      else console.error('[ScudAP] packaged Electron smoke test failed:', message);
+      writeSmokeResult(code, message);
+      app.exit(code);
+    };
+    const timeout = setTimeout(() => finish(1, 'renderer did not finish loading within 30 seconds'), 30000);
+    mainWindow.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+      if (isMainFrame) finish(1, `main frame failed (${code}): ${description} (${url})`);
+    });
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      finish(1, `renderer exited: ${details.reason} (exit code ${details.exitCode})`);
+    });
+    mainWindow.webContents.once('did-finish-load', () => {
+      const deadline = Date.now() + 20000;
+      const verify = async () => {
+        if (finished) return;
+        try {
+          const state = await mainWindow.webContents.executeJavaScript(`(async () => {
+            // A working overlay alone does not mean the game shaders were served.
+            const shader = await fetch('/shaders/r3d.wgsl');
+            if (!shader.ok || !(await shader.text()).includes('@fragment fn fs_depth(')) {
+              throw new Error('Real3D shader unavailable or unpatched (HTTP ' + shader.status + ')');
+            }
+            const host = document.getElementById('scudap-host');
+            const root = host && host.shadowRoot;
+            const expected = ['live', 'checks', 'goal', 'overtakes'];
+            return {
+              origin: location.origin,
+              title: document.title,
+              gameCanvas: !!document.getElementById('screen'),
+              overlayHost: !!host,
+              apClient: !!window.ScudAP?.client,
+              apGame: !!window.ScudAP?.game,
+              paintUtilities: !!window.ScudAPPaint,
+              themeUtilities: !!window.ScudAPThemeUtils,
+              themeSelector: !!root?.querySelector('#uiTheme'),
+              hudLayer: !!root?.querySelector('#scudapHudLayer'),
+              hudWindows: expected.every(id => !!root?.querySelector('.scud-hud-window[data-widget="' + id + '"]')),
+              hudSettings: expected.every(id => !!root?.querySelector('#hudWidget_' + id))
+            };
+          })()`);
+          const ready = state.origin === ORIGIN && state.gameCanvas && state.overlayHost
+            && state.apClient && state.apGame && state.paintUtilities
+            && state.themeUtilities && state.themeSelector
+            && state.hudLayer && state.hudWindows && state.hudSettings;
+          if (ready) return finish(0, JSON.stringify(state));
+          if (Date.now() >= deadline) return finish(1, `renderer initialized incompletely: ${JSON.stringify(state)}`);
+        } catch (error) {
+          if (Date.now() >= deadline) return finish(1, `renderer check failed: ${error.message}`);
+        }
+        setTimeout(verify, 250);
+      };
+      verify();
+    });
+  }
 }
 
 app.on('second-instance', () => {
@@ -441,6 +524,12 @@ app.on('second-instance', () => {
 
 app.whenReady().then(async () => {
   if (!fs.existsSync(path.join(GAME_DIR, 'index.html'))) {
+    const message = `Could not find the game at: ${GAME_DIR}`;
+    if (SMOKE_TEST) {
+      writeSmokeResult(1, message);
+      app.exit(1);
+      return;
+    }
     dialog.showErrorBox(
       'Game not found',
       `Could not find the game at:\n${GAME_DIR}\n\nRun "npm run fetch-game" in the client/ folder before starting.`,
@@ -451,6 +540,12 @@ app.whenReady().then(async () => {
   try {
     await startServer();
   } catch (e) {
+    const message = `Port ${PORT} unavailable (${e.code || e.message}).`;
+    if (SMOKE_TEST) {
+      writeSmokeResult(1, message);
+      app.exit(1);
+      return;
+    }
     dialog.showErrorBox('Failed to start local server',
       `Port ${PORT} unavailable (${e.code || e.message}).\nSet another one with the SCUDAP_PORT environment variable.`);
     app.quit();

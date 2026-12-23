@@ -111,7 +111,7 @@ class TestTrophyHunt(ScudRaceTestBase):
 
 
 class TestTrophyHuntClamped(ScudRaceTestBase):
-    options = {"goal": "trophy_hunt", "trophy_pieces_total": 50, "paint_unlocks": True,
+    options = {"goal": "trophy_hunt", "trophy_pieces_total": 50,
                "reverse_mode": "off", "car_checks": "off", "include_super_beginner": False,
                "overtake_checks": False, "lap_checks": False, "finish_race_checks": False}
 
@@ -120,10 +120,7 @@ class TestTrophyHuntClamped(ScudRaceTestBase):
         self.assertGreaterEqual(self.world.trophy_total, 1)
         pieces = [item for item in self.multiworld.itempool
                   if item.player == self.player and item.name == "Trophy Piece"]
-        paints = [item for item in self.multiworld.itempool
-                  if item.player == self.player and item.name.startswith("Paint Scheme: ")]
-        self.assertGreaterEqual(len(pieces), 1, "optional paints must not consume the last Trophy Hunt slot")
-        self.assertLessEqual(len(paints), 8)
+        self.assertEqual(len(pieces), self.world.trophy_total)
 
 
 class TestGrandSlam(ScudRaceTestBase):
@@ -211,6 +208,18 @@ class TestFinalBoss(ScudRaceTestBase):
 class TestCheckPercentage(ScudRaceTestBase):
     options = {"goal": "check_percentage", "check_percentage_required": 100}
 
+    def test_reachability_matches_individual_checks(self) -> None:
+        state = CollectionState(self.multiworld)
+        rule = self.world._goal_rule()
+        for item in self.multiworld.itempool:
+            if item.player != self.player:
+                continue
+            expected = all((entry is None or entry(state)) and loc.access_rule(state)
+                           for loc, entry in self.world.tracked_locations)
+            self.assertEqual(rule(state), expected)
+            state.collect(item, True)
+        self.assertTrue(rule(state))
+
 
 class TestProgressDefaults(ScudRaceTestBase):
     def test_finish_series(self):
@@ -248,27 +257,22 @@ class TestCustomProgress(ScudRaceTestBase):
         self.assertIn("Complete 30 Laps", names)
         self.assertNotIn("Complete 5 Laps", names)
 
-class TestPaintUnlocks(ScudRaceTestBase):
-    options = {"paint_unlocks": True}
 
-    def test_paint_schemes_are_optional_useful_items(self) -> None:
-        from ..data import PAINT_SCHEMES, paint_item
+class TestDeathLinkShields(ScudRaceTestBase):
+    options = {"death_link": True, "death_link_shields": 2}
 
-        pool = {item.name: item for item in self.multiworld.itempool if item.player == self.player}
-        for scheme in PAINT_SCHEMES:
-            name = paint_item(scheme)
-            self.assertIn(name, pool)
-            self.assertIn(ItemClassification.useful, pool[name].classification)
-        slot_data = self.world.fill_slot_data()
-        self.assertTrue(slot_data["paint_unlocks"])
-        self.assertEqual(slot_data["paint_schemes"], PAINT_SCHEMES)
+    def test_optional_power(self):
+        items = [i for i in self.multiworld.itempool if i.player == self.player and i.name == "DeathLink Shield"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual(self.world.fill_slot_data()["death_link_shields"], 2)
+        self.assertTrue(all(i.classification == ItemClassification.useful for i in items))
 
 
-class TestPaintUnlocksOff(ScudRaceTestBase):
-    def test_paint_schemes_do_not_change_default_item_pool(self) -> None:
-        from ..data import PAINT_SCHEMES, paint_item
+class TestDoubleRewards(ScudRaceTestBase):
+    options = {"death_link": True, "double_rewards": 2}
 
-        pool = {item.name for item in self.multiworld.itempool if item.player == self.player}
-        self.assertFalse(any(paint_item(scheme) in pool for scheme in PAINT_SCHEMES))
-        self.assertFalse(self.world.fill_slot_data()["paint_unlocks"])
-
+    def test_optional_power(self):
+        items = [i for i in self.multiworld.itempool if i.player == self.player and i.name == "Double Rewards"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual(self.world.fill_slot_data()["double_rewards"], 2)
+        self.assertTrue(all(i.classification == ItemClassification.useful for i in items))

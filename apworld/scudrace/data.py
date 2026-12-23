@@ -71,18 +71,9 @@ TRANSMISSIONS: List[str] = [
 ]
 
 TROPHY_PIECE = "Trophy Piece"
+DEATHLINK_SHIELD = "DeathLink Shield"
+DOUBLE_REWARDS = "Double Rewards"
 PODIUM_ITEM = "Podium"
-
-# Cosmetic paint unlocks are appended to the item table to preserve every
-# previously released item ID.
-PAINT_SCHEMES: List[str] = [
-    "Azure Blue", "Racing Red", "Golden Yellow", "Emerald Green",
-    "Midnight Black", "Pearl White", "Royal Violet", "Carbon Silver",
-]
-
-
-def paint_item(scheme: str) -> str:
-    return f"Paint Scheme: {scheme}"
 
 # Final Boss goal: the last race must be won with this transmission.
 FINAL_BOSS_TRANSMISSION = "Manual"
@@ -189,8 +180,8 @@ def all_item_names() -> List[str]:
     names.append(TROPHY_PIECE)
     # Added in 1.1.1: awarded by the configured Podium goal position location.
     names.append(PODIUM_ITEM)
-    # Added in 1.5.0: optional cosmetic unlocks, appended to preserve old IDs.
-    names += [paint_item(s) for s in PAINT_SCHEMES]
+    names.append(DEATHLINK_SHIELD)
+    names.append(DOUBLE_REWARDS)
     return names
 
 

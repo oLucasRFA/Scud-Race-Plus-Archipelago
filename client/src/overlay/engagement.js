@@ -4,7 +4,8 @@
   const host = document.getElementById('scudap-host');
   const root = host && host.shadowRoot;
   const tab = root && root.querySelector('.tab[data-tab="stats"]');
-  if (!AP || !tab || !AP.client) return;
+  const panel = root && root.querySelector('.panel');
+  if (!AP || !tab || !panel || !AP.client) return;
   const client = AP.client;
   const style = document.createElement('style');
   style.textContent = [
@@ -102,10 +103,22 @@
     }
     if (!all.length) sections.innerHTML = '<div class="checks-empty">No locations were returned for this slot.</div>';
   }
-  function schedule() {
-    if (refreshTimer) return;
-    refreshTimer = setTimeout(() => { refreshTimer = null; render(); }, 150);
+  // The list depends on checked and missing locations, not on chat, inventory
+  // or progress counters. Defer the DOM work until Stats is actually visible.
+  const visible = () => panel.classList.contains('open') && tab.classList.contains('active');
+  let dirty = true;
+  function refresh() {
+    if (!dirty || !visible()) return;
+    render();
+    dirty = false;
   }
-  for (const event of ['connected', 'disconnected', 'checked', 'items', 'progress', 'retrieved']) client.on(event, schedule);
-  render();
+  function schedule() {
+    dirty = true;
+    if (refreshTimer || !visible()) return;
+    refreshTimer = setTimeout(() => { refreshTimer = null; refresh(); }, 150);
+  }
+  const observer = new MutationObserver(refresh);
+  for (const node of [panel, tab]) observer.observe(node, { attributes: true, attributeFilter: ['class'] });
+  for (const event of ['connected', 'disconnected', 'checked']) client.on(event, schedule);
+  refresh();
 })();

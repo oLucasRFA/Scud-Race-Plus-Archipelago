@@ -32,3 +32,23 @@
 .studio p:empty { display:none; }
 .swatches { display:grid; gap:8px; }
 @media(max-width:720px) { .scud-grid,.garage .scud-grid { grid-template-columns:1fr; } }
+
+/* Archipelago shortcut in the mobile driving toolbar. */
+.touch-controls .scudap-touch-toggle {
+  min-width:44px;
+  padding:8px;
+  border-color:#4a8cff88;
+  color:#b9d5ff;
+  background:linear-gradient(145deg,#173a68e8,#0b1728e8);
+  font-size:11px;
+  font-weight:900;
+  letter-spacing:.05em;
+  opacity:.82;
+}
+.touch-controls .scudap-touch-toggle.is-open {
+  color:#fff;
+  opacity:1;
+  border-color:#8ab3ff;
+  background:linear-gradient(145deg,#3478e5,#1d4fa9);
+  box-shadow:0 0 0 1px #4a8cff55,0 0 12px #3478e588;
+}

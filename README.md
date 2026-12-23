@@ -12,11 +12,12 @@ earn checks and send items across games while playing Scud Race Plus.
 
 **[Download the latest release](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest)** ·
 [Player guide and YAML reference](docs/playing.md) ·
+[OBS browser source](docs/streaming.md) ·
 [Build and contribute](docs/building.md)
 
 ## Start playing
 
-1. Download the Windows portable executable and scudrace.apworld from the
+1. Download the Windows portable executable or Android APK, together with scudrace.apworld, from the
    [latest release](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest).
    The portable client runs without installation.
 2. Install the APWorld in Archipelago 0.6.4 or later. Double-click the file or

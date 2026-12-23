@@ -9,7 +9,7 @@
   const section=document.createElement('section');
   section.className='info-card';
   section.innerHTML='<div class="card-heading"><h4>Settings backup</h4><span>LOCAL CONFIGURATION</span></div>' +
-    '<p class="muted">Export or restore interface preferences, panel size, HUD layout and colors, DSU settings, GT paint colors, custom YAML presets and the game memory map.</p>' +
+    '<p class="muted">Export or restore interface preferences, panel size, HUD layout and colors, DSU settings, GT designs and presets, custom YAML presets and the game memory map.</p>' +
     '<div class="row"><button class="btn sec" id="backupExport" type="button">Export backup</button>' +
     '<button class="btn sec" id="backupImport" type="button">Import backup</button>' +
     '<input id="backupFile" type="file" accept="application/json,.json" hidden></div>' +
@@ -21,10 +21,14 @@
     'scudap.notify.races','scudap.notify.items','scudap.notify.goals',
     'scudap.notify.sound','scudap.notify.quiet',
     'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
-    'scudap.hud.widgets','scudap.hud.checkCount','scudap.hud.colors','scudap.panel.size','scudap.ui.theme',
+    'scudap.hud.widgets','scudap.hud.widgetGeometry','scudap.hud.checkCount','scudap.hud.colors','scudap.hud.transparent','scudap.panel.size','scudap.ui.theme','scudap.ui.theme.custom',
     'scudap.motion.v1','scudap.customPresets.v1',
-    'scudap.paint.0','scudap.paint.1','scudap.paint.2','scudap.paint.3',
   ]);
+  for(let id=0;id<4;id++){
+    allowedKeys.add('scudap.paint.'+id); // legacy primary color
+    for(const field of ['primary','secondary','rims','finish','number'])allowedKeys.add('scudap.paint.'+id+'.'+field);
+    for(let slot=1;slot<=5;slot++)allowedKeys.add('scudap.gtPreset.'+id+'.'+slot);
+  }
   const $=id=>section.querySelector('#backup'+id);
   function status(message,isError=false){$('Status').textContent=message;$('Status').style.color=isError?'#ef8d8d':'';}
   function capture() {
@@ -51,12 +55,33 @@
     const result={};
     for(const [key,raw] of Object.entries(value)){
       if(!allowedKeys.has(key)||typeof raw!=='string'||raw.length>100000)continue;
-      if(key.startsWith('scudap.paint.')&&!/^#[0-9a-f]{6}$/i.test(raw))throw new Error('Invalid GT paint color in backup.');
+      if(key.startsWith('scudap.paint.')){
+        if(key.endsWith('.number')){
+          if(!/^\d{2}$/.test(raw))throw new Error('Invalid race number in backup.');
+        }else if(key.endsWith('.finish')){
+          if(!['standard','matte','metallic'].includes(raw))throw new Error('Invalid paint finish in backup.');
+        }else if(!/^#[0-9a-f]{6}$/i.test(raw))throw new Error('Invalid GT paint color in backup.');
+      }
+      if(key.startsWith('scudap.gtPreset.')){
+        const paint=raw.length<=48 && window.ScudAPPaint.parsePaintCode(raw);
+        if(!paint||paint.id!==Number(key.split('.')[2]))throw new Error('Invalid GT preset in backup.');
+        result[key]=window.ScudAPPaint.paintCode(paint.id,paint);
+        continue;
+      }
       if(key.endsWith('.position')&&!['bottom-left','bottom-right','top-left','top-right'].includes(raw))throw new Error('Invalid HUD position.');
       if(key==='scudap.hud.size'&&!['0.85','1','1.15'].includes(raw))throw new Error('Invalid HUD size.');
       if(key.endsWith('.opacity')&&(!Number.isInteger(Number(raw))||Number(raw)<35||Number(raw)>100))throw new Error('Invalid HUD opacity.');
-      if(key==='scudap.ui.theme'&&!['scud','night','arcade','contrast'].includes(raw))throw new Error('Invalid interface theme.');
-      if(key.includes('notify.')||key==='scudap.hud.enabled')if(!['on','off'].includes(raw))throw new Error('Invalid notification or HUD preference.');
+      if(key==='scudap.ui.theme'&&!['scud','daytona','sega-rally','crazy-taxi','initial-d','outrun','virtua-racing','sega-gt','after-burner','custom','night','arcade','contrast'].includes(raw))throw new Error('Invalid interface theme.');
+      if(key==='scudap.ui.theme.custom'){
+        const palette=JSON.parse(raw);
+        const fields=['primary','primaryDark','accent','border'];
+        if(!palette||typeof palette!=='object'||Array.isArray(palette)
+          ||fields.some(field=>typeof palette[field]!=='string'||!/^#[0-9a-f]{6}$/i.test(palette[field])))
+          throw new Error('Invalid custom interface theme colors.');
+        result[key]=JSON.stringify(Object.fromEntries(fields.map(field=>[field,palette[field].toLowerCase()])));
+        continue;
+      }
+      if(key.includes('notify.')||key==='scudap.hud.enabled'||key==='scudap.hud.transparent')if(!['on','off'].includes(raw))throw new Error('Invalid notification or HUD preference.');
       if(key==='scudap.motion.v1'){
         const settings=JSON.parse(raw);
         if(!settings||typeof settings!=='object'||Array.isArray(settings))throw new Error('Invalid DSU motion settings.');
@@ -68,9 +93,33 @@
       }
       if(key==='scudap.hud.widgets'){
         const widgets=JSON.parse(raw);
-        const valid=new Set(['course','car','transmission','position','lap','overtakes','goal','checks']);
-        if(!Array.isArray(widgets)||widgets.length>valid.size||widgets.some((id,index)=>!valid.has(id)||widgets.indexOf(id)!==index))
+        const valid=new Set(['live','checks','goal','overtakes']);
+        const legacy=new Set([...valid,'course','car','transmission','lap','position']);
+        if(!Array.isArray(widgets)||widgets.length>legacy.size||widgets.some((id,index)=>!legacy.has(id)||widgets.indexOf(id)!==index))
           throw new Error('Invalid HUD widget layout.');
+        const migrated=widgets.filter(id=>valid.has(id));
+        if(widgets.length&&!migrated.includes('live'))migrated.unshift('live');
+        result[key]=JSON.stringify(migrated);
+        continue;
+      }
+      if(key==='scudap.hud.widgetGeometry'){
+        const saved=JSON.parse(raw);
+        if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error('Invalid HUD window geometry.');
+        const valid=new Set(['live','checks','goal','overtakes']);
+        const geometry={};
+        for(const [id,rect] of Object.entries(saved)){
+          if(!valid.has(id))continue;
+          if(!rect||typeof rect!=='object'||Array.isArray(rect))throw new Error('Invalid HUD window geometry.');
+          const x=Number(rect.x),y=Number(rect.y),width=Number(rect.width),height=Number(rect.height);
+          if(![x,y,width,height].every(Number.isFinite)||Math.abs(x)>10000||Math.abs(y)>10000
+            ||width<100||width>1200||height<44||height>1000)throw new Error('Invalid HUD window geometry.');
+          geometry[id]={x,y,width,height};
+          const {viewWidth,viewHeight}=rect;
+          if(Number.isFinite(viewWidth)&&viewWidth>0&&Number.isFinite(viewHeight)&&viewHeight>0)
+            Object.assign(geometry[id],{viewWidth,viewHeight});
+        }
+        result[key]=JSON.stringify(geometry);
+        continue;
       }
       if(key==='scudap.hud.checkCount'&&(!Number.isInteger(Number(raw))||Number(raw)<1||Number(raw)>5))
         throw new Error('Invalid HUD check count.');
@@ -107,11 +156,7 @@
       const input=root.querySelector('#notify'+name);
       if(input)input.checked=localStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
     }
-    for(const id of ['hudEnabled','hudSound','hudQuiet','hudPosition','hudSize','hudOpacity',
-      'hudColorScheme','hudPrimaryColor','hudAccentColor','hudCheckCount','hudEditLayout']){
-      const input=root.querySelector('#'+id);
-      if(input){input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
-    }
+    AP.refreshHudSettings?.();
   }
   $('Export').addEventListener('click',()=>{
     try{download(capture());status('Settings backup exported.');}

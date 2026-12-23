@@ -187,3 +187,16 @@ assert(c.getSharedProgress().records.filter(r=>r.deviceId===c.deviceId).length<=
 console.log('ok: shared race history, personal stats and cumulative milestone sync');
 
 console.log('all client tests passed');
+
+c.state = 'connected';
+c.sharedProgress = {};
+c.sharedProgressKeyValue = 'test-uses';
+c.sharedProgressLoaded = false;
+c.items = [{item:31}];
+c.itemName = () => 'DeathLink Shield';
+assert.equal(c.consumePower('DeathLink Shield'), false);
+c.sharedProgressLoaded = true;
+assert.equal(c.consumePower('DeathLink Shield'), true);
+c.items = [{item:31}];
+assert.equal(c.consumePower('DeathLink Shield'), false, 'replay cannot replenish a charge');
+console.log('ok: one use per synchronized inventory index');

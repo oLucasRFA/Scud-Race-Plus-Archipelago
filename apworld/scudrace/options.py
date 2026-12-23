@@ -264,15 +264,27 @@ class CoinsPerHint(Range):
     default = 2
 
 
-class PaintUnlocks(Toggle):
-    """Shuffle cosmetic GT paint schemes into the multiworld item pool."""
-    display_name = "Randomize GT Paint Schemes"
+class DeathLinkShields(Range):
+    """Block one incoming DeathLink during a race. Requires DeathLink at generation. Replaces up to this many remaining filler slots."""
+    display_name = "DeathLink Shield Count"
+    range_start = 0
+    range_end = 10
+    default = 0
+
+
+class DoubleRewards(Range):
+    """Double cumulative lap and overtake credit for one race. Requires lap or pass checks. Replaces up to this many remaining filler slots."""
+    display_name = "Double Rewards Count"
+    range_start = 0
+    range_end = 10
     default = 0
 
 
 @dataclass
 class ScudRaceOptions(PerGameCommonOptions):
     death_link: DeathLink
+    double_rewards: DoubleRewards
+    death_link_shields: DeathLinkShields
     goal: Goal
     wins_required: WinsRequired
     trophy_pieces_total: TrophyPiecesTotal
@@ -300,4 +312,3 @@ class ScudRaceOptions(PerGameCommonOptions):
     finish_race_interval: FinishRaceInterval
     scud_coin_percentage: ScudCoinPercentage
     coins_per_hint: CoinsPerHint
-    paint_unlocks: PaintUnlocks

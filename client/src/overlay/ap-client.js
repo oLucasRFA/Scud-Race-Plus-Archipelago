@@ -526,6 +526,29 @@
       } catch (_) { /* storage quota */ }
     }
 
+    // ReceivedItems indexes are stable across a full inventory replay. Keep
+    // one monotonic marker per use, scoped to the seed/team/slot progress key.
+    availablePower(name) {
+      if (!this.isConnected || !this.sharedProgressLoaded || !this.sharedProgressKeyValue) return [];
+      const keys = [];
+      this.items.forEach((it, index) => {
+        const key = '_spent_' + index;
+        if (!this.sharedProgress[key] && this.itemName(it.item) === name) keys.push(key);
+      });
+      return keys;
+    }
+
+    consumePower(name) {
+      const [key] = this.availablePower(name);
+      if (!key) return false;
+      this.sharedProgress[key] = true;
+      this.persistSharedProgress();
+      this.scheduleSharedProgressWrite({[key]: true});
+      this.flushSharedProgressWrite();
+      this.emit('power', name);
+      return true;
+    }
+
     recordRace(record) {
       if (!record || !Number.isFinite(Number(record.position))) return;
       const id = String(record.id || (this.deviceId + '-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
@@ -576,6 +599,7 @@
     }
 
     on_SetReply(p) {
+      this.emit('storageReply', p);
       if (p.key !== this.hintsKeyValue) return;
       const value = p.value;
       this.serverHints = Array.isArray(value) ? value.slice()
@@ -740,6 +764,7 @@
       if (!fresh.length) return 0;
       fresh.forEach((id) => pending.add(id));
       this.writePendingChecks(pending);
+      this.emit('queuedChecks', fresh);
       if (this.isConnected) this.send({ cmd: 'LocationChecks', locations: fresh });
       return fresh.length;
     }
@@ -760,5 +785,6 @@
   }
 
   window.ScudAP.client = new APClient();
+  if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new Event('scudclientready'));
   window.ScudAP.APClient = APClient;
 })();

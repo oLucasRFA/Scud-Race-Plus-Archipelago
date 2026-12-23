@@ -20,7 +20,10 @@
     <label><input id="dsuInvert" type="checkbox"> Invert</label><output id="dsuStatus" role="status"></output></div>
     <meter min="-100" max="100" value="0" id="dsuLevel" aria-label="Steering"></meter>`;
   panel.append(card);
-  const el = id => card.querySelector('#dsu' + id);
+  // Motion samples arrive many times per frame. Keep the controls themselves
+  // so edits remain live without running selectors for every sensor reading.
+  const controls = new Map(Array.from(card.querySelectorAll('[id^="dsu"]'), node => [node.id.slice(3), node]));
+  const el = id => controls.get(id);
   const key = 'scudap.motion.v1';
   const fields = ['Slot','Mode','Range','Dead','Invert'];
   let last = 0, angle = 0, zero = null, steer = 0, live = false;
@@ -71,10 +74,21 @@
     get enabled() { return enabled(); },
     read(stick) { return ready() && Math.abs(stick) <= 8 ? Math.round(steer) : stick; },
   };
-  setInterval(() => {
-    if (!card.open) return;
+  let statusTimer = null;
+  function updateStatus() {
     el('Level').value = ready() ? steer : 0;
     el('Status').textContent = !enabled() ? 'Off' : ready() ? 'Live · ' + Math.round(steer) + '%' : 'Waiting for motion · stick active';
-  }, 100);
+  }
+  function syncStatusTimer() {
+    if (card.open && statusTimer === null) {
+      updateStatus();
+      statusTimer = setInterval(updateStatus, 100);
+    } else if (!card.open && statusTimer !== null) {
+      clearInterval(statusTimer);
+      statusTimer = null;
+    }
+  }
+  card.addEventListener('toggle', syncStatusTimer);
+  syncStatusTimer();
   if (enabled()) apply();
 })();

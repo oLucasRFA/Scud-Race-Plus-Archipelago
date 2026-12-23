@@ -392,7 +392,15 @@
   // Public UI API
   // ---------------------------------------------------------------------------
   let activeTab = 'conn';
-  const logLines = [];
+  const logBox = $('logBox');
+  let scrollFrame = null;
+  function followChat() {
+    if (scrollFrame !== null || activeTab !== 'log' || !panel.classList.contains('open')) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = null;
+      if (activeTab === 'log' && panel.classList.contains('open')) logBox.scrollTop = logBox.scrollHeight;
+    });
+  }
   const playerPalette = ['#76b7ff','#e9bd72','#79d6a6','#c49aff','#ff927f','#65d3dc','#e9a7d8','#c1d38a'];
   const logPart = (container, part) => {
     const span = document.createElement('span');
@@ -518,13 +526,14 @@
       box.innerHTML = `<small>${esc(menu.key.toUpperCase())}</small> · <strong>${esc(menu.current || 'Selecting…')}</strong>
         <div><small>LOCKED</small>${names.join('')}</div>`;
     },
-    toggle(force) {
+    toggle(force, options = {}) {
       const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
       panel.classList.toggle('open', open);
+      syncTouchToggleButton(open);
       if (open) {
         ui.refresh();
-        if (activeTab === 'log') requestAnimationFrame(() => { $('logBox').scrollTop = $('logBox').scrollHeight; });
-        if (activeTab === 'conn' && !client.isConnected) $('slot').focus();
+        followChat();
+        if (options.focus !== false && activeTab === 'conn' && !client.isConnected) $('slot').focus();
       } else if (root.activeElement) root.activeElement.blur(); // give the keyboard back to the game
     },
     toast(text, kind = 'info') {
@@ -540,24 +549,76 @@
       setTimeout(() => el.remove(), ms + 500);
     },
     log(text, meta = {}) {
-      const t = new Date().toLocaleTimeString();
-      logLines.push({ time: t, text: String(text), parts: meta.parts || null,
-        type: meta.type || (meta.data && meta.data.type) || null });
-      if (logLines.length > 300) logLines.shift();
-      const box = $('logBox');
-      box.replaceChildren(...logLines.map(createLogLine));
-      // Always follow the newest server message, even when the user was
-      // reading older chat history before the next message arrived.
-      box.scrollTop = box.scrollHeight;
+      // Keep the existing rows intact, including for aria-live readers.
+      logBox.appendChild(createLogLine({ time: new Date().toLocaleTimeString(),
+        text: String(text), parts: meta.parts, type: meta.type || meta.data?.type }));
+      if (logBox.childElementCount > 300) logBox.firstElementChild.remove();
+      followChat();
     },
     refresh() {
       renderHeader();
-      renderConn();
-      renderItems();
-      renderStats();
+      if (!panel.classList.contains('open')) return;
+      if (activeTab === 'conn') renderConn();
+      else if (activeTab === 'items') renderItems();
+      else if (activeTab === 'stats') renderStats();
     },
   };
   ScudAP.ui = ui;
+
+  // Add a native touch entry point beside the game's menu, sound and fullscreen
+  // controls. The button is created only after the upstream touch layout exists.
+  function syncTouchToggleButton(open) {
+    const button = document.getElementById('scudap-touch-toggle');
+    if (!button) return;
+    button.classList.toggle('is-open', open);
+    button.setAttribute('aria-expanded', String(open));
+    const label = open ? 'Close Archipelago menu' : 'Open Archipelago menu';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+
+  function mountTouchToggleButton() {
+    const actions = document.querySelector('#touchControls .touch-top .touch-actions');
+    if (!actions || document.getElementById('scudap-touch-toggle')) return;
+
+    const button = document.createElement('button');
+    button.id = 'scudap-touch-toggle';
+    button.type = 'button';
+    button.className = 'scudap-touch-toggle';
+    button.textContent = 'AP';
+    button.setAttribute('aria-label', 'Open Archipelago menu');
+    button.setAttribute('aria-controls', 'scudap-host');
+    button.setAttribute('aria-expanded', 'false');
+    button.title = 'Open Archipelago menu';
+
+    let lastTouch = -Infinity;
+    const activate = () => ui.toggle(undefined, { focus: false });
+    button.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+      event.preventDefault();
+      event.stopPropagation();
+      lastTouch = performance.now();
+      activate();
+    });
+    button.addEventListener('click', event => {
+      if (event.detail > 0 && performance.now() - lastTouch < 800) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      event.stopPropagation();
+      activate();
+    });
+
+    actions.appendChild(button);
+    syncTouchToggleButton(panel.classList.contains('open'));
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountTouchToggleButton, { once: true });
+  } else {
+    mountTouchToggleButton();
+  }
 
   // Keyboard (see ap-inject.js)
   ScudAP.isOverlayEvent = (e) => e.composedPath().includes(host) || (panel.classList.contains('open') && !!root.activeElement);
@@ -581,7 +642,7 @@
     root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('active', x === b));
     root.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === activeTab));
     ui.refresh();
-    if (activeTab === 'log') requestAnimationFrame(() => { $('logBox').scrollTop = $('logBox').scrollHeight; });
+    followChat();
   }));
   $('closeBtn').addEventListener('click', () => ui.toggle(false));
 
@@ -640,23 +701,25 @@
   }
   setInterval(() => {
     if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
-  }, 500);
+  }, 1000);
 
-  client.on('status', () => { renderHeader(); renderConn(); });
+  client.on('status', () => {
+    renderHeader();
+    if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
+  });
   client.on('connected', () => { ui.refresh(); ui.toast('Connected to Archipelago', 'success'); });
   client.on('items', ({ fresh }) => {
     if (fresh && fresh.length) {
       const names = fresh.slice(0, 3).map((item) => client.itemName(item.item)).join(', ');
       ui.toast(`📦 Received ${fresh.length} item(s): ${names}${fresh.length > 3 ? '…' : ''}`, 'success');
     }
-    if (activeTab === 'items') renderItems();
   });
   let statsRefreshTimer = null;
   client.on('progress', () => {
-    if (activeTab !== 'stats' || statsRefreshTimer) return;
+    if (activeTab !== 'stats' || !panel.classList.contains('open') || statsRefreshTimer) return;
     statsRefreshTimer = setTimeout(() => {
       statsRefreshTimer = null;
-      if (activeTab === 'stats') renderStats();
+      if (activeTab === 'stats' && panel.classList.contains('open')) renderStats();
     }, 500);
   });
   for (const name of ['Races','Items','Goals']) {
@@ -699,11 +762,8 @@
       status.textContent = 'Update check failed: ' + error.message;
     } finally { button.disabled = false; }
   });
-  // Silently check the latest published release once after the overlay is mounted.
-  // The user can repeat the check at any time from the Stats tab.
-  setTimeout(() => {
-    if (!$('checkUpdatesBtn').disabled) $('checkUpdatesBtn').click();
-  }, 5000);
+  // Release checks are user-initiated so opening the game does not trigger an
+  // unsolicited network request or compete with the first menu render.
   client.on('refused', (errs) => { ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
   client.on('print', ({ text, data, parts, type }) => {
     ui.log(text, { data, parts, type });
@@ -718,6 +778,7 @@
   // ---------------------------------------------------------------------------
   // Items
   // ---------------------------------------------------------------------------
+  client.on('power', () => { if (activeTab === 'items') renderItems(); });
   function renderItems() {
     if (!client.isConnected) { $('itemsBox').textContent = 'Connect to see your items.'; renderCoins(); return; }
     const s = client.slotData || {};
@@ -733,12 +794,6 @@
     const transRows = game.transmissionRandomized()
       ? D.TRANSMISSIONS.map((t) => `<li><span>${esc(t)}</span>${mark(game.transmissionUnlocked(t))}</li>`).join('')
       : '<li class="muted">Not randomized — both always available</li>';
-    const paintRows = s.paint_unlocks
-      ? D.PAINT_SCHEMES.map((name) => {
-        const unlocked = game.has(D.paintItem(name));
-        return `<li><span>${esc(name)}</span>${mark(unlocked)}</li>`;
-      }).join('')
-      : '<li class="muted">Not randomized — all local paint colors are available</li>';
     // Count filler items by name (Scud Coins have their own box).
     const filler = {};
     client.items.forEach((it) => { const n = client.itemName(it.item); if (D.FILLER_ITEMS.includes(n) && n !== 'Scud Coin') filler[n] = (filler[n] || 0) + 1; });
@@ -747,9 +802,10 @@
       <h4>GT cars</h4><ul class="list">${carRows}</ul>
       <h4>Hidden vehicles</h4><ul class="list">${hidden}</ul>
       <h4>Transmissions</h4><ul class="list">${transRows}</ul>
-      ${s.paint_unlocks ? `<h4>GT paint schemes</h4><ul class="list">${paintRows}</ul>` : ''}
       ${s.goal === 'trophy_hunt' ? `<h4>🏆 Trophy Pieces</h4><ul class="list"><li><span>Collected</span>
         <b>${game.trophyCount()}/${s.trophy_pieces_required}</b></li></ul>` : ''}
+      ${s.death_link_shields ? '<h4>DeathLink Shield</h4><span>' + client.availablePower('DeathLink Shield').length + ' available</span>' : ''}
+      ${s.double_rewards ? '<h4>Double Rewards</h4><span>' + client.availablePower('Double Rewards').length + ' available</span>' : ''}
       <h4>Collectibles</h4><ul class="list">${fillerRows}</ul>`;
     renderCoins();
   }

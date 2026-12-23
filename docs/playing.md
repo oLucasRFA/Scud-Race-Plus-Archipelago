@@ -1,6 +1,6 @@
 # Scud Race Plus × Archipelago player guide
 
-[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [Panel and HUD](#panel-hud-and-statistics) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
+[Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [Panel and HUD](#panel-hud-and-statistics) · [Race benchmark](#race-benchmark) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
 
 ## Your first race
 
@@ -31,7 +31,8 @@ to every name in its row. Your settings determine which items exist.
 | `Transmission: ` | Automatic, Manual. Each unlocks its corresponding gearbox. |
 | `Trophy Piece` | Counts toward Trophy Hunt. Multiple pieces can be placed across worlds. |
 | `Podium` | Goal-only progression item. Awarded when the configured Top N location is checked; one per distinct variant in the `podium` goal. |
-| `Paint Scheme: ` | Eight optional cosmetic GT paint unlocks. They are shuffled only when `paint_unlocks: true`; each item unlocks one named palette color in GT paint studio. |
+| `DeathLink Shield` | Block one incoming DeathLink during a race. Requires DeathLink at generation. |
+| `Double Rewards` | Double cumulative lap and overtake credit for one race. Requires lap or pass checks. |
 | `Scud Coin` | Pays for a progression hint. |
 | `Pit Crew Cheer`, `Checkered Flag Sticker` | Cosmetic filler with no gameplay effect. |
 
@@ -39,6 +40,16 @@ The generator uses an internal `Victory` event for completion logic. It is
 never sent as an inventory item. Choose the course direction before starting
 the game session. Restart the session to switch directions. Super Beginner
 always runs forward.
+
+### Double Rewards
+
+Set `double_rewards` to 1 through 10 in the YAML generator. The default is
+zero. After Trophy Pieces and shields, only spare filler slots can be used.
+The first eligible lap or pass with an outstanding milestone activates one
+charge, including that event. Both counters receive double credit until the
+race ends or the slot disconnects. A second charge waits for a later race.
+Placement, number of finishes, personal statistics and item deliveries stay
+unchanged. Uses synchronize like shields. See **Items** for the balance.
 
 ### Scud Coins
 
@@ -169,7 +180,8 @@ Scud Race Plus:
   lap_limit: 500                    # 5–500 laps
   scud_coin_percentage: 40          # 0–100 chance per filler slot
   coins_per_hint: 2                 # 1–5
-  paint_unlocks: false               # shuffle GT paint schemes as useful cosmetic items
+  death_link_shields: 0             # 0 to 10, capped by remaining filler
+  double_rewards: 0             # 0 to 10, capped by remaining filler
   death_link: false
 ```
 
@@ -192,15 +204,19 @@ Scud Race Plus:
   above the limit gives no checks in that series.
 - **Coins.** The percentage applies independently to each remaining filler
   slot. Setting it to zero removes coin drops.
-- **Paint unlocks.** `paint_unlocks: true` adds up to eight useful cosmetic items
-  to the item pool. The option is off by default and does not change existing
-  seeds. If a very small seed has too few filler slots, the generator reduces
-  the number of paint items before reporting a progression-pool error.
 - **Saved presets.** Save custom YAML settings in the YAML tab, then load,
   delete, export or import them as JSON. Presets are local to this computer;
   they never change a generated or active seed.
 
 ## DeathLink
+
+Set `death_link_shields` to 1 through 10 when generating a DeathLink seed to
+replace spare filler after any Trophy Pieces. The default is zero. **Items**
+shows remaining uses after inventory and progress synchronize. An incoming
+DeathLink that would end an active race consumes one shield automatically.
+Menus, an ordinary timeout and outgoing DeathLinks never use one. The spent
+inventory index syncs to the slot. Avoid simultaneous play on the same slot
+because two devices can use the same charge before the server updates.
 
 Enable `death_link: true` or change **F9 → Connection → DeathLink** while
 connected. The checkbox saves a local override for this seed, team and slot.
@@ -264,23 +280,38 @@ installation, so a local check is not presented as remote activity.
 ### Custom race HUD
 
 The **Race HUD** settings are in **F9 → Stats**. Enable **Show race HUD** to
-display the compact in-game panel. You can choose its screen corner, size and
-opacity, enable event sounds, and hide low-priority notifications.
+display the floating in-game windows. Use the individual checkboxes to choose
+which windows are visible. The defaults are the race-recording indicator,
+next checks, goal progress and overtakes.
 
-The layout editor can be enabled to drag widgets into a new order, remove
-widgets or add them again. Available widgets show the current course, car,
-transmission, race position, lap, overtakes, Archipelago goal progress and
-the next unfinished checks. The default layout includes course, position, lap,
-overtakes, goal progress and next checks.
+Every HUD window can be moved independently by dragging its title bar and
+resized from its lower-right corner. Each window remembers its own position
+and dimensions on this computer. When you maximize or restore the game,
+each window keeps its distance from the nearest horizontal and vertical
+edges. On smaller screens, windows temporarily fit inside the available
+space. If a menu overlaps a widget, that widget hides until the menu closes
+or there is room for it again. The text and icons adapt to the window size. Enable **Transparent HUD backgrounds** to remove the window and
+milestone-card fills, leaving the text and icons over the game. Transparent
+windows wrap long labels and grow to fit the text up to the screen height.
+Turning transparency off restores your chosen dimensions. While dragging
+or resizing a window, a dark translucent preview appears temporarily so its
+footprint remains visible; it disappears when the adjustment ends.
 
-The **Next checks** widget can show one to five of the closest unfinished
-overtake, lap and race-finish milestones. Each entry includes its current
-progress and a progress bar. Completed or no-longer-relevant entries fade out
-as the list updates.
+The **LIVE** indicator appears only while a valid race is active and the
+Archipelago connection is recording it. It uses a red dot and red outlined
+text. The **Goal progress** window includes a trophy icon. **Overtakes** shows
+the number of passes made in the current race and uses the same rising-arrow
+symbol as the Stats menu.
+
+The **Next checks** window shows three unfinished overtake, lap and race-finish
+milestones by default. Change the count from one to five in the HUD settings.
+Each entry includes its current progress and a progress bar. Completed or
+no-longer-relevant entries fade out as the list updates.
 
 HUD colors can use the Scud Race palette or **Custom** colors. Custom mode
-provides separate primary and accent color pickers. Widget order, colors and
-other HUD preferences are saved locally on this computer.
+provides separate primary and accent color pickers. The opacity control,
+window visibility, positions, dimensions and colors are saved locally on this
+computer.
 
 ### Checks, themes and settings backup
 
@@ -289,15 +320,20 @@ sections for race results, cars and transmissions, race milestones and other
 checks. Each section shows its own completion count and progress bar. This
 replaces the former separate daily-challenge and achievement presentation.
 
-The panel supports four local themes: **Scud Race**, **Night Circuit**,
-**Retro Arcade** and **High Contrast**. The theme changes the Archipelago
-panel, not the game's original menu or HUD.
+The **Interface theme** selector in **F9 → Stats** includes palettes
+inspired by **Scud Race**, **Daytona USA**, **Sega Rally**, **Crazy Taxi**,
+**Initial D Arcade Stage**, **OutRun**, **Virtua Racing**, **SEGA GT** and
+**After Burner**. Choose **Custom** to edit the main color, its darker shade,
+the accent and border/focus color. Button text automatically chooses a
+readable light or dark color. The custom palette and selected theme are
+saved locally and included in Settings backup. Themes affect only the
+Archipelago panel, not the game's original menu or the race HUD.
 
 Use **Settings backup** in the Stats area to export or restore supported local
 preferences. The backup includes panel dimensions, interface theme, HUD
-visibility and layout, custom HUD colors, notification preferences, controller
-configuration, GT paint colors, YAML presets and the compatible game memory
-map. It does not include passwords or server credentials, pending location
+visibility, each floating HUD window's position and dimensions, custom HUD colors, notification preferences, controller
+configuration, GT paint colors, finishes, wheel colors, race numbers, GT
+and YAML presets and the compatible game memory map. It does not include passwords or server credentials, pending location
 checks, race progress or synchronized race history. A restored memory map must
 match the target game revision and map version.
 
@@ -312,6 +348,32 @@ messages. Progression, useful, filler and trap items use distinct visual
 treatments. Official hints also display their hint status, making priority
 hints easier to recognize. Chat includes received items, race results,
 connection messages and the server-rendered announcement for Scud Coin hints.
+
+## Android race performance
+
+Open **Settings → Graphics → Race performance**. **Adaptive race resolution**
+is on by default in Enhanced mode. It limits how many pixels the GPU draws
+for the 3D scene from the starting sequence through the race. The image can
+look softer, especially on high-resolution screens. Menus, the car selection
+screen, touch controls and the 2D HUD keep their usual resolution.
+
+Turn it off to use your regular render scale throughout the race. The app
+remembers the setting on this device. Classic stays at 496 × 384. Explicit
+dynamic resolution, manual override and energy saving take priority over
+the automatic race setting.
+
+Choose a **Race profile** on this device. At 16:9, Performance targets up
+to 960 × 540, Balanced 1280 × 720 and Quality 1600 × 900. Automatic starts
+at Balanced, uses the Performance budget under moderate thermal stress and
+reduces it to 854 × 480 under severe or higher stress. The client samples
+the Android thermal status every 15 seconds while visible with the setting on.
+It returns to the usual budget as the phone cools. Unknown status uses
+Balanced. The aspect ratio, arcade minimum, tilt padding and your own scale
+can change the actual dimensions. Manual profiles keep their selected budget.
+
+When comparing runs, use the **FPS** line for the number of frames drawn.
+The **Hz** line shows how fast the game simulation is running. For a fair
+comparison, keep the same car, course, camera and motion settings.
 
 ## Motion steering
 
@@ -335,24 +397,106 @@ while you bind buttons or test input. Use the mouse or keyboard to leave.
 
 ## GT paint studio
 
-Start Single Player and highlight a GT car on the selection screen. The
-client reads its body geometry from your own game. Open **Settings →
-Experimental → GT paint studio** and choose that vehicle. If the preview
-asks for a car, highlight it in the current session first. Locked vehicles
-may need to be unlocked before you can load them.
+Open **Settings → Experimental → GT paint studio** to customize any of the
+four GT cars at any time. All swatches, the color picker and the HEX field
+are always available. Paint is saved locally on this device.
 
-Drag the model to rotate it, or enable automatic rotation. Choose a color
-or enter six hexadecimal digits such as `#2366E8`. Changes are saved on this
-PC per GT model. **Factory paint** removes the override. The preview uses
+You can choose colors before starting a race. To see a car in the 3D
+preview, highlight it in Single Player during the current session. You
+can also open Settings during a race and see your changes when you resume.
+
+Drag the model to rotate it, or enable automatic rotation. Select
+**Primary body color** or **Secondary body color**, then choose a swatch or
+enter six hexadecimal digits. Each car has two independent colors. The preview uses
 the game's body geometry with simplified wheels, lighting and materials.
-In-game paint changes the dominant primary body-color material while keeping
-secondary body colors, trim, glass and decals unchanged. Reflections and some
-other instances of the same model can still look different. Hidden vehicles,
-selection card images and other players' clients are unchanged.
 
-By default the paint colors are local cosmetic settings. If the generated
-player YAML enables `paint_unlocks`, the Archipelago inventory controls the
-palette: each `Paint Scheme` item unlocks one swatch. The custom color and HEX
-inputs become available after you receive at least one paint scheme. Factory
-paint remains available. The setting is off by default and is independent of
-all racing progression goals.
+Use **Wheel color** to tint the rims and **Race number** to choose a number
+from **00** to **99**. Clear the number field to bring back the original
+markings. Both changes appear on the 3D models. The flat selection cards
+show only the body colors. See the [GT paint guide](paint-customization.md)
+for local presets, share codes and the team garage.
+
+All four GT cars support both colors. The selection screen shows each car's
+saved paint on its thumbnail, even before you highlight it. The same colors
+appear on the rotating 3D model and on your car during the race. The game
+still dims unselected cards and flashes the current choice. This lighting
+and the reflections on the 3D model can make the colors look different from
+the swatches. **Factory paint** resets the selected car’s body, finish,
+wheels, number and thumbnail. Hidden vehicles and other players' clients stay unchanged.
+
+Factory color references are approximations from Scud Race Plus gameplay
+captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper
+GTS-R white/blue and McLaren F1 GTR blue/orange. The original paint is restored
+when both overrides are cleared.
+
+## Race benchmark
+
+Open **F9 → Stats → Race benchmark** on Windows or use the Archipelago
+button on Android. Press **Start benchmark**, close the menus and drive.
+The test collects up to 30 seconds during active single-player racing.
+It stops when the race ends or you press **Stop**. Keep the car, camera
+and course the same when comparing two runs.
+
+FPS measures submitted frames. Hz counts simulated fields. The 1% low
+uses the slowest one percent of frame intervals. The p95 and p99 values
+show how long the longer intervals take. Memory covers the render targets
+and draw buffer only. Results stay local and are independent of the manual
+diagnostics in Experimental.
+
+### Diagnostic report
+
+After measuring, choose **Export diagnostics (JSON)**. The desktop client downloads
+the file. Android opens the system document picker. If the WebView message API is
+unavailable the Android client tries to copy the JSON to the clipboard instead.
+
+The report contains frame samples, percentiles, CPU submission cost, resolution,
+WebAssembly memory size and available device information (including GPU, phone
+model and WebView version). On Android 10 or later the thermal status is a system
+severity level measured around the end of the run. It is not a temperature reading.
+Review this information before sharing. Export is manual and excludes the ROM,
+server credentials, chats and seed data.
+
+## Race engineer
+
+Open **Connection → Race engineer** after connecting. Choose **Most checks with
+a win**, **Goal progress** or **Just finish**. Suggestions use the current slot,
+unlocks and outstanding checks. A direction change requires restarting the arcade.
+The estimate excludes lap, pass and cumulative race milestones. For goals without
+a specific race target, such as Trophy Hunt, the engineer looks for more checks
+without revealing item placements. It never sends a check or changes your setup.
+
+## Post-race results
+
+An accepted automatic finish shows your place, laps, passes, best position for
+that course, car and transmission in the available history, and confirmed seed
+progress. Turn off **Stats → Notifications → Race results** to hide the popup.
+**Stats → Last race** keeps the full list until disconnect, including new
+milestone checks, pending confirmations and recipients reported by the server.
+No scouting is requested. A check with no delivery message has no recipient label.
+
+## Personal records
+
+**Stats → Personal records** lists best race and lap times for each course
+direction, car, transmission and lap count in the synchronized race history.
+The results card shows individual laps and a comparison to the previous best.
+Only consistent arcade finish records qualify. Comparisons use raw ticks.
+Displayed times use 57 ticks per second truncated to hundredths. An individual
+split can differ by a hundredth from the cabinet display. History exports retain
+`raceTicks` and `lapTicks` separately from the observed wall time `durationMs`.
+
+### Android race vibration
+
+Enable **Settings → Graphics → Race performance → Archipelago race vibration**
+for a short pulse on an overtake, a medium pulse for completing a lap and a
+longer pulse at the finish. This device preference starts off. It needs a phone
+with vibration support and a valid Archipelago race. Closely spaced pass pulses
+are throttled. The app does not vibrate while the game is in the background.
+
+## Team time trials
+
+Connect two or more Scud Race slots on the same Archipelago team. Open
+**Stats → Time trials** to compare one best finish per slot. Select a class
+by course, direction, vehicle, gearbox and lap count. Equal times share
+a rank. The gap is relative to the leader. Best lap can come from another
+race in that class. The comparison uses the existing synchronized history
+and refreshes every 30 seconds while Stats is visible. It awards no checks.

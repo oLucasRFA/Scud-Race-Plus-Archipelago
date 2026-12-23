@@ -198,3 +198,72 @@ assert.match(game.goalProgress().text, /Top 5/);
 console.log('ok 11: configurable Top 5 podium accepts 4th place and advances goal');
 
 console.log('all game tests passed');
+
+env.load('engineer.js');
+client.slotData.podium_required = 2;
+client.slotData.variants = ['Medium', 'Expert', 'Expert Reverse'];
+client.slotData.car_checks = 'per_car';
+client.slotData.transmission_randomized = true;
+game.held = new Set([D.carItem(D.GT_CARS[0]), D.courseItem('Medium'), D.courseItem('Expert'), D.transmissionItem('Manual')]);
+const suggestion = game.recommendRace('goal');
+assert.equal(suggestion.variant, 'Expert');
+assert.equal(suggestion.position, 5);
+assert.equal(suggestion.transmission, 'Manual');
+assert.equal(suggestion.car, D.GT_CARS[0]);
+assert.ok(suggestion.names.includes(D.locTop('Expert', 5)));
+assert.equal(game.recommendRace('easy').position, 40);
+assert.ok(game.recommendRace().names.includes(D.locFirst('Expert')));
+client.readPendingChecks = () => new Set(client.missing);
+assert.equal(game.recommendRace(), null);
+console.log('ok: race engineer uses unlocked choices, pending checks and Top 5');
+
+let result;
+client.emit = (event, value) => { if (event === 'raceResult') result = value; };
+client.getSharedProgress = () => ({records: [{variant:'Expert', car:D.GT_CARS[0], transmission:'Manual', position:5}]});
+game.race = {completedLaps:3, overtakes:6, queuedChecks:new Set([5000])};
+game.reportRace({variant:'Expert', car:D.GT_CARS[0], transmission:'Manual', position:4, source:'auto'});
+assert.equal(result.record.laps, 3);
+assert.equal(result.record.overtakes, 6);
+assert.equal(result.best, 5);
+assert.deepStrictEqual([...result.ids], [5000]);
+console.log('ok: settled race includes the previous best and queued locations');
+
+resetRaceState(); holdAll();
+let charges = 2;
+const credited = {};
+client.consumePower = n => n === 'Double Rewards' && charges-- > 0;
+client.slotData = {courses:D.COURSES, goal:'win_all_courses', double_rewards:2,
+  lap_milestones:[2], overtake_milestones:[2], finish_race_milestones:[1]};
+client.updateSharedTotals = (kind, n) => { credited[kind] = n; };
+client.getSharedProgress = () => ({totals:credited,records:[]});
+set({[OFF.inRace]:1}); poll();
+set({[OFF.currentLap]:1, [OFF.overtakeCounter]:1}); poll(3);
+assert.equal(charges, 1);
+assert.equal(game.race.completedLaps, 1);
+assert.equal(game.race.overtakes, 1);
+assert.equal(credited.laps, 2);
+assert.equal(credited.overtakes, 2);
+set({[OFF.finished]:1}); poll(3);
+assert.equal(credited.races, 1);
+console.log('ok: double credit leaves driver statistics and finish counts intact');
+
+const clock = require('../src/overlay/timing');
+const raceRAM = {0x104004:22, 0x181298:4, 0x10400c:23714, 0x105284:5267, 0x105288:6171, 0x10528c:6342, 0x105290:5934};
+const time = clock.readClock(off => raceRAM[off]);
+assert.equal(clock.format(time.raceTicks), '6:56.03');
+assert.equal(clock.format(time.lapTicks[0]), '1:32.40');
+assert.equal(clock.best([time,{...time,transmission:'Manual'}, {durationMs:200}]).size, 2);
+raceRAM[0x10400c]++;
+assert.equal(clock.readClock(off => raceRAM[off]), null);
+raceRAM[0x10400c]--;
+raceRAM[0x104004]=26;
+assert.equal(clock.readClock(off => raceRAM[off]), null);
+console.log('ok: real arcade splits, incomplete timers and timeout exclusion');
+
+const boards = clock.standings([
+  {slot:1,name:'A',records:[time,time]},
+  {slot:2,name:'B',records:[{...time,raceTicks:300,lapTicks:[70,70,80,80]}]},
+  {slot:3,name:'C',records:[{...time,car:'Other'}]},
+]);
+assert.equal(boards.size, 2);
+assert.deepEqual(boards.get(clock.key(time)).map(row=>row.name), ['B','A']);

@@ -37,7 +37,7 @@ window.ScudAP.mountYaml = form => {
       overtake_checks: true, overtake_limit: [1000,20,1000], overtake_interval: [1,1,50],
       lap_checks: true, lap_limit: [500,5,500], lap_interval: [1,1,100],
     },
-    'Multiworld': { scud_coin_percentage:[40,0,100], coins_per_hint:[2,1,5], death_link:false, paint_unlocks:false },
+    'Multiworld': { double_rewards:[0,0,10], death_link_shields:[0,0,10], scud_coin_percentage:[40,0,100], coins_per_hint:[2,1,5], death_link:false },
   };
   const presets = {
     balanced: { goal:'win_count', wins_required:4, reverse_mode:'single_item', car_checks:'per_car',

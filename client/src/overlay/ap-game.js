@@ -97,29 +97,58 @@
     return out;
   }
 
+  // The desktop host stores custom maps in its user-data folder. Static/mobile
+  // builds have no writable HTTP route, so keep the same per-installation map
+  // in origin-scoped localStorage instead.
+  const LOCAL_ADDRESSES_KEY = 'scudap.user.addresses.v1';
+  function readLocalAddresses() {
+    try {
+      const raw = localStorage.getItem(LOCAL_ADDRESSES_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function writeLocalAddresses(value) {
+    localStorage.setItem(LOCAL_ADDRESSES_KEY, JSON.stringify(value, null, 2));
+  }
+
   // Old finder saves can shadow the entire bundled map, including the phase predicates.
   game.loadAddresses = async function () {
-    const [bundled, user] = await Promise.all([
+    const [bundled, hostedUser] = await Promise.all([
       fetchJson('/ap/addresses.json'),
       fetchJson('/ap-user/addresses.json').catch(() => null),
     ]);
+    const user = hostedUser || readLocalAddresses();
     const outdated = user && (Number(user.version) !== Number(bundled.version)
       || user.gameRef !== bundled.gameRef);
     game.addresses = normalizeAddresses(user && !outdated ? user : bundled);
-    game.addressesSource = outdated ? 'package (older user map ignored)' : user ? 'user (%APPDATA%)' : 'package default';
+    game.addressesSource = outdated ? 'package (older user map ignored)' : user ? 'user (this device)' : 'package default';
     if (outdated) log('Using the bundled RAM map. Your old addresses.json was left unchanged.');
     return game.addresses;
   };
   game.normalizeAddresses = normalizeAddresses;
 
   game.saveAddresses = async function () {
-    const r = await fetch('/ap-user/addresses.json', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-ScudAP': '1' },
-      body: JSON.stringify(game.addresses, null, 2),
-    });
-    if (!r.ok) throw new Error(await r.text());
-    game.addressesSource = 'user (%APPDATA%)';
+    const serialized = JSON.stringify(game.addresses, null, 2);
+    try {
+      const r = await fetch('/ap-user/addresses.json', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-ScudAP': '1' },
+        body: serialized,
+      });
+      if (!r.ok) throw new Error(await r.text());
+      game.addressesSource = 'user (desktop data folder)';
+      return;
+    } catch (error) {
+      // A missing /ap-user route is expected in the self-contained Android APK.
+      try {
+        writeLocalAddresses(game.addresses);
+        game.addressesSource = 'user (this device)';
+      } catch (storageError) {
+        throw new Error(`Could not save addresses.json: ${storageError.message || error.message}`);
+      }
+    }
   };
 
   const field = (name) => game.addresses && game.addresses.fields[name];
@@ -245,11 +274,39 @@
       }
     }
   }
-  setInterval(lockPageOptions, 1000);
+  // ap-game.js can execute before the page's module script finishes building
+  // the menu. Observe only until both selects exist, then release the observer.
+  const reverseSelectsReady = () =>
+    !!document.getElementById('singleReverse') && !!document.getElementById('roomReverse');
+  if (reverseSelectsReady()) {
+    lockPageOptions();
+  } else if (document.documentElement) {
+    const reverseMenuObserver = new MutationObserver(() => {
+      if (!reverseSelectsReady()) return;
+      lockPageOptions();
+      reverseMenuObserver.disconnect();
+    });
+    reverseMenuObserver.observe(document.documentElement, { childList: true, subtree: true });
+  }
 
   // ---------------------------------------------------------------------------
   // Finished race -> checks
   // ---------------------------------------------------------------------------
+  game.finishChecks = function (variant, car, transmission, pos) {
+    const names = [D.locFinish(variant)];
+    const podiumPosition = Number(sd().podium_position) || 3;
+    const thresholds = cumulative() ? [20, 15, 10, 5, 4, 3, 2] : [3];
+    if (podiumPosition > 1 && !thresholds.includes(podiumPosition)) thresholds.push(podiumPosition);
+    for (const rank of thresholds) {
+      if (pos <= rank) names.push(D.locTop(variant, rank));
+    }
+    if (pos === 1) names.push(D.locFirst(variant));
+    if (sd().car_checks === 'per_car') names.push(D.locCarAny(car));
+    if (sd().car_checks === 'per_course_and_car') names.push(D.locCarCourse(variant, car));
+    if (sd().transmission_checks && transmission) names.push(D.locTransmission(transmission));
+    return names;
+  };
+
   /**
    * @param {{variant: string, car: string, transmission?: string, position: number, source: string}} r
    * @returns {{sent: number, names: string[], error?: string}}
@@ -270,28 +327,26 @@
 
     // Persist each accepted result in Archipelago DataStorage so another PC
     // connected to the same seed/team/slot can recover the race history.
-    if (typeof client.recordRace === 'function') {
-      client.recordRace({
+    const record = {
         variant, car, transmission: transmission || null, position: pos, source,
         laps: game.race && Number(game.race.completedLaps) || 0,
         overtakes: game.race && Number(game.race.overtakes) || 0,
         // Client-observed elapsed duration, not the arcade's official lap/race clock.
         durationMs: game.race && game.race.startedAt ? Math.max(0, Date.now() - game.race.startedAt) : null,
-      });
+    };
+    if (source === 'auto' && game.addresses?.version === 3 && ScudAP.timing && mem.ready()) {
+      try {
+        const clock = ScudAP.timing.readClock((off, type) => mem.read('ram', off, type));
+        if (clock) Object.assign(record, clock);
+      } catch (error) { log('Timing unavailable: ' + error.message); }
     }
+    const previous = client.getSharedProgress?.().records?.filter(r =>
+      r.variant === variant && r.car === car && r.transmission === record.transmission) || [];
+    const best = previous.reduce((value, r) => Math.min(value, r.position), Infinity);
+    const bestTime = record.raceTicks ? ScudAP.timing.best(previous).get(ScudAP.timing.key(record)) : null;
+    client.recordRace?.(record);
 
-    const names = [D.locFinish(variant)];
-    const podiumPosition = Number(sd().podium_position) || 3;
-    const thresholds = cumulative() ? [20, 15, 10, 5, 4, 3, 2] : [3];
-    if (podiumPosition > 1 && !thresholds.includes(podiumPosition)) thresholds.push(podiumPosition);
-    for (const rank of thresholds) {
-      if (pos <= rank) names.push(D.locTop(variant, rank));
-    }
-    if (pos === 1) names.push(D.locFirst(variant));
-    if (sd().car_checks === 'per_car') names.push(D.locCarAny(car));
-    if (sd().car_checks === 'per_course_and_car') names.push(D.locCarCourse(variant, car));
-    if (sd().transmission_checks && transmission) names.push(D.locTransmission(transmission));
-
+    const names = game.finishChecks(variant, car, transmission, pos);
     // Only send locations that exist in this slot and are still unchecked.
     const ids = names.map((n) => client.locationId(n)).filter((id) => id !== undefined && client.missing.has(id));
     const sent = client.sendChecks(ids);
@@ -301,6 +356,9 @@
     if (source === 'auto') sendRaceMilestone('races', 0, 1);
     checkFinalBoss(variant, transmission, pos);
     game.checkGoal();
+    if (source === 'auto') client.emit?.('raceResult', {
+      record, best, bestTime, ids: [...(game.race?.queuedChecks || [])],
+    });
     return { sent, names };
 
     function fail(error) { notify(error, 'warn'); log(error); return { sent: 0, names: [], error }; }
@@ -539,8 +597,12 @@
     const current = heap[base + (key === 'course' ? 0x1804db : key === 'car' ? 0x104f47 : 0x104f46)];
     const choices = allowed[key];
     const index = order.indexOf(current);
-    const left = order.slice(0, Math.max(0, index)).some(id => choices.has(id));
-    const right = order.slice(index + 1).some(id => choices.has(id));
+    let left = false, right = false;
+    for (let i = 0; i < order.length; i++) {
+      if (i === index || !choices.has(order[i])) continue;
+      if (i < index) left = true;
+      else { right = true; break; }
+    }
     const steer = heap[ptr + 4];
     if (steer < 96 || steer > 160) direction = Math.sign(steer - 128);
     if (!choices.has(current)) {
@@ -567,18 +629,32 @@
   function syncSelectionLocks(v) {
     const a = game.addresses;
     const active = client.isConnected && a?.version === 3 && !ScudAP.engine.env?.DAYTO_CENTRAL_NODES;
-    const reverse = game.engineReverse() === true;
-    const values = { course: a?.courseValues, car: a?.carValues, transmission: a?.transmissionValues };
-    function choices(key, allowed) {
-      return new Set(Object.entries(values[key]).filter(([, name]) => allowed(name)).map(([id]) => Number(id)));
+    if (!active) {
+      permissions = null;
+      ScudAP.ui?.showSelection?.(null);
+      return false;
     }
-    permissions = active ? {
-      course: choices('course', name => game.courseUnlocked(name, reverse && name !== D.SUPER_BEGINNER)),
-      car: choices('car', name => game.carUnlocked(name, D.SUPER_BEGINNER)),
-      transmission: choices('transmission', name => game.transmissionUnlocked(name)),
-    } : null;
+    const reverse = game.engineReverse() === true;
+    // refreshHeld replaces the set on connection and item delivery. The finder
+    // replaces value maps when remapping a cursor. No need to rebuild all three
+    // sets at 10 Hz for the entire race.
+    if (!permissions || permissions.held !== game.held || permissions.reverse !== reverse ||
+        permissions.values.course !== a.courseValues || permissions.values.car !== a.carValues ||
+        permissions.values.transmission !== a.transmissionValues) {
+      const values = { course: a.courseValues, car: a.carValues, transmission: a.transmissionValues };
+      function choices(key, allowed) {
+        return new Set(Object.entries(values[key]).filter(([, name]) => allowed(name)).map(([id]) => Number(id)));
+      }
+      permissions = {
+        held: game.held, reverse, values,
+        course: choices('course', name => game.courseUnlocked(name, reverse && name !== D.SUPER_BEGINNER)),
+        car: choices('car', name => game.carUnlocked(name, D.SUPER_BEGINNER)),
+        transmission: choices('transmission', name => game.transmissionUnlocked(name)),
+      };
+    }
     let menu = null;
-    if (active && v?.selecting && mem.ready()) {
+    if (v?.selecting && mem.ready()) {
+      const { values } = permissions;
       const { memory, ram } = ScudAP.engine;
       const key = menuScreen(new Uint8Array(memory.buffer), ram);
       if (key) {
@@ -593,7 +669,7 @@
       }
     }
     ScudAP.ui?.showSelection?.(menu);
-    return active;
+    return true;
   }
 
   const guardOf = (key, f, allowed) => ({ key, base: f.base, off: f.offset, type: f.type, allowed });
@@ -661,6 +737,10 @@
       const timer = mem.read('ram', TIMER, 'u16be');
       if (race && !race.finishedSeen && !race.linkedDeath && timer > 0 && timer < 0xffff
           && mem.read('ram', PHASE, 'u8') === 21) {
+        if (sd().death_link_shields && client.consumePower?.('DeathLink Shield')) {
+          deathNotice('Shield blocked a DeathLink from ' + name + '.');
+          return;
+        }
         race.linkedDeath = true;
         mem.write('ram', TIMER, 'u16be', 0);
         expired = true;
@@ -704,6 +784,7 @@
         startedAt: Date.now(), lastPosition: null, lastOvertakeCounter: null, overtakes: 0,
         lastLap: null, completedLaps: 0,
       };
+      client.emit?.('raceStarted', game.race);
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
       if (!valid && client.isConnected) {
         log(`Checks blocked: ${blocked}`);
@@ -768,6 +849,7 @@
   }
 
   function sendRaceMilestone(kind, count, delta) {
+    if (delta > 0 && game.race?.valid) client.emit?.('drive', kind, delta);
     const passing = kind === 'overtakes';
     if (kind === 'races' && !milestones(kind).length) return;
     if (passing && sd().overtake_checks === false) return;
@@ -775,6 +857,17 @@
     const name = series[kind][1];
     let steps;
     if (cumulative()) {
+      // Apply the bonus only to newly earned credit. Never multiply restored
+      // totals, actual driving statistics, finish counts or server checks.
+      const race = game.race;
+      if (kind !== 'races' && delta > 0 && sd().double_rewards && race?.valid) {
+        if (!race.doubleRewards && milestones(kind).some(n => n > totals[kind]) &&
+            client.consumePower?.('Double Rewards')) {
+          race.doubleRewards = true;
+          notify('Double Rewards active for this race. Lap and pass credit ×2.', 'success');
+        }
+        if (race.doubleRewards) delta *= 2;
+      }
       localTotals[kind] += delta;
       LS.setItem(progressKey(kind), String(localTotals[kind]));
       if (client.updateSharedTotals) client.updateSharedTotals(kind, localTotals[kind]);
@@ -876,7 +969,7 @@
   function pollLoop() {
     try {
       if (ScudAP.engine.env?.DAYTO_CENTRAL_NODES) {
-        pushGuards([], true);
+        pushGuards([], false);
         ScudAP.ui?.showSelection?.(null);
         game.race = game.lastSelection = null;
         return;
@@ -919,7 +1012,6 @@
     syncSelectionLocks(game.live);
     game.lastGuardsJson = ''; // force a lock refresh
     game.checkGoal();         // Trophy Hunt completes on item reception
-    lockPageOptions();
     if (ScudAP.ui) ScudAP.ui.refresh();
   });
 
@@ -946,14 +1038,16 @@
       notify('⚠️ This session already runs Reverse, which is locked: its races will not count. Restart it Forward.', 'warn');
     }
     game.lastGuardsJson = '';
-    lockPageOptions();
   });
   client.on('disconnected', () => {
     game.race = game.lastSelection = null;
     syncSelectionLocks(null);
     pushGuards([], true);
-    lockPageOptions();
   });
+  // Register after the handlers that refresh the inventory.
+  client.on('connected', lockPageOptions);
+  client.on('disconnected', lockPageOptions);
+  client.on('items', lockPageOptions);
 
   game.ready = game.loadAddresses().catch((e) => log(`Failed to load addresses.json: ${e.message}`));
   setInterval(pollLoop, POLL_MS);
