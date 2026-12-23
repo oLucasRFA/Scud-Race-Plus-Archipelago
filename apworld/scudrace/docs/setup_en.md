@@ -4,7 +4,7 @@
 
 - [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.4 or later
 - \`scudrace.apworld\` from this repository's releases
-- \`ScudRaceAP\` desktop client (Windows portable \`.exe\`) from this repository's releases
+- \`ScudRaceAP\` desktop client (Windows portable \`.exe\`) or Android APK from this repository's releases
 - **Your own legal dump** of the MAME \`scudplus\` set as one non-merged ZIP.
   No ROM is distributed with this project.
 
@@ -15,8 +15,9 @@
 2. In the Archipelago Launcher, use **Generate Template Options** to create
    a YAML file, or use **F9 → YAML** in the desktop client to create a player
    file with a selected goal and preset.
-3. Run \`ScudRaceAP.exe\` and select your \`scudplus.zip\` on the game page.
-   The ROM remains on your computer.
+3. On Windows, run \`ScudRaceAP.exe\` and select your \`scudplus.zip\` on the game page.
+   On Android, install the release APK and import the same ZIP through the document picker.
+   The ROM remains on your computer or device.
 
 ## Connecting
 
