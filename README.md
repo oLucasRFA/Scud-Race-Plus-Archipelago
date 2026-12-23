@@ -12,6 +12,7 @@ earn checks and send items across games while playing Scud Race Plus.
 
 **[Download the latest release](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest)** ·
 [Player guide and YAML reference](docs/playing.md) ·
+[OBS browser source](docs/streaming.md) ·
 [Build and contribute](docs/building.md)
 
 ## Start playing

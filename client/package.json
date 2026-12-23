@@ -21,7 +21,7 @@
     "test:yaml": "node tools/test-yaml.js",
     "test:ui": "node tools/test-stats-renderer.js",
     "test:themes": "node tools/test-themes.js",
-    "test:ui-performance": "node tools/test-ui-performance.js && node tools/test-benchmark.js",
+    "test:ui-performance": "node tools/test-ui-performance.js && node tools/test-benchmark.js && node tools/test-obs.js",
     "test:hud": "node tools/test-hud.js",
     "test:paint": "node tools/test-paint.js",
     "postinstall": "install-electron --no",

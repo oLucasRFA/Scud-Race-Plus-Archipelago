@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Scud Race Plus | OBS</title>
+<style>
+body{margin:0;background:transparent;color:white;font:600 22px/1.4 system-ui}
+main{width:fit-content;max-width:calc(100vw - 48px);padding:12px 20px;border-left:8px solid #ff922c;background:linear-gradient(115deg,#072447f2,#0f497def);overflow-wrap:anywhere}
+header{font-weight:900;letter-spacing:.14em;font-size:14px;color:#ffae55}
+#course{font-size:30px;font-weight:900;font-style:italic}
+#car,#goal{font-size:18px;color:#c2e6ff}
+#race{margin-top:5px;color:#ffae55}
+</style>
+<main hidden><header>SCUD RACE PLUS  /  ARCHIPELAGO</header><div id="course"></div>
+<div id="car"></div><div id="race"></div><div id="checks"></div><div id="goal"></div></main>
+<script>
+const panel = document.querySelector('main');
+async function update() {
+  try {
+    const response = await fetch('/obs.json', {cache:'no-store', signal:AbortSignal.timeout(2000)});
+    const data = response.ok && await response.json();
+    panel.hidden = !data;
+    if (data) for (const key of ['course','car','race','checks','goal']) {
+      document.getElementById(key).textContent = data[key];
+    }
+  } catch { panel.hidden = true; }
+  setTimeout(update, 600);
+}
+update();
+</script></html>

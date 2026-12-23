@@ -258,6 +258,8 @@ function handleUserRoute(req, res, rel) {
   return send(res, 405, 'Method not allowed');
 }
 
+const obs = require('./obs')(ORIGIN, send);
+
 function startServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
@@ -265,6 +267,7 @@ function startServer() {
         const url = new URL(req.url, ORIGIN);
         let p = url.pathname;
 
+        if (p === '/obs.json') return obs(req, res);
         if (p.startsWith('/ap-user/')) return handleUserRoute(req, res, p.slice('/ap-user/'.length));
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
 
