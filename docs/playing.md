@@ -255,6 +255,15 @@ from its lower-right corner. Its dimensions are saved on this computer and
 restored the next time the client opens. The panel has **Connection**, **Items**,
 **Stats**, **Chat** and **YAML** tabs.
 
+### Android touch access
+
+The Android APK keeps the game's touch toolbar. Tap **AP** beside the game,
+sound and fullscreen controls to open or close the Archipelago panel without
+automatically opening the on-screen keyboard. The fullscreen control appears
+when the installed WebView supports the Fullscreen API. Use the game settings
+to edit the touch-button layout; the steering pad, accelerator, brake and
+gear controls support simultaneous touch input.
+
 ### Session progress and race history
 
 The **Stats** tab presents session progress in colored, icon-led tiles for
@@ -376,6 +385,18 @@ The **Hz** line shows how fast the game simulation is running. For a fair
 comparison, keep the same car, course, camera and motion settings.
 
 ## Motion steering
+
+### Phone tilt steering (Android)
+
+The pinned mobile game source includes **Mobile Tilt Steering**. Enable it in
+the game's settings, hold the phone in landscape as if it were a steering
+wheel with the screen facing you, then select **Calibrate center** and keep
+the phone still for the three-second calibration. Touch steering remains
+available. You can adjust the full steering angle and dead zone or invert the
+direction. If the browser blocks motion access, allow the site's motion
+sensors in Android browser site settings and reload the game. Recalibrate
+after rotating the screen.
+
 
 Open **Settings → Control → Steering & feedback → Motion steering**.
 Controller menu navigation pauses in Control, Keyboard and Experimental
