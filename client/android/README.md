@@ -54,6 +54,34 @@ cross-origin-isolated allowlist API, and the device GPU driver must support
 the WebGPU features required by the recompilation. The app displays an update
 message if the required WebView API is not available.
 
+## Race profile and haptic feedback
+
+In **Settings → Graphics → Race performance**, choose a device-local race
+profile:
+
+- **Performance** targets up to 960 × 540 at 16:9.
+- **Balanced** targets up to 1280 × 720.
+- **Quality** targets up to 1600 × 900.
+- **Automatic** starts at Balanced and lowers its pixel budget under moderate
+  or severe thermal stress. It returns to the normal budget as the device cools.
+
+The existing adaptive cadence controller can lower or restore the render scale
+within the selected budget. The actual dimensions also depend on the display
+aspect ratio, tilt padding, minimum scene size and other graphics overrides.
+Thermal status is sampled while the relevant setting is active; it is a system
+severity level, not a direct temperature measurement.
+
+Enable **Archipelago race vibration** in the same settings area for optional
+haptic feedback: a short pulse on an overtake, a medium pulse on a completed
+lap and a longer pulse at the finish. It is off by default, requires a device
+with vibration support and an active Archipelago race, and does not vibrate
+while the app is in the background.
+
+The Android client also includes the Archipelago panel, synchronized history,
+personal records, team time trials, post-race results, paint customization and
+the configurable race HUD. The desktop-only OBS browser source is not part of
+the Android package.
+
 ## CI
 
 GitHub Actions builds the APK on every branch push and pull request after the
