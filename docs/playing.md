@@ -455,3 +455,13 @@ progress. Turn off **Stats → Notifications → Race results** to hide the popu
 **Stats → Last race** keeps the full list until disconnect, including new
 milestone checks, pending confirmations and recipients reported by the server.
 No scouting is requested. A check with no delivery message has no recipient label.
+
+## Personal records
+
+**Stats → Personal records** lists best race and lap times for each course
+direction, car, transmission and lap count in the synchronized race history.
+The results card shows individual laps and a comparison to the previous best.
+Only consistent arcade finish records qualify. Comparisons use raw ticks.
+Displayed times use 57 ticks per second truncated to hundredths. An individual
+split can differ by a hundredth from the cabinet display. History exports retain
+`raceTicks` and `lapTicks` separately from the observed wall time `durationMs`.

@@ -334,9 +334,16 @@
         // Client-observed elapsed duration, not the arcade's official lap/race clock.
         durationMs: game.race && game.race.startedAt ? Math.max(0, Date.now() - game.race.startedAt) : null,
     };
+    if (source === 'auto' && game.addresses?.version === 3 && ScudAP.timing && mem.ready()) {
+      try {
+        const clock = ScudAP.timing.readClock((off, type) => mem.read('ram', off, type));
+        if (clock) Object.assign(record, clock);
+      } catch (error) { log('Timing unavailable: ' + error.message); }
+    }
     const previous = client.getSharedProgress?.().records?.filter(r =>
       r.variant === variant && r.car === car && r.transmission === record.transmission) || [];
     const best = previous.reduce((value, r) => Math.min(value, r.position), Infinity);
+    const bestTime = record.raceTicks ? ScudAP.timing.best(previous).get(ScudAP.timing.key(record)) : null;
     client.recordRace?.(record);
 
     const names = game.finishChecks(variant, car, transmission, pos);
@@ -350,7 +357,7 @@
     checkFinalBoss(variant, transmission, pos);
     game.checkGoal();
     if (source === 'auto') client.emit?.('raceResult', {
-      record, best, ids: [...(game.race?.queuedChecks || [])],
+      record, best, bestTime, ids: [...(game.race?.queuedChecks || [])],
     });
     return { sent, names };
 

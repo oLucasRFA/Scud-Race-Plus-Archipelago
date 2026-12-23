@@ -246,3 +246,16 @@ assert.equal(credited.overtakes, 2);
 set({[OFF.finished]:1}); poll(3);
 assert.equal(credited.races, 1);
 console.log('ok: double credit leaves driver statistics and finish counts intact');
+
+const clock = require('../src/overlay/timing');
+const raceRAM = {0x104004:22, 0x181298:4, 0x10400c:23714, 0x105284:5267, 0x105288:6171, 0x10528c:6342, 0x105290:5934};
+const time = clock.readClock(off => raceRAM[off]);
+assert.equal(clock.format(time.raceTicks), '6:56.03');
+assert.equal(clock.format(time.lapTicks[0]), '1:32.40');
+assert.equal(clock.best([time,{...time,transmission:'Manual'}, {durationMs:200}]).size, 2);
+raceRAM[0x10400c]++;
+assert.equal(clock.readClock(off => raceRAM[off]), null);
+raceRAM[0x10400c]--;
+raceRAM[0x104004]=26;
+assert.equal(clock.readClock(off => raceRAM[off]), null);
+console.log('ok: real arcade splits, incomplete timers and timeout exclusion');

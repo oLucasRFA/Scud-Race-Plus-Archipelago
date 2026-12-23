@@ -31,7 +31,16 @@
     const lines = [title, r.laps + ' laps · ' + r.overtakes + ' passes · ' + pb,
       ids.length + ' new checks · ' + client.checked.size + '/' + (client.checked.size + client.missing.size) +
       ' confirmed · ' + game.goalProgress().text];
+    const timing = window.ScudAP.timing;
+    if (timing.reliable(r)) {
+      const previous = result.bestTime?.race.raceTicks;
+      const diff = r.raceTicks - previous;
+      const delta = !previous ? 'First time' : !diff ? 'Matched PB' :
+        (diff < 0 ? 'New PB · −' : '+') + timing.format(Math.abs(diff));
+      lines.push('Time ' + timing.format(r.raceTicks) + ' · ' + delta);
+    }
     popup.textContent = lines.join('\n');
+    if (r.lapTicks) lines.push('Laps · ' + r.lapTicks.map(timing.format).join(' · '));
     for (const id of ids) {
       const item = recipients.get(id);
       const destination = item ? ' → ' + client.playerName(item.receiving) + ' (' +

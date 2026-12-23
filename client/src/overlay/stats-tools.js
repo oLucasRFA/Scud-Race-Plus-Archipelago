@@ -16,6 +16,20 @@
     '<div class="card-heading" style="margin-top:12px"><h4>Multiworld standings</h4><span>SCUD RACE SLOTS</span></div>' +
     '<div id="playerComparison" class="muted">Connect to compare Scud Race players in this team.</div>';
   tab.appendChild(box);
+  const recordsBox = document.createElement('section');
+  recordsBox.className = 'info-card';
+  recordsBox.innerHTML = '<div class="card-heading"><h4>Personal records</h4></div><div style="white-space:pre-line"></div>';
+  tab.appendChild(recordsBox);
+  function renderRecords() {
+    const timing = AP.timing;
+    const groups = timing.best(client.isConnected ? client.getSharedProgress().records : []);
+    const lines = [];
+    for (const {race:r, lap} of groups.values()) {
+      lines.push([r.variant, r.car, r.transmission || 'Any', r.lapTicks.length + ' laps'].join(' · ') +
+        '\nBest race ' + timing.format(r.raceTicks) + ' · Best lap ' + timing.format(lap));
+    }
+    recordsBox.lastElementChild.textContent = lines.join('\n\n') || 'Complete a timed race to set a record.';
+  }
   function getRecords(data) {
     const records = [];
     if (!data || typeof data !== 'object') return records;
@@ -55,6 +69,7 @@
   }
   function renderComparison() {
     if (!isComparisonVisible()) return;
+    renderRecords();
     const target = box.querySelector('#playerComparison');
     if (!client.isConnected) { target.textContent = 'Connect to compare Scud Race players in this team.'; return; }
     const rows = [{ name: client.playerName(client.slot), ...stats(client.sharedProgress || {}) }];
@@ -116,7 +131,7 @@
         JSON.stringify({ seed, slot: client.slot, records }, null, 2));
       return;
     }
-    const headers = ['id', 'recordedAt', 'variant', 'car', 'transmission', 'position', 'laps', 'overtakes', 'durationMs', 'deviceId'];
+    const headers = ['id', 'recordedAt', 'variant', 'car', 'transmission', 'position', 'laps', 'overtakes', 'durationMs', 'raceTicks', 'lapTicks', 'deviceId'];
     const lines = [headers.join(','), ...records.map(record => headers.map(key => csvCell(record[key])).join(','))];
     download('scudrace-' + seed + '-history.csv', 'text/csv;charset=utf-8', '\ufeff' + lines.join('\r\n'));
   }
