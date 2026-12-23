@@ -73,3 +73,13 @@ the ROM out of the repository and CI artifacts.
    logos, lamps and other cars retain their original appearance.
 5. Repeat for all four GT cars. Restart with saved paint and try **Factory
    paint** on one car. Only that thumbnail and its 3D paint should reset.
+
+## Save and share a paint job
+
+In **Experimental → GT paint studio**, choose a car and one of its five local
+preset slots. **Save preset** replaces the selected slot. **Load** applies
+both colors. **Delete** frees that slot and keeps the current paint.
+Use **Copy code** to share a livery. Paste it in **Paint code** and select
+**Apply code** to switch to its car and apply the colors. For example,
+`SRP1-0-FFD330-STOCK` sets the Porsche primary to yellow and restores the
+factory secondary. No login, seed, unlock or ROM data is part of the code.

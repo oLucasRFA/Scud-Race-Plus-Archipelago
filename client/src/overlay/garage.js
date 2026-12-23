@@ -189,6 +189,13 @@
         <div id="paintPalette" class="paint-palette" role="group" aria-label="Quick paint colors"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
+        <label>Preset<select id="paintSlot"></select></label>
+        <div class="scud-actions"><button type="button" id="paintSave">Save preset</button>
+        <button type="button" id="paintLoad">Load</button><button type="button" id="paintDelete">Delete</button></div>
+        <label>Paint code<input id="paintCode" maxlength="40" spellcheck="false" placeholder="SRP1-0-FFD330-STOCK"></label>
+        <div class="scud-actions"><button type="button" id="paintCopy">Copy code</button>
+        <button type="button" id="paintApply">Apply code</button></div>
+        <p id="paintFeedback" role="status"></p>
         <p>Drag to turn the model. Select primary or secondary paint independently. Paint affects the reflective body panels. Decals, windows, lights and trim keep their original textures.</p>
       </div>
     </div>`;
@@ -261,8 +268,55 @@
   const canvas = card.querySelector('canvas');
   const spin = el('Spin');
   let render, rotation = .72, frame = null, last, visible = false;
+  const presetKey = slot => 'scudap.gtPreset.' + selected() + '.' + slot;
+  function refreshPresets() {
+    const slot = el('Slot');
+    const current = slot.value || '1';
+    slot.replaceChildren();
+    for (let i = 1; i <= 5; i++) {
+      const code = localStorage.getItem(presetKey(i));
+      slot.add(new Option(i + ' · ' + (code ? code.slice(7) : 'Empty'), String(i)));
+    }
+    slot.value = current;
+    el('Load').disabled = el('Delete').disabled = !localStorage.getItem(presetKey(current));
+  }
+  function applyCode(text) {
+    const paint = Paint.parsePaintCode(text);
+    if (!paint) { el('Feedback').textContent = 'Invalid paint code.'; return false; }
+    el('Car').value = String(paint.id);
+    for (const channel of channels) change(paint[channel], channel);
+    refresh();
+    el('Feedback').textContent = 'Applied to ' + cars[paint.id][0] + '.';
+    return true;
+  }
+  const currentCode = () => Paint.paintCode(selected(), paintColors[selected()]);
+  el('Slot').onchange = refreshPresets;
+  el('Save').onclick = () => {
+    localStorage.setItem(presetKey(el('Slot').value), currentCode());
+    refreshPresets();
+    el('Feedback').textContent = 'Preset saved.';
+  };
+  el('Delete').onclick = () => {
+    localStorage.removeItem(presetKey(el('Slot').value));
+    refreshPresets();
+    el('Feedback').textContent = 'Preset removed.';
+  };
+  el('Load').onclick = () => applyCode(localStorage.getItem(presetKey(el('Slot').value)));
+  el('Apply').onclick = () => applyCode(el('Code').value);
+  el('Copy').onclick = async () => {
+    el('Code').value = currentCode();
+    try {
+      await navigator.clipboard.writeText(el('Code').value);
+      el('Feedback').textContent = 'Code copied.';
+    } catch {
+      el('Code').select();
+      el('Feedback').textContent = 'Copy the selected code.';
+    }
+  };
   function refresh() {
     const id = selected();
+    refreshPresets();
+    el('Feedback').textContent = '';
     const activeChannel = el('Area').value;
     const activeHex = paintColors[id][activeChannel] || cars[id][activeChannel === 'primary' ? 1 : 5];
     el('Hex').value = activeHex.toUpperCase();
@@ -312,7 +366,7 @@
     rotation += e.movementX * .015;
     requestDraw();
   };
-  window.ScudAP.garage = {capture, panels, carSelect, cardPaint, refresh};
+  window.ScudAP.garage = {capture, panels, carSelect, cardPaint, refresh, applyCode, currentCode};
   refresh();
 
   function createPreview() {

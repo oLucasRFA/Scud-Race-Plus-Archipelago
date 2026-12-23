@@ -12,6 +12,23 @@
     return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
   }
 
+  function paintCode(id, paint) {
+    if (!Number.isInteger(id) || id < 0 || id > 3) throw new Error('Invalid GT car');
+    const color = hex => {
+      if (hex == null) return 'STOCK';
+      if (!validHex(hex)) throw new Error('Invalid paint');
+      return hex.slice(1).toUpperCase();
+    };
+    return ['SRP1', id, color(paint.primary), color(paint.secondary)].join('-');
+  }
+
+  function parsePaintCode(text) {
+    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})$/.exec(String(text).trim().toUpperCase());
+    if (!m) return null;
+    const color = value => value === 'STOCK' ? null : '#' + value.toLowerCase();
+    return { id: Number(m[1]), primary: color(m[2]), secondary: color(m[3]) };
+  }
+
   function encodeTarget(micro, hex) {
     if (!validHex(hex)) throw new Error('Paint color must be a six-digit HEX value.');
     const rgb = parseInt(hex.slice(1), 16);
@@ -77,7 +94,7 @@
 
   const api = {
     FLAG_MASK, SHOWROOM_BASES, PRIMARY, SECONDARY,
-    validHex, encodeTarget, panelRole, panelFlags, patchPaintShader,
+    validHex, paintCode, parsePaintCode, encodeTarget, panelRole, panelFlags, patchPaintShader,
   };
   root.ScudAPPaint = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

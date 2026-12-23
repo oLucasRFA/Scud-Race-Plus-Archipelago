@@ -36,6 +36,7 @@ function testCar(instances, car, selection, race) {
   function element() {
     return {
       value: '', style: {}, textContent: '',
+      replaceChildren() { this.children = []; }, add(option) { this.children.push(option); },
       children: [], appendChild(child) { this.children.push(child); }, prepend() {},
       setAttribute() {}, setCustomValidity() {}, addEventListener(type, fn) { this['on' + type] = fn; },
       querySelector(selector) {
@@ -45,6 +46,7 @@ function testCar(instances, car, selection, race) {
     };
   }
   g.document = { getElementById: element, createElement: element, addEventListener() {} };
+  g.Option = class { constructor(text, value) { this.text = text; this.value = value; } };
   g.ResizeObserver = class { observe() {} };
   elements.set('#paintCar', element());
   elements.set('#paintArea', { ...element(), value: 'primary' });
@@ -272,3 +274,10 @@ if (fs.existsSync(pinnedShader)) {
   console.log('skipped: pinned game shader not fetched (run npm run fetch-game)');
 }
 console.log('all paint customization tests passed');
+
+for (let id = 0; id < 4; id++) {
+  const paint = {primary:'#000000', secondary:null};
+  assert.deepStrictEqual(Paint.parsePaintCode(Paint.paintCode(id, paint)), {id, ...paint});
+}
+assert.strictEqual(Paint.parsePaintCode('SRP1-4-FFFFFF-STOCK'), null);
+assert.strictEqual(Paint.parsePaintCode('SRP1-0-FFFFFF-STOCK<script>'), null);
