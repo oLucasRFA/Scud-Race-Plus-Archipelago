@@ -62,6 +62,47 @@
     return { races: records.length, wins: records.filter(r => Number(r.position) === 1).length,
       podiums: records.filter(r => Number(r.position) <= 3).length, totals: getTotals(data) };
   }
+  const ranking = document.createElement('section');
+  ranking.className = 'info-card';
+  ranking.innerHTML = '<div class="card-heading"><h4>Time trials</h4><span>TEAM</span></div>' +
+    '<select aria-label="Time trial class"></select><div style="white-space:pre-line"></div>';
+  tab.appendChild(ranking);
+  const category = ranking.querySelector('select');
+  let boards = new Map();
+  function showBoard() {
+    const entries = boards.get(category.value) || [];
+    let rank = 0;
+    const rows = entries.map(({name,race,lap},index) => {
+      const gap = race.raceTicks - entries[0].race.raceTicks;
+      if (!index || entries[index-1].race.raceTicks !== race.raceTicks) rank = index + 1;
+      return rank + '. ' + name + ' · ' + AP.timing.format(race.raceTicks) +
+        (gap ? ' (+' + AP.timing.format(gap) + ')' : '') + ' · Lap ' + AP.timing.format(lap);
+    });
+    ranking.lastElementChild.textContent = rows.join('\n') || 'No timed finishes in this team yet.';
+    category.hidden = !entries.length;
+  }
+  category.onchange = showBoard;
+  function teamData() {
+    if (!client.isConnected) return [];
+    const slots = new Map([[client.slot, client.sharedProgress || {}]]);
+    for (const {slot,key} of requestedKeys) {
+      if (slot !== client.slot && remote.has(key)) slots.set(slot,remote.get(key));
+    }
+    return Array.from(slots, ([slot,data]) => ({slot,name:client.playerName(slot),data}));
+  }
+  function updateBoards() {
+    const players = teamData();
+    const before = category.value;
+    boards = AP.timing.standings(players.map(({slot,name,data}) => ({slot,name,records:getRecords(data)})));
+    category.replaceChildren();
+    for (const [k, entries] of boards) {
+      const r = entries[0].race;
+      const label = [r.variant, r.car, r.transmission || 'Any', r.lapTicks.length + ' laps'].join(' · ');
+      category.add(new Option(label, k));
+    }
+    if (boards.has(before)) category.value = before;
+    showBoard();
+  }
   const remote = new Map();
   let requestedKeys = [];
   function isComparisonVisible() {
@@ -70,6 +111,7 @@
   function renderComparison() {
     if (!isComparisonVisible()) return;
     renderRecords();
+    updateBoards();
     const target = box.querySelector('#playerComparison');
     if (!client.isConnected) { target.textContent = 'Connect to compare Scud Race players in this team.'; return; }
     const rows = [{ name: client.playerName(client.slot), ...stats(client.sharedProgress || {}) }];
@@ -154,7 +196,7 @@
   visibilityObserver.observe(tab, { attributes: true, attributeFilter: ['class'] });
 
   client.on('connected', () => { remote.clear(); syncStandingsPolling(); });
-  client.on('disconnected', () => { syncStandingsPolling(); renderComparison(); });
+  client.on('disconnected', () => { remote.clear(); requestedKeys = []; syncStandingsPolling(); renderComparison(); });
   client.on('retrieved', keys => {
     for (const player of requestedKeys) {
       if (Object.prototype.hasOwnProperty.call(keys, player.key)) remote.set(player.key, keys[player.key] || {});

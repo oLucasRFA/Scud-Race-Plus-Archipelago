@@ -259,3 +259,11 @@ raceRAM[0x10400c]--;
 raceRAM[0x104004]=26;
 assert.equal(clock.readClock(off => raceRAM[off]), null);
 console.log('ok: real arcade splits, incomplete timers and timeout exclusion');
+
+const boards = clock.standings([
+  {slot:1,name:'A',records:[time,time]},
+  {slot:2,name:'B',records:[{...time,raceTicks:300,lapTicks:[70,70,80,80]}]},
+  {slot:3,name:'C',records:[{...time,car:'Other'}]},
+]);
+assert.equal(boards.size, 2);
+assert.deepEqual(boards.get(clock.key(time)).map(row=>row.name), ['B','A']);

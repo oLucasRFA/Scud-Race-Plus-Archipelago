@@ -35,7 +35,20 @@
     }
     return groups;
   }
-  const api = { readClock, reliable, format, key, best };
+  function standings(players) {
+    const boards = new Map();
+    for (const {slot, name, records} of players) {
+      for (const [k, {race, lap}] of best(records)) {
+        if (!boards.has(k)) boards.set(k, []);
+        boards.get(k).push({slot, name, race, lap});
+      }
+    }
+    for (const entries of boards.values()) {
+      entries.sort((a,b) => a.race.raceTicks - b.race.raceTicks || a.slot - b.slot);
+    }
+    return boards;
+  }
+  const api = { readClock, reliable, format, key, best, standings };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ScudAP.timing = api;
 })(typeof window === 'undefined' ? globalThis : window);

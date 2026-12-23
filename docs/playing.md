@@ -482,3 +482,12 @@ for a short pulse on an overtake, a medium pulse for completing a lap and a
 longer pulse at the finish. This device preference starts off. It needs a phone
 with vibration support and a valid Archipelago race. Closely spaced pass pulses
 are throttled. The app does not vibrate while the game is in the background.
+
+## Team time trials
+
+Connect two or more Scud Race slots on the same Archipelago team. Open
+**Stats → Time trials** to compare one best finish per slot. Select a class
+by course, direction, vehicle, gearbox and lap count. Equal times share
+a rank. The gap is relative to the leader. Best lap can come from another
+race in that class. The comparison uses the existing synchronized history
+and refreshes every 30 seconds while Stats is visible. It awards no checks.
