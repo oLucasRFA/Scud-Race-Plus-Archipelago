@@ -140,13 +140,18 @@ function serveFile(req, res, filePath) {
       return send(res, 200, src, type);
     }
 
-    if (filePath === path.join(GAME_DIR, 'shaders', 'compose.wgsl')) {
-      return send(res, 200, patchCardShader(fs.readFileSync(filePath, 'utf8')), type);
-    }
-
-    if (filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
-      // The garage tags only the reflective GT body panels during vertex upload.
-      const shader = patchRaceShader(fs.readFileSync(filePath, 'utf8'));
+    if (filePath === path.join(GAME_DIR, 'shaders', 'compose.wgsl') ||
+        filePath === path.join(GAME_DIR, 'shaders', 'r3d.wgsl')) {
+      // This stat callback runs after the HTTP handler's try/catch has returned.
+      const name = path.basename(filePath);
+      const transform = name === 'r3d.wgsl' ? patchRaceShader : patchCardShader;
+      let shader;
+      try {
+        shader = transform(fs.readFileSync(filePath, 'utf8'));
+      } catch (error) {
+        console.error('[ScudAP] Failed to prepare ' + name, error);
+        return send(res, 500, 'Failed to prepare ' + name);
+      }
       return send(res, 200, shader, type);
     }
 
@@ -470,7 +475,12 @@ function createWindow() {
       const verify = async () => {
         if (finished) return;
         try {
-          const state = await mainWindow.webContents.executeJavaScript(`(() => {
+          const state = await mainWindow.webContents.executeJavaScript(`(async () => {
+            // A working overlay alone does not mean the game shaders were served.
+            const shader = await fetch('/shaders/r3d.wgsl');
+            if (!shader.ok || !(await shader.text()).includes('@fragment fn fs_depth(')) {
+              throw new Error('Real3D shader unavailable or unpatched (HTTP ' + shader.status + ')');
+            }
             const host = document.getElementById('scudap-host');
             const root = host && host.shadowRoot;
             const expected = ['live', 'checks', 'goal', 'overtakes'];

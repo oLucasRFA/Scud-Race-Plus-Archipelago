@@ -27,6 +27,10 @@ function patch(file, source) {
     replace('if (motion) pad.steer = motion.read(pad.steer);', `if (window.ScudAP?.motion?.enabled) pad.steer = window.ScudAP.motion.read(pad.steer);
         else if (motion) pad.steer = motion.read(pad.steer);`);
   } else if (file === 'webgpu-renderer.js') {
+    replace('fetch(shaderBase + n).then(r => r.text())', `fetch(shaderBase + n).then(r => {
+      if (!r.ok) throw new Error('Could not load ' + n + ' (HTTP ' + r.status + ')');
+      return r.text();
+    })`);
     replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
     // Both observers share the existing optional frame sample. Never wait on the GPU.
     replace('if (this.performanceProbe) {', 'if (this.performanceProbe || window.ScudAP?.raceProbe) {');

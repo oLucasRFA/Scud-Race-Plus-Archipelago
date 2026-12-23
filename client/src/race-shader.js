@@ -5,6 +5,9 @@ const { patchPaintShader } = require('./overlay/paint-utils');
 // Shared by Electron's local server and the Android asset builder. Keep the
 // shader and the depth-only pipeline in menu-patch.js on the same revision.
 function patchRaceShader(source) {
+  // Git on Windows can check out WGSL with CRLF. JS template literals use LF.
+  source = source.replace(/\r\n?/g, '\n');
+
   function replace(needle, value) {
     if (!source.includes(needle) || source.indexOf(needle) !== source.lastIndexOf(needle)) {
       throw new Error('Unsupported Real3D shader near ' + needle.slice(0, 45));

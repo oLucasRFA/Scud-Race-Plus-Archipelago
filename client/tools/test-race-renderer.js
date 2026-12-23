@@ -16,6 +16,10 @@ const read = file => fs.readFileSync(path.join(game, file), 'utf8');
 
 const original = read('shaders/r3d.wgsl');
 const shader = patchRaceShader(original);
+const lf = original.replace(/\r\n?/g, '\n');
+assert.equal(patchRaceShader(lf), shader);
+assert.equal(patchRaceShader(lf.replace(/\n/g, '\r\n')), shader, 'Windows checkout must serve identical WGSL');
+assert.throws(() => patchRaceShader(lf.replace('fn fetch(', 'fn changed(')), /Unsupported Real3D/);
 assert.throws(() => patchRaceShader(shader), /Unsupported Real3D/);
 assert.match(shader, /packed_paint/);
 assert.match(shader, /let m = c & \(period - 1\)/);
