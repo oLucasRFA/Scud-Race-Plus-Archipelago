@@ -227,3 +227,22 @@ assert.equal(result.record.overtakes, 6);
 assert.equal(result.best, 5);
 assert.deepStrictEqual([...result.ids], [5000]);
 console.log('ok: settled race includes the previous best and queued locations');
+
+resetRaceState(); holdAll();
+let charges = 2;
+const credited = {};
+client.consumePower = n => n === 'Double Rewards' && charges-- > 0;
+client.slotData = {courses:D.COURSES, goal:'win_all_courses', double_rewards:2,
+  lap_milestones:[2], overtake_milestones:[2], finish_race_milestones:[1]};
+client.updateSharedTotals = (kind, n) => { credited[kind] = n; };
+client.getSharedProgress = () => ({totals:credited,records:[]});
+set({[OFF.inRace]:1}); poll();
+set({[OFF.currentLap]:1, [OFF.overtakeCounter]:1}); poll(3);
+assert.equal(charges, 1);
+assert.equal(game.race.completedLaps, 1);
+assert.equal(game.race.overtakes, 1);
+assert.equal(credited.laps, 2);
+assert.equal(credited.overtakes, 2);
+set({[OFF.finished]:1}); poll(3);
+assert.equal(credited.races, 1);
+console.log('ok: double credit leaves driver statistics and finish counts intact');

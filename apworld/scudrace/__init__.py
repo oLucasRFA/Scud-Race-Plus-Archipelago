@@ -19,6 +19,7 @@ from BaseClasses import CollectionState, Item, ItemClassification, Location, Reg
 from worlds.AutoWorld import WebWorld, World
 
 from .data import (
+    DOUBLE_REWARDS,
     DEATHLINK_SHIELD,
     COURSES, FILLER_ITEMS, FINAL_BOSS_TRANSMISSION, GAME_NAME, GT_CARS, HIDDEN_VEHICLES,
     ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, PODIUM_ITEM, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
@@ -169,6 +170,8 @@ class ScudRaceWorld(World):
                                 self.item_name_to_id[name], self.player)
         if name == DEATHLINK_SHIELD:
             return ScudRaceItem(name, ItemClassification.useful, self.item_name_to_id[name], self.player)
+        if name == DOUBLE_REWARDS:
+            return ScudRaceItem(name, ItemClassification.useful, self.item_name_to_id[name], self.player)
         if name in FILLER_ITEMS:
             cls = ItemClassification.filler
         elif name in self.item_name_groups["Hidden Vehicles"]:
@@ -231,6 +234,12 @@ class ScudRaceWorld(World):
             self.death_link_shields = min(self.options.death_link_shields.value, free)
             names += [DEATHLINK_SHIELD] * self.death_link_shields
             free -= self.death_link_shields
+
+        self.double_rewards = 0
+        if self.options.lap_checks.value or self.options.overtake_checks.value:
+            self.double_rewards = min(self.options.double_rewards.value, free)
+            names += [DOUBLE_REWARDS] * self.double_rewards
+            free -= self.double_rewards
 
         pool = [self.create_item(n) for n in names]
         # Pad the remaining locations with filler.
@@ -451,6 +460,7 @@ class ScudRaceWorld(World):
         return {
             "world_version": WORLD_VERSION,
             "death_link_shields": getattr(self, "death_link_shields", 0),
+            "double_rewards": getattr(self, "double_rewards", 0),
             "death_link": bool(self.options.death_link.value),
             "goal": self.options.goal.current_key,
             "wins_required": self.options.wins_required.value,

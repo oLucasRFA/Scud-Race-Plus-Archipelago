@@ -58,3 +58,5 @@ the active single-player race timer to zero. Deaths outside races are never
 carried to the next start.
 
 **DeathLink Shield** is optional. Set `death_link_shields` to 0 through 10 (default 0). Block one incoming DeathLink during a race. Requires DeathLink at generation. Only spare filler slots are used.
+
+**Double Rewards** is optional. Set `double_rewards` to 0 through 10 (default 0). Double cumulative lap and overtake credit for one race. Requires lap or pass checks. Only spare filler slots are used.

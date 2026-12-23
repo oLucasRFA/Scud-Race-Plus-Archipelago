@@ -272,9 +272,18 @@ class DeathLinkShields(Range):
     default = 0
 
 
+class DoubleRewards(Range):
+    """Double cumulative lap and overtake credit for one race. Requires lap or pass checks. Replaces up to this many remaining filler slots."""
+    display_name = "Double Rewards Count"
+    range_start = 0
+    range_end = 10
+    default = 0
+
+
 @dataclass
 class ScudRaceOptions(PerGameCommonOptions):
     death_link: DeathLink
+    double_rewards: DoubleRewards
     death_link_shields: DeathLinkShields
     goal: Goal
     wins_required: WinsRequired

@@ -266,3 +266,13 @@ class TestDeathLinkShields(ScudRaceTestBase):
         self.assertEqual(len(items), 2)
         self.assertEqual(self.world.fill_slot_data()["death_link_shields"], 2)
         self.assertTrue(all(i.classification == ItemClassification.useful for i in items))
+
+
+class TestDoubleRewards(ScudRaceTestBase):
+    options = {"death_link": True, "double_rewards": 2}
+
+    def test_optional_power(self):
+        items = [i for i in self.multiworld.itempool if i.player == self.player and i.name == "Double Rewards"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual(self.world.fill_slot_data()["double_rewards"], 2)
+        self.assertTrue(all(i.classification == ItemClassification.useful for i in items))

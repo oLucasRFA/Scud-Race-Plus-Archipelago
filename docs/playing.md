@@ -32,6 +32,7 @@ to every name in its row. Your settings determine which items exist.
 | `Trophy Piece` | Counts toward Trophy Hunt. Multiple pieces can be placed across worlds. |
 | `Podium` | Goal-only progression item. Awarded when the configured Top N location is checked; one per distinct variant in the `podium` goal. |
 | `DeathLink Shield` | Block one incoming DeathLink during a race. Requires DeathLink at generation. |
+| `Double Rewards` | Double cumulative lap and overtake credit for one race. Requires lap or pass checks. |
 | `Scud Coin` | Pays for a progression hint. |
 | `Pit Crew Cheer`, `Checkered Flag Sticker` | Cosmetic filler with no gameplay effect. |
 
@@ -39,6 +40,16 @@ The generator uses an internal `Victory` event for completion logic. It is
 never sent as an inventory item. Choose the course direction before starting
 the game session. Restart the session to switch directions. Super Beginner
 always runs forward.
+
+### Double Rewards
+
+Set `double_rewards` to 1 through 10 in the YAML generator. The default is
+zero. After Trophy Pieces and shields, only spare filler slots can be used.
+The first eligible lap or pass with an outstanding milestone activates one
+charge, including that event. Both counters receive double credit until the
+race ends or the slot disconnects. A second charge waits for a later race.
+Placement, number of finishes, personal statistics and item deliveries stay
+unchanged. Uses synchronize like shields. See **Items** for the balance.
 
 ### Scud Coins
 
@@ -170,6 +181,7 @@ Scud Race Plus:
   scud_coin_percentage: 40          # 0–100 chance per filler slot
   coins_per_hint: 2                 # 1–5
   death_link_shields: 0             # 0 to 10, capped by remaining filler
+  double_rewards: 0             # 0 to 10, capped by remaining filler
   death_link: false
 ```
 

@@ -805,6 +805,7 @@
       ${s.goal === 'trophy_hunt' ? `<h4>🏆 Trophy Pieces</h4><ul class="list"><li><span>Collected</span>
         <b>${game.trophyCount()}/${s.trophy_pieces_required}</b></li></ul>` : ''}
       ${s.death_link_shields ? '<h4>DeathLink Shield</h4><span>' + client.availablePower('DeathLink Shield').length + ' available</span>' : ''}
+      ${s.double_rewards ? '<h4>Double Rewards</h4><span>' + client.availablePower('Double Rewards').length + ' available</span>' : ''}
       <h4>Collectibles</h4><ul class="list">${fillerRows}</ul>`;
     renderCoins();
   }

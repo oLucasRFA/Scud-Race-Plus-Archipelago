@@ -849,6 +849,17 @@
     const name = series[kind][1];
     let steps;
     if (cumulative()) {
+      // Apply the bonus only to newly earned credit. Never multiply restored
+      // totals, actual driving statistics, finish counts or server checks.
+      const race = game.race;
+      if (kind !== 'races' && delta > 0 && sd().double_rewards && race?.valid) {
+        if (!race.doubleRewards && milestones(kind).some(n => n > totals[kind]) &&
+            client.consumePower?.('Double Rewards')) {
+          race.doubleRewards = true;
+          notify('Double Rewards active for this race. Lap and pass credit ×2.', 'success');
+        }
+        if (race.doubleRewards) delta *= 2;
+      }
       localTotals[kind] += delta;
       LS.setItem(progressKey(kind), String(localTotals[kind]));
       if (client.updateSharedTotals) client.updateSharedTotals(kind, localTotals[kind]);
