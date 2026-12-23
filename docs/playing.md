@@ -424,3 +424,12 @@ unlocks and outstanding checks. A direction change requires restarting the arcad
 The estimate excludes lap, pass and cumulative race milestones. For goals without
 a specific race target, such as Trophy Hunt, the engineer looks for more checks
 without revealing item placements. It never sends a check or changes your setup.
+
+## Post-race results
+
+An accepted automatic finish shows your place, laps, passes, best position for
+that course, car and transmission in the available history, and confirmed seed
+progress. Turn off **Stats → Notifications → Race results** to hide the popup.
+**Stats → Last race** keeps the full list until disconnect, including new
+milestone checks, pending confirmations and recipients reported by the server.
+No scouting is requested. A check with no delivery message has no recipient label.

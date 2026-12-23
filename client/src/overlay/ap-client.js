@@ -740,6 +740,7 @@
       if (!fresh.length) return 0;
       fresh.forEach((id) => pending.add(id));
       this.writePendingChecks(pending);
+      this.emit('queuedChecks', fresh);
       if (this.isConnected) this.send({ cmd: 'LocationChecks', locations: fresh });
       return fresh.length;
     }

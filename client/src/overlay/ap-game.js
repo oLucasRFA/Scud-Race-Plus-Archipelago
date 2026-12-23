@@ -327,15 +327,17 @@
 
     // Persist each accepted result in Archipelago DataStorage so another PC
     // connected to the same seed/team/slot can recover the race history.
-    if (typeof client.recordRace === 'function') {
-      client.recordRace({
+    const record = {
         variant, car, transmission: transmission || null, position: pos, source,
         laps: game.race && Number(game.race.completedLaps) || 0,
         overtakes: game.race && Number(game.race.overtakes) || 0,
         // Client-observed elapsed duration, not the arcade's official lap/race clock.
         durationMs: game.race && game.race.startedAt ? Math.max(0, Date.now() - game.race.startedAt) : null,
-      });
-    }
+    };
+    const previous = client.getSharedProgress?.().records?.filter(r =>
+      r.variant === variant && r.car === car && r.transmission === record.transmission) || [];
+    const best = previous.reduce((value, r) => Math.min(value, r.position), Infinity);
+    client.recordRace?.(record);
 
     const names = game.finishChecks(variant, car, transmission, pos);
     // Only send locations that exist in this slot and are still unchecked.
@@ -347,6 +349,9 @@
     if (source === 'auto') sendRaceMilestone('races', 0, 1);
     checkFinalBoss(variant, transmission, pos);
     game.checkGoal();
+    if (source === 'auto') client.emit?.('raceResult', {
+      record, best, ids: [...(game.race?.queuedChecks || [])],
+    });
     return { sent, names };
 
     function fail(error) { notify(error, 'warn'); log(error); return { sent: 0, names: [], error }; }
@@ -768,6 +773,7 @@
         startedAt: Date.now(), lastPosition: null, lastOvertakeCounter: null, overtakes: 0,
         lastLap: null, completedLaps: 0,
       };
+      client.emit?.('raceStarted', game.race);
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
       if (!valid && client.isConnected) {
         log(`Checks blocked: ${blocked}`);

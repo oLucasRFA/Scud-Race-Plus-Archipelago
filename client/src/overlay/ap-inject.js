@@ -98,7 +98,7 @@
   const scripts = ['paint-utils.js', 'ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'garage.js', 'yaml.js',
     'stats-renderer.js', 'ap-ui.js', 'stats-tools.js',
     'engagement.js', 'theme-utils.js', 'themes.js', 'hud.js', 'preset-manager.js',
-    'settings-backup.js', 'benchmark.js', 'diagnostics.js', 'engineer.js'];
+    'settings-backup.js', 'benchmark.js', 'diagnostics.js', 'engineer.js', 'results.js'];
   for (const s of scripts) {
     const el = document.createElement('script');
     el.src = `/ap/${s}`;

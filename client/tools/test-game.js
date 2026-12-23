@@ -216,3 +216,14 @@ assert.ok(game.recommendRace().names.includes(D.locFirst('Expert')));
 client.readPendingChecks = () => new Set(client.missing);
 assert.equal(game.recommendRace(), null);
 console.log('ok: race engineer uses unlocked choices, pending checks and Top 5');
+
+let result;
+client.emit = (event, value) => { if (event === 'raceResult') result = value; };
+client.getSharedProgress = () => ({records: [{variant:'Expert', car:D.GT_CARS[0], transmission:'Manual', position:5}]});
+game.race = {completedLaps:3, overtakes:6, queuedChecks:new Set([5000])};
+game.reportRace({variant:'Expert', car:D.GT_CARS[0], transmission:'Manual', position:4, source:'auto'});
+assert.equal(result.record.laps, 3);
+assert.equal(result.record.overtakes, 6);
+assert.equal(result.best, 5);
+assert.deepStrictEqual([...result.ids], [5000]);
+console.log('ok: settled race includes the previous best and queued locations');
