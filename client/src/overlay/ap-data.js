@@ -60,6 +60,7 @@
       ...TRANSMISSIONS.map(transmissionItem), // added in 0.2.0
       TROPHY_PIECE,                           // added in 0.4.0
       PODIUM_ITEM,                             // added in 1.1.1
+      'DeathLink Shield',
     ];
   }
 

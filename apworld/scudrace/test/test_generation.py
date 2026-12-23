@@ -256,3 +256,13 @@ class TestCustomProgress(ScudRaceTestBase):
         self.assertNotIn("Overtake 20 Cars", names)
         self.assertIn("Complete 30 Laps", names)
         self.assertNotIn("Complete 5 Laps", names)
+
+
+class TestDeathLinkShields(ScudRaceTestBase):
+    options = {"death_link": True, "death_link_shields": 2}
+
+    def test_optional_power(self):
+        items = [i for i in self.multiworld.itempool if i.player == self.player and i.name == "DeathLink Shield"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual(self.world.fill_slot_data()["death_link_shields"], 2)
+        self.assertTrue(all(i.classification == ItemClassification.useful for i in items))

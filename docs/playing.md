@@ -31,6 +31,7 @@ to every name in its row. Your settings determine which items exist.
 | `Transmission: ` | Automatic, Manual. Each unlocks its corresponding gearbox. |
 | `Trophy Piece` | Counts toward Trophy Hunt. Multiple pieces can be placed across worlds. |
 | `Podium` | Goal-only progression item. Awarded when the configured Top N location is checked; one per distinct variant in the `podium` goal. |
+| `DeathLink Shield` | Block one incoming DeathLink during a race. Requires DeathLink at generation. |
 | `Scud Coin` | Pays for a progression hint. |
 | `Pit Crew Cheer`, `Checkered Flag Sticker` | Cosmetic filler with no gameplay effect. |
 
@@ -168,6 +169,7 @@ Scud Race Plus:
   lap_limit: 500                    # 5–500 laps
   scud_coin_percentage: 40          # 0–100 chance per filler slot
   coins_per_hint: 2                 # 1–5
+  death_link_shields: 0             # 0 to 10, capped by remaining filler
   death_link: false
 ```
 
@@ -195,6 +197,14 @@ Scud Race Plus:
   they never change a generated or active seed.
 
 ## DeathLink
+
+Set `death_link_shields` to 1 through 10 when generating a DeathLink seed to
+replace spare filler after any Trophy Pieces. The default is zero. **Items**
+shows remaining uses after inventory and progress synchronize. An incoming
+DeathLink that would end an active race consumes one shield automatically.
+Menus, an ordinary timeout and outgoing DeathLinks never use one. The spent
+inventory index syncs to the slot. Avoid simultaneous play on the same slot
+because two devices can use the same charge before the server updates.
 
 Enable `death_link: true` or change **F9 → Connection → DeathLink** while
 connected. The checkbox saves a local override for this seed, team and slot.

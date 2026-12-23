@@ -71,6 +71,7 @@ TRANSMISSIONS: List[str] = [
 ]
 
 TROPHY_PIECE = "Trophy Piece"
+DEATHLINK_SHIELD = "DeathLink Shield"
 PODIUM_ITEM = "Podium"
 
 # Final Boss goal: the last race must be won with this transmission.
@@ -178,6 +179,7 @@ def all_item_names() -> List[str]:
     names.append(TROPHY_PIECE)
     # Added in 1.1.1: awarded by the configured Podium goal position location.
     names.append(PODIUM_ITEM)
+    names.append(DEATHLINK_SHIELD)
     return names
 
 

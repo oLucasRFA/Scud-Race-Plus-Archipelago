@@ -730,6 +730,10 @@
       const timer = mem.read('ram', TIMER, 'u16be');
       if (race && !race.finishedSeen && !race.linkedDeath && timer > 0 && timer < 0xffff
           && mem.read('ram', PHASE, 'u8') === 21) {
+        if (sd().death_link_shields && client.consumePower?.('DeathLink Shield')) {
+          deathNotice('Shield blocked a DeathLink from ' + name + '.');
+          return;
+        }
         race.linkedDeath = true;
         mem.write('ram', TIMER, 'u16be', 0);
         expired = true;

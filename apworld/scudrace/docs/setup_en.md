@@ -56,3 +56,5 @@ Set \`death_link: true\` in your YAML or toggle DeathLink under
 **F9 → Connection**. Running out of time sends a death. Receiving one sets
 the active single-player race timer to zero. Deaths outside races are never
 carried to the next start.
+
+**DeathLink Shield** is optional. Set `death_link_shields` to 0 through 10 (default 0). Block one incoming DeathLink during a race. Requires DeathLink at generation. Only spare filler slots are used.

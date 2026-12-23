@@ -778,6 +778,7 @@
   // ---------------------------------------------------------------------------
   // Items
   // ---------------------------------------------------------------------------
+  client.on('power', () => { if (activeTab === 'items') renderItems(); });
   function renderItems() {
     if (!client.isConnected) { $('itemsBox').textContent = 'Connect to see your items.'; renderCoins(); return; }
     const s = client.slotData || {};
@@ -803,6 +804,7 @@
       <h4>Transmissions</h4><ul class="list">${transRows}</ul>
       ${s.goal === 'trophy_hunt' ? `<h4>🏆 Trophy Pieces</h4><ul class="list"><li><span>Collected</span>
         <b>${game.trophyCount()}/${s.trophy_pieces_required}</b></li></ul>` : ''}
+      ${s.death_link_shields ? '<h4>DeathLink Shield</h4><span>' + client.availablePower('DeathLink Shield').length + ' available</span>' : ''}
       <h4>Collectibles</h4><ul class="list">${fillerRows}</ul>`;
     renderCoins();
   }

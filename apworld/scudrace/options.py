@@ -264,9 +264,18 @@ class CoinsPerHint(Range):
     default = 2
 
 
+class DeathLinkShields(Range):
+    """Block one incoming DeathLink during a race. Requires DeathLink at generation. Replaces up to this many remaining filler slots."""
+    display_name = "DeathLink Shield Count"
+    range_start = 0
+    range_end = 10
+    default = 0
+
+
 @dataclass
 class ScudRaceOptions(PerGameCommonOptions):
     death_link: DeathLink
+    death_link_shields: DeathLinkShields
     goal: Goal
     wins_required: WinsRequired
     trophy_pieces_total: TrophyPiecesTotal

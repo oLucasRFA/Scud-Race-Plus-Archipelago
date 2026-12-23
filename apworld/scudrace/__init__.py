@@ -19,6 +19,7 @@ from BaseClasses import CollectionState, Item, ItemClassification, Location, Reg
 from worlds.AutoWorld import WebWorld, World
 
 from .data import (
+    DEATHLINK_SHIELD,
     COURSES, FILLER_ITEMS, FINAL_BOSS_TRANSMISSION, GAME_NAME, GT_CARS, HIDDEN_VEHICLES,
     ITEM_NAME_TO_ID, LOCATION_NAME_TO_ID, PODIUM_ITEM, REVERSE_SINGLE_ITEM, REVERSIBLE_COURSES,
     SUPER_BEGINNER, TRANSMISSIONS, TROPHY_PIECE, VICTORY_ITEM, car_item, cars_allowed_on,
@@ -166,6 +167,8 @@ class ScudRaceWorld(World):
             # Skip progression balancing: pieces are numerous and only needed for the goal.
             return ScudRaceItem(name, ItemClassification.progression_skip_balancing,
                                 self.item_name_to_id[name], self.player)
+        if name == DEATHLINK_SHIELD:
+            return ScudRaceItem(name, ItemClassification.useful, self.item_name_to_id[name], self.player)
         if name in FILLER_ITEMS:
             cls = ItemClassification.filler
         elif name in self.item_name_groups["Hidden Vehicles"]:
@@ -222,6 +225,12 @@ class ScudRaceWorld(World):
             self.trophy_required = max(1, math.ceil(self.trophy_total * pct / 100))
             names += [TROPHY_PIECE] * self.trophy_total
             free -= self.trophy_total
+
+        self.death_link_shields = 0
+        if self.options.death_link.value:
+            self.death_link_shields = min(self.options.death_link_shields.value, free)
+            names += [DEATHLINK_SHIELD] * self.death_link_shields
+            free -= self.death_link_shields
 
         pool = [self.create_item(n) for n in names]
         # Pad the remaining locations with filler.
@@ -441,6 +450,7 @@ class ScudRaceWorld(World):
         # Everything the client needs to apply locks and compute the goal.
         return {
             "world_version": WORLD_VERSION,
+            "death_link_shields": getattr(self, "death_link_shields", 0),
             "death_link": bool(self.options.death_link.value),
             "goal": self.options.goal.current_key,
             "wins_required": self.options.wins_required.value,
