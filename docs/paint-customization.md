@@ -106,3 +106,12 @@ Matte softens reflections. Metallic increases contrast and highlights. Stock
 panels, decals and the flat selection cards keep their original shading.
 Presets and share codes carry the finish with the colors. Old codes load as
 Standard. **Factory paint** clears the finish and both color overrides.
+
+## Wheel color
+
+Select **Wheel color** in the GT paint studio to tint the rims independently.
+**Factory wheels** clears just that color. **Factory paint** clears all overrides.
+Presets and share codes store the optional rim color. Earlier codes restore stock wheels.
+The 3D selector and race renderer verify all four axle positions before applying
+the color. Only the rim textures on the selected GT receive the override. Tyres
+and the flat selection cards keep their original appearance.

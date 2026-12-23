@@ -57,7 +57,8 @@ function patch(file, source) {
     if (painted) {
       this.ensurePull('cpu', painted.byteLength);
       queue.writeBuffer(P.cpu, 0, painted);
-    } else put('cpu', u32[2], u32[1] * VERTEX_BYTES);`);
+    } else put('cpu', u32[2], u32[1] * VERTEX_BYTES);
+    window.ScudAP?.garage?.styleInstances?.(heap, u32, queue, P.instances);`);
     replace('      P.uploaded = count;', `      window.ScudAP?.garage?.capture(heap, blocks, base, P.uploaded, count);
       P.uploaded = count;`);
   }

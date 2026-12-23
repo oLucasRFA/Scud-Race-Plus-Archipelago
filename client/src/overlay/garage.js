@@ -40,6 +40,7 @@
   }
   const paintColors = cars.map((_, id) => ({
     finish: ['standard','matte','metallic'].find(f => localStorage.getItem(key(id, 'finish')) === f) || 'standard',
+    rims: storedPaint(id, 'rims'),
     primary: storedPaint(id, 'primary'),
     secondary: storedPaint(id, 'secondary'),
   }));
@@ -86,7 +87,21 @@
   // R3DVertex stores position at words 0..2 and normal at 3..5. Only
   // positions need the instance translation removed before inverse rotation.
   const panelVertexOffsets = [0, 3];
+  const instanceCopy = new Uint32Array(8 * 20);
+  let activeModel = -1;
+  function styleInstances(heap, u, queue, buffer) {
+    const paint = paintColors[activeModel];
+    if (!paint?.rims || u[32] < 8) return;
+    const words = new Uint32Array(heap.buffer, u[33], u[32]*20);
+    const base = Paint.vehicleBase(words, activeModel);
+    if (base < 0) return;
+    instanceCopy.set(words.subarray(base, base+160));
+    const rim = 0xa7000000 | parseInt(paint.rims.slice(1), 16);
+    for (let i=4; i<8; i++) instanceCopy[i*20+18] = rim;
+    queue.writeBuffer(buffer, base*4, instanceCopy);
+  }
   function panels(heap, u) {
+    activeModel = -1;
     if (!u[1] || u[1] % 3) return;
     const showroom = u[32] === 8 || u[32] === 9;
     let model = -1;
@@ -111,6 +126,7 @@
       captureView(heap, u, scene, model);
     }
 
+    activeModel = model;
     const {primary, secondary} = targets[model];
     if (primary === null && secondary === null) return;
     const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY, paintColors[model].finish);
@@ -190,6 +206,8 @@
         <div id="paintPalette" class="paint-palette" role="group" aria-label="Quick paint colors"></div>
         <div class="scud-actions"><button type="button" id="paintReset">Factory paint</button>
         <label><input id="paintSpin" type="checkbox" checked> Rotate</label></div>
+        <label>Wheel color<input type="color" id="paintRims"></label>
+        <button type="button" id="paintRimReset">Factory wheels</button>
         <label>Custom paint finish<select id="paintFinish"><option value="standard">Standard</option>
         <option value="matte">Matte</option><option value="metallic">Metallic</option></select></label>
         <label>Preset<select id="paintSlot"></select></label>
@@ -288,6 +306,7 @@
     if (!paint) { el('Feedback').textContent = 'Invalid paint code.'; return false; }
     el('Car').value = String(paint.id);
     setFinish(paint.finish);
+    setRims(paint.rims || null);
     for (const channel of channels) change(paint[channel], channel);
     refresh();
     el('Feedback').textContent = 'Applied to ' + cars[paint.id][0] + '.';
@@ -322,6 +341,8 @@
     refreshPresets();
     el('Feedback').textContent = '';
     el('Finish').value = paintColors[id].finish;
+    el('Rims').value = paintColors[id].rims || '#bcbcbc';
+    el('RimReset').disabled = !paintColors[id].rims;
     const activeChannel = el('Area').value;
     const activeHex = paintColors[id][activeChannel] || cars[id][activeChannel === 'primary' ? 1 : 5];
     el('Hex').value = activeHex.toUpperCase();
@@ -346,6 +367,17 @@
     renderPalette(display);
     requestDraw();
   }
+  function setRims(hex) {
+    const id = selected();
+    paintColors[id].rims = hex;
+    if (hex) localStorage.setItem(key(id,'rims'),hex);
+    else localStorage.removeItem(key(id,'rims'));
+    el('Rims').value = hex || '#bcbcbc';
+    el('RimReset').disabled = !hex;
+    requestDraw();
+  }
+  el('Rims').oninput = e => setRims(e.target.value);
+  el('RimReset').onclick = () => setRims(null);
   function setFinish(finish) {
     paintColors[selected()].finish = finish;
     if (finish === 'standard') localStorage.removeItem(key(selected(), 'finish'));
@@ -355,6 +387,7 @@
   el('Finish').onchange = () => setFinish(el('Finish').value);
   function resetFactoryPaint() {
     setFinish('standard');
+    setRims(null);
     const id = selected();
     for (const channel of channels) {
       paintColors[id][channel] = null;
@@ -379,7 +412,7 @@
     rotation += e.movementX * .015;
     requestDraw();
   };
-  window.ScudAP.garage = {capture, panels, carSelect, cardPaint, refresh, applyCode, currentCode};
+  window.ScudAP.garage = {capture, panels, styleInstances, carSelect, cardPaint, refresh, applyCode, currentCode};
   refresh();
 
   function createPreview() {
@@ -397,6 +430,7 @@
       attribute float material;
       uniform float angle;
       uniform vec2 finish;
+      uniform vec4 rim;
       uniform vec3 paintPrimary, paintSecondary;
       varying vec3 color;
       vec3 rotate(vec3 v) {
@@ -410,9 +444,10 @@
         float w=8.0-p.z;
         gl_Position=vec4(p.x*2.48,p.y*4.53,-p.z,w);
         vec3 base=material>1.5?paintSecondary:material>0.5?paintPrimary:vec3(material*.72,material*.9,material*1.25);
+        if (material>2.5) base=mix(vec3(.4,.42,.45),rim.rgb,rim.a);
         float diffuse=.57+.48*abs(dot(n,normalize(vec3(.35,.8,.5))));
         float gleam=pow(abs(dot(n,normalize(vec3(.1,.6,1.)))),18.);
-        float effect=material>1.5?finish.y:material>0.5?finish.x:0.;
+        float effect=material>2.5?0.:material>1.5?finish.y:material>0.5?finish.x:0.;
         float shine=effect>1.5?.68:effect>.5?.02:.34;
         color=base*diffuse+vec3(shine*gleam+.05*pow(1.-abs(n.z),2.));
       }`);
@@ -428,6 +463,7 @@
     }
     const angle=gl.getUniformLocation(program,'angle');
     const finish=gl.getUniformLocation(program,'finish');
+    const rim=gl.getUniformLocation(program,'rim');
     const paintPrimary=gl.getUniformLocation(program,'paintPrimary');
     const paintSecondary=gl.getUniformLocation(program,'paintSecondary');
     let count=0, loadedId, loadedLength;
@@ -451,7 +487,7 @@
           const a=i*Math.PI/16,b=(i+1)*Math.PI/16;
           for(const [x,r,y,s,m] of [[.62,.33,.89,.33,.045],[.89,.33,.89,.24,.05],[.89,.24,.89,.18,.4],[.89,.18,.89,.05,i%4<2?.13:.37],[.89,.05,.89,0,.4]]) {
             for(const p of [ring(x,r,a),ring(y,s,a),ring(y,s,b),ring(x,r,a),ring(y,s,b),ring(x,r,b)])
-              vertices.push(...p,side,0,0,m);
+              vertices.push(...p,side,0,0,m >= .37 ? 3 : m);
           }
         }
       }
@@ -474,6 +510,8 @@
         previousSecondary = secondary;
       }
       const material = paintColors[id].finish === 'metallic' ? 2 : paintColors[id].finish === 'matte' ? 1 : 0;
+      const wheel = parseInt(paintColors[id].rims?.slice(1) || '0', 16);
+      gl.uniform4f(rim, (wheel>>16)/255, ((wheel>>8)&255)/255, (wheel&255)/255, paintColors[id].rims ? 1 : 0);
       gl.uniform2f(finish, paintColors[id].primary ? material : 0, paintColors[id].secondary ? material : 0);
       gl.uniform1f(angle,rotation);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

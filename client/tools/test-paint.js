@@ -287,3 +287,22 @@ for (const finish of ['matte', 'metallic']) {
   assert.deepStrictEqual(Paint.parsePaintCode(Paint.paintCode(1,paint)), {id:1,...paint});
   assert.notEqual(Paint.panelFlags(1,Paint.PRIMARY,finish),Paint.panelFlags(1,Paint.PRIMARY));
 }
+
+// Match the player's axle layout without assuming a fixed instance index.
+for (const [id, base, front, rear] of [[0,30,1.06,1.29],[1,48,1.22,1.22],[2,29,1.16,1.40],[3,42,1.14,1.59]]) {
+  const words = new Uint32Array(20*60);
+  const f = new Float32Array(words.buffer);
+  const b = 43*20;
+  f[b] = f[b+4] = f[b+8] = 1;
+  words[b+96] = base;
+  for (let i=0; i<4; i++) {
+    f[b+89+20*i] = i%2 ? .72 : -.72;
+    f[b+91+20*i] = i<2 ? -front : rear;
+  }
+  assert.equal(Paint.vehicleBase(words, id), b);
+  f[b+89] = 0;
+  assert.equal(Paint.vehicleBase(words, id), -1);
+  const style = {primary:null,secondary:'#012345',finish:'metallic',rims:'#000000'};
+  assert.deepStrictEqual(Paint.parsePaintCode(Paint.paintCode(id,style)), {id, ...style});
+}
+assert.equal(Paint.parsePaintCode('SRP1-0-STOCK-STOCK-Wxyz'), null);

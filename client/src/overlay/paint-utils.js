@@ -21,14 +21,15 @@
       return hex.slice(1).toUpperCase();
     };
     const code = ['SRP1', id, color(paint.primary), color(paint.secondary)].join('-');
-    return code + (paint.finish === 'matte' ? '-M' : paint.finish === 'metallic' ? '-G' : '');
+    return code + (paint.finish === 'matte' ? '-M' : paint.finish === 'metallic' ? '-G' : '') +
+      (paint.rims ? '-W' + color(paint.rims) : '');
   }
 
   function parsePaintCode(text) {
-    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?$/.exec(String(text).trim().toUpperCase());
+    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?(?:-W([A-F0-9]{6}))?$/.exec(String(text).trim().toUpperCase());
     if (!m) return null;
     const color = value => value === 'STOCK' ? null : '#' + value.toLowerCase();
-    return { id: Number(m[1]), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
+    return { id: Number(m[1]), ...(m[5] ? {rims:color(m[5])} : {}), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
   }
 
   function encodeTarget(micro, hex) {
@@ -69,13 +70,54 @@
     return (marker | material | (LIVERIES[id].dark === role ? DARK_BASE_FLAG : 0)) >>> 0;
   }
 
+  // The four wheel instances follow four body sections. Require a matching
+  // colour-table layout and verify both axles in the car's local coordinates.
+  const wheelLayouts = [[30,1.06,1.29], [48,1.22,1.22], [29,1.16,1.40], [42,1.14,1.59]];
+  function vehicleBase(words, model) {
+    const layout = wheelLayouts[model];
+    if (!layout) return -1;
+    const f = new Float32Array(words.buffer, words.byteOffset, words.length);
+    const last = Math.min(words.length - 160, 20 * 128);
+    for (let b=0; b<=last; b+=20) {
+      if (words[b+16] !== 0 || words[b+96] !== layout[0]) continue;
+      let valid = true;
+      for (let i=0; i<4; i++) {
+        const w = b + 80 + i*20;
+        const x = f[w+9]-f[b+9], y = f[w+10]-f[b+10], z = f[w+11]-f[b+11];
+        const side = x*f[b]+y*f[b+1]+z*f[b+2];
+        const axle = x*f[b+6]+y*f[b+7]+z*f[b+8];
+        if (!(Math.abs(side - (i%2 ? .72 : -.72)) < .22 &&
+              Math.abs(axle - (i<2 ? -layout[1] : layout[2])) < .18)) {
+          valid = false;
+          break;
+        }
+      }
+      if (valid) return b;
+    }
+    return -1;
+  }
+
   function patchPaintShader(source) {
     if (typeof source !== 'string' || source.split(NEEDLE).length !== 2) {
       throw new Error('Unsupported r3d.wgsl: expected exactly one paint shader insertion point.');
     }
+    source = source.replace('v.micro = statics[b + 22u];', `v.micro = statics[b + 22u];
+  // The pinned instance layout reserves words 18 and 19. Only player
+  // wheel instances carry the tag. The tyre textures are separate.
+  let rim = instances[ib + 18u];
+  if ((rim >> 24u) == 0xA7u && (st == 0x74ac0080u || st == 0x74a80080u ||
+       st == 0x74a80000u || st == 0x74ac0000u)) {
+    v.flags |= 0x04000000u;
+    v.micro = (rim << 8u) | (v.micro & 255u);
+  }`);
     return source.replace(NEEDLE, `var c = t * col;
   // ScudAP paint targets travel in the unused upper 24 bits of micro. The
   // low byte remains untouched for the game's micro-texture selection.
+  if ((flags & 0x04000000u) != 0u) {
+    let wheel = unpack4x8unorm(i.micro).wzy;
+    let light = dot(t.rgb, vec3<f32>(0.3, 0.6, 0.1));
+    c = vec4<f32>(wheel * (0.25 + 0.85 * light), c.a);
+  }
   if ((flags & 0xC0000000u) != 0u) {
     let packed_paint = i.micro >> 8u;
     let paint_rgb = vec3<f32>(
@@ -104,7 +146,7 @@
 
   const api = {
     FLAG_MASK, SHOWROOM_BASES, PRIMARY, SECONDARY,
-    validHex, paintCode, parsePaintCode, encodeTarget, panelRole, panelFlags, patchPaintShader,
+    vehicleBase, validHex, paintCode, parsePaintCode, encodeTarget, panelRole, panelFlags, patchPaintShader,
   };
   root.ScudAPPaint = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
