@@ -29,7 +29,7 @@ from .data import (
 )
 from .options import ScudRaceOptions
 
-WORLD_VERSION = "1.5.0"
+WORLD_VERSION = "1.6.0"
 
 Rule = Callable[[CollectionState], bool]
 

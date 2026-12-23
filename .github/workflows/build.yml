@@ -1,6 +1,6 @@
 name: Build
 
-# Checks and tests on every push / pull request. Pushing a tag like v1.5.0 also
+# Checks and tests on every push / pull request. Pushing a tag like v1.6.0 also
 # builds the Windows client and publishes it with the .apworld in a GitHub Release.
 
 on:
@@ -223,12 +223,14 @@ jobs:
 
             Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics.
 
-            Changes in v1.5.0:
-            - Added an optional in-race HUD with course, position, lap, overtakes, goal progress and upcoming milestones.
+            Highlights of ${{ github.ref_name }}
+            - Track race status, overtakes, goal progress and upcoming milestones in a floating HUD. Transparent windows wrap long labels and expand to show all five checks when space permits.
+            - HUD windows follow their screen edges when the window is maximized or restored.
+            - Fixed Windows startup when shader files use CRLF line endings.
             - Added shared multiworld championships with configurable points and standings stored in Archipelago DataStorage.
             - Added CSV and JSON export for available race history, including car, transmission, position, laps, overtakes and client-observed session duration.
             - Added multiworld race comparisons for Scud Race slots in the same team.
-            - Customize both colors of each GT car in Settings → Experimental → GT paint studio. The selection thumbnails and in-race models show your local colors.
+            - Customize both body colors, finish, wheel color and race number of each GT car in Settings → Experimental → GT paint studio. The selection thumbnails and in-race models show your local colors.
             - Added three deterministic UTC daily challenges and a local achievement collection independent from Archipelago progression.
             - Added Scud Race, Night Circuit, Retro Arcade and High Contrast themes for the Archipelago panel.
             - Added local YAML preset management with save, load, delete, import and export.

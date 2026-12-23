@@ -2,7 +2,7 @@ plugins {
     id "com.android.application"
 }
 
-def scudapVersion = providers.gradleProperty("scudapVersion").orElse("1.5.0").get()
+def scudapVersion = providers.gradleProperty("scudapVersion").orElse("1.6.0").get()
 def versionParts = scudapVersion.tokenize(".")
 if (versionParts.size() != 3 || versionParts.any { !(it ==~ /[0-9]+/) }) {
     throw new GradleException("scudapVersion must be a stable MAJOR.MINOR.PATCH version.")

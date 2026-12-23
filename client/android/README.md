@@ -16,7 +16,7 @@ npm run fetch-game
 npm run build:android
 npm run test:android
 cd android
-gradle --no-daemon -PscudapVersion=1.5.0 assembleDebug
+gradle --no-daemon -PscudapVersion=1.6.0 assembleDebug
 ```
 
 The installable debug APK is written to

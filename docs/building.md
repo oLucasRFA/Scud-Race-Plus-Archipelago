@@ -76,7 +76,7 @@ npm run fetch-game
 npm run build:android
 npm run test:android
 cd android
-gradle --no-daemon -PscudapVersion=1.5.0 assembleDebug
+gradle --no-daemon -PscudapVersion=1.6.0 assembleDebug
 ```
 
 The APK is generated at
@@ -134,8 +134,8 @@ version. For example:
 \`\`\`sh
 git switch main
 git pull --ff-only origin main
-git tag -a v1.5.0 -m "Scud Race Plus × Archipelago v1.5.0"
-git push origin v1.5.0
+git tag -a v1.6.0 -m "Scud Race Plus × Archipelago v1.6.0"
+git push origin v1.6.0
 \`\`\`
 
 The workflow runs checks on normal pushes to \`main\`, but the **Publish the
