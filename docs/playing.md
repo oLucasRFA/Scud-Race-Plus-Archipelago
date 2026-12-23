@@ -474,3 +474,11 @@ Only consistent arcade finish records qualify. Comparisons use raw ticks.
 Displayed times use 57 ticks per second truncated to hundredths. An individual
 split can differ by a hundredth from the cabinet display. History exports retain
 `raceTicks` and `lapTicks` separately from the observed wall time `durationMs`.
+
+### Android race vibration
+
+Enable **Settings → Graphics → Race performance → Archipelago race vibration**
+for a short pulse on an overtake, a medium pulse for completing a lap and a
+longer pulse at the finish. This device preference starts off. It needs a phone
+with vibration support and a valid Archipelago race. Closely spaced pass pulses
+are throttled. The app does not vibrate while the game is in the background.

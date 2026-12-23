@@ -849,6 +849,7 @@
   }
 
   function sendRaceMilestone(kind, count, delta) {
+    if (delta > 0 && game.race?.valid) client.emit?.('drive', kind, delta);
     const passing = kind === 'overtakes';
     if (kind === 'races' && !milestones(kind).length) return;
     if (passing && sd().overtake_checks === false) return;

@@ -33,6 +33,21 @@
     document.addEventListener('visibilitychange', sample);
     document.addEventListener('scudsystem', update);
     update();
+    const feedback = document.createElement('label');
+    feedback.innerHTML = '<input type="checkbox" id="raceHaptics"><span>Archipelago race vibration</span>';
+    label.after(feedback);
+    const haptics = feedback.querySelector('input');
+    haptics.checked = localStorage.getItem('scudap.android.haptics') === 'on';
+    haptics.disabled = !root.ScudDiagnostics;
+    const pulse = kind => {
+      if (haptics.checked && !document.hidden) root.ScudDiagnostics?.postMessage('haptic:' + kind);
+    };
+    haptics.onchange = () => {
+      localStorage.setItem('scudap.android.haptics', haptics.checked ? 'on' : 'off');
+      pulse('laps');
+    };
+    if (ap.client) ap.client.on('drive', kind => pulse(kind));
+    else document.addEventListener('scudclientready', () => ap.client.on('drive', kind => pulse(kind)), {once:true});
     if (root.ScudDiagnostics) {
       sample();
       setInterval(sample, 15000);

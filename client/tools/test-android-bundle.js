@@ -152,3 +152,5 @@ assert.match(read('ap/diagnostics.js'), /Export diagnostics/);
 assert.match(html, /id="raceProfile"/);
 assert.match(html, /race-profiles\.js/);
 assert.match(renderer, /racePixelBudget/);
+assert.match(read('ap/race-profiles.js'), /raceHaptics/);
+assert.match(read('ap/ap-game.js'), /'drive', kind, delta/);

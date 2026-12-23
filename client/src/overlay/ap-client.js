@@ -784,5 +784,6 @@
   }
 
   window.ScudAP.client = new APClient();
+  if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new Event('scudclientready'));
   window.ScudAP.APClient = APClient;
 })();

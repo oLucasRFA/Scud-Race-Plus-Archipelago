@@ -403,7 +403,35 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) { /* WebView closed during the picker */ }
     }
 
+    private long lastPulse;
+
+    private void pulse(String event) {
+        if (!hasWindowFocus()) return;
+        int length;
+        int amplitude;
+        switch (event) {
+            case "haptic:overtakes": length = 22; amplitude = 70; break;
+            case "haptic:laps": length = 55; amplitude = 140; break;
+            case "haptic:races": length = 110; amplitude = 210; break;
+            default: return;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (length == 22 && now - lastPulse < 250) return;
+        try {
+            android.os.Vibrator motor = getSystemService(android.os.Vibrator.class);
+            if (motor == null || !motor.hasVibrator()) return;
+            lastPulse = now;
+            motor.vibrate(android.os.VibrationEffect.createOneShot(length, amplitude));
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Race vibration unavailable", error);
+        }
+    }
+
     private void diagnostics(String message, JavaScriptReplyProxy reply) {
+        if (message != null && message.startsWith("haptic:")) {
+            pulse(message);
+            return;
+        }
         if ("system".equals(message)) {
             try {
                 int thermal = -1;
