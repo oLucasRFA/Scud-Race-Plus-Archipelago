@@ -28,11 +28,15 @@ cache key. Make persistent changes to the integration in \`client/src\`. A ROM
 is only needed to play. The Windows CI also launches the packaged executable in a hidden smoke-test mode and checks that the game canvas, Archipelago client and paint utilities initialize. The client tests replay race samples and check that
 the host and worker patches still match the pinned game.
 
-The test command runs the finder, protocol client, game and race-map,
-engine-patch, desktop integration and Electron runtime-version smoke tests, YAML and Stats renderer tests. These
-automated tests use fixtures and stubs where possible; they do not replace a
-smoke test with your own legal ROM, a physical controller when testing motion
-input, and a live Archipelago server when validating multiplayer behavior.
+The `npm test` command runs the finder, protocol client, game and race-map,
+engine-patch, desktop integration, Electron runtime-version, YAML, Stats
+renderer, theme, UI-performance, HUD and paint tests. The UI-performance group
+also covers the benchmark and OBS feed. Run `npm run test:android` separately
+to validate the generated Android bundle and its required mobile controls.
+These automated tests use fixtures and stubs where possible; they do not
+replace a smoke test with your own legal ROM, a physical controller when
+testing motion input, an Android device for WebView and sensor behavior, or a
+live Archipelago server when validating multiplayer behavior.
 
 The local HTTP server uses port 47811. Set \`SCUDAP_PORT\` to change it.
 Changing the origin can require importing the ROM again. The optional
@@ -66,7 +70,7 @@ Archipelago overlay as the Windows client. It reuses the mobile touch layout
 and phone tilt steering from the pinned web source. No Electron runtime or
 separate reimplementation of the mobile controls is included.
 
-Install JDK 17, Android SDK Platform 37 and Android Build Tools 36.0.0. From
+Install JDK 17, Android SDK Platform 36 and Android Build Tools 36.0.0. From
 the repository root:
 
 ```sh
@@ -144,8 +148,10 @@ matching \`v*\` is pushed. That tag push starts a new workflow run; after the
 APWorld tests, client checks and Windows build all pass, the job creates a
 GitHub Release **draft** and uploads \`scudrace.apworld\` and the portable
 Windows \`.exe\`. Review the generated notes and both assets in the draft, then
-publish it from GitHub when you are ready. The workflow keeps the release as a
-draft so it will not publish automatically.
+publish it from GitHub when you are ready. The workflow also attaches the Android debug APK. The APK is signed with the
+standard Android debug key for direct installation, not Google Play
+distribution. The workflow keeps the release as a draft so it will not publish
+automatically.
 
 The [build workflow](../.github/workflows/build.yml) also runs for pull
 requests and supports manual validation through \`workflow_dispatch\`.
