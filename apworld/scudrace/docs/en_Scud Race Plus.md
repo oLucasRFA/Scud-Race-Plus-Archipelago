@@ -49,6 +49,30 @@ installation and synchronized through DataStorage so two computers do not
 overwrite each other's records. If no eligible target remains, coins are not
 spent.
 
+## Optional race reward items
+
+Two optional item types can be included in the filler pool:
+
+- **DeathLink Shield**: set \`death_link_shields\` from 0 to 10. The option
+  only adds shields when DeathLink is enabled. Each shield blocks one incoming
+  DeathLink during a race.
+- **Double Rewards**: set \`double_rewards\` from 0 to 10. These items are
+  available when lap or overtake checks are enabled. One charge doubles the
+  lap and overtake credit earned during one race.
+
+Both options use only available filler slots. The generator may include fewer
+items than requested when the seed has fewer spare locations. Their counts are
+fixed when the seed is generated.
+
+## Cosmetic GT paint
+
+The client also includes a GT paint studio for the Porsche 911 GT2, Ferrari
+F40, Dodge Viper GTS-R and McLaren F1 GTR. Body colors, finishes, rim colors
+and race numbers are cosmetic client preferences, not Archipelago items.
+They do not unlock cars, change item logic or create location checks. See the
+project's [GT paint guide](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/blob/main/docs/paint-customization.md)
+for presets, codes and optional team sharing.
+
 ## What is the goal?
 
 | Goal | How to complete it |
